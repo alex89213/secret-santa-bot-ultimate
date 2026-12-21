@@ -5,6 +5,7 @@ A self-hosted Secret Santa site for Discord communities. Admins draw names on th
 - **One gift circle, every time.** Everyone gives once and receives once, in a single loop with no pairs or sub-groups.
 - **Remembers your history.** Never repeat a past match, avoid the last few exchanges, or allow repeats only when there's no other way. Add years from before you used the site, including people who have since left the server.
 - **Spoiler-safe for admins.** Admins check a draw one match at a time without ever seeing the whole list unless they ask for it.
+- **A party page.** Spin a wreath to pick who opens a gift next, then open the box to reveal who it's from.
 - **Reusable wishlists.** A numbered list, most wanted first. Only you and whoever draws your name can see it.
 - **DMs that survive interruptions.** Sending is resumable, rate-limit aware and never sends twice by accident.
 - **Yours to run.** Your own website, Supabase project and Discord bot. No central service, no slash commands, no always-on bot process.

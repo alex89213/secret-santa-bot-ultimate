@@ -838,6 +838,22 @@ describe('database authorization and transactions', () => {
     await finalize(owner, eid);
     await expect(cmd(owner, 'history_matches', { exchange_id: eid })).rejects.toThrow('past years');
   });
+  it('reveals one giver at a time at the party, to admins and only once matches are locked', async () => {
+    const eid = await createExchange();
+    const draw = await candidate(eid);
+    const { giver, recipient } = draw.pairs[0];
+    const ask = { exchange_id: eid, member_id: recipient, acknowledge: true };
+    await expect(cmd(owner, 'party_reveal', ask)).rejects.toThrow('Lock in');
+    await finalize(owner, eid);
+    expect(await cmd(owner, 'party_reveal', ask)).toEqual({ giver });
+    await expect(cmd(users[2], 'party_reveal', ask)).rejects.toThrow('administrator');
+    await expect(cmd(owner, 'party_reveal', { ...ask, acknowledge: false })).rejects.toThrow(
+      'Confirm',
+    );
+    await expect(cmd(owner, 'party_reveal', { ...ask, member_id: mids[6] })).rejects.toThrow(
+      'in this exchange',
+    );
+  });
   it('records past-only people who never join new draws or gain access', async () => {
     const joe = await cmd<{ id: string; existing: boolean }>(owner, 'past_member_add', {
       group_id: gids[0],

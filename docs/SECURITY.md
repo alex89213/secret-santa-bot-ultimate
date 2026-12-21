@@ -18,6 +18,7 @@ RLS is enabled on every application table. Authenticated direct reads are restri
 - Chain inspection requires database admin authorization, then validates start/count/acknowledgments in the server domain layer. It serializes only requested connections.
 - Participating admins start at themselves. Nonparticipating admins explicitly choose a start and acknowledge the warning. Full-circle requests require a second acknowledgment.
 - Past-year matches are returned only to an admin who confirms editing that year. The same function refuses live exchanges.
+- The party page returns the giver of one person per request, to admins only and only for locked-in matches. Its first screen warns that everyone watching will see them.
 - Hide matches clears fetched connections from frontend state. Previously revealed information cannot be erased from a person’s memory or browser developer tools.
 - The instance owner/database operator controls the infrastructure and can technically query stored assignments. Spoiler protection is an application behavior, not encryption against the database operator.
 

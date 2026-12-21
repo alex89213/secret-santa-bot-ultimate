@@ -3,14 +3,14 @@
  *               and their wishlist.
  * Author:       Alex
  * Dependencies: next, server/pages.ts, domain/types.ts, components/ui.tsx,
- *               components/avatar.tsx
+ *               components/gift-tag.tsx
  * Usage:
  */
 import Link from 'next/link';
-import { pageContext, resource } from '@/server/pages';
+import { openTags, pageContext, resource } from '@/server/pages';
 import type { Exchange, ExchangeDetail, WishlistItem } from '@/domain/types';
 import { PageHeading, Empty, Status, WishlistList, budgetText, plural } from '@/components/ui';
-import { Avatar } from '@/components/avatar';
+import { GiftTag } from '@/components/gift-tag';
 export default async function Home() {
   const ctx = await pageContext();
   const eligible = ctx.owner || ctx.groups.length > 0;
@@ -20,7 +20,8 @@ export default async function Home() {
       .map((e) => ({ exchange: e, group: g.name })),
   );
   // load each current exchange to get the person's match, there are only ever a few
-  const [details, wishes] = await Promise.all([
+  const [open, details, wishes] = await Promise.all([
+    openTags(),
     Promise.all(
       current.map((c) => resource<ExchangeDetail>('exchange', { exchange_id: c.exchange.id })),
     ),
@@ -40,7 +41,13 @@ export default async function Home() {
       {current.length ? (
         <div className="cards">
           {current.map(({ exchange, group }, i) => (
-            <ExchangeCard key={exchange.id} exchange={exchange} group={group} detail={details[i]} />
+            <ExchangeCard
+              key={exchange.id}
+              exchange={exchange}
+              group={group}
+              detail={details[i]}
+              open={open.has(exchange.id)}
+            />
           ))}
         </div>
       ) : (
@@ -97,10 +104,12 @@ function ExchangeCard({
   exchange,
   group,
   detail,
+  open,
 }: {
   exchange: Exchange;
   group: string;
   detail: ExchangeDetail;
+  open: boolean;
 }) {
   const meta = [group, budgetText(exchange)].filter(Boolean).join(' · ');
   return (
@@ -115,13 +124,7 @@ function ExchangeCard({
       <div className="match">
         {detail.recipient ? (
           <>
-            <div className="person">
-              <Avatar person={detail.recipient} size="large" />
-              <div>
-                <small>You’re giving to</small>
-                <b>{detail.recipient.display_name}</b>
-              </div>
-            </div>
+            <GiftTag exchangeId={exchange.id} person={detail.recipient} startOpen={open} />
             <Link className="btn link" href={`/exchanges/${exchange.id}`}>
               See wishlist ({detail.recipient.wishlist.length})
             </Link>

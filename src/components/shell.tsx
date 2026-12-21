@@ -3,7 +3,7 @@
  *               signed-in page.
  * Author:       Alex
  * Dependencies: next, domain/types.ts, components/avatar.tsx, components/decor.tsx,
- *               components/snowfall.tsx
+ *               components/drift.ts, components/snow-edge.tsx, components/snowfall.tsx
  * Usage:
  */
 'use client';
@@ -12,17 +12,29 @@ import { usePathname } from 'next/navigation';
 import type { Context } from '@/domain/types';
 import { Avatar } from './avatar';
 import { TreeArt } from './decor';
+import type { DriftOptions } from './drift';
+import { SnowEdge } from './snow-edge';
 import { Snowfall } from './snowfall';
 const NAV = [
   { href: '/dashboard', label: 'Home', match: ['/dashboard', '/exchanges'] },
   { href: '/wishlist', label: 'Wishlist', match: ['/wishlist'] },
   { href: '/servers', label: 'Servers', match: ['/servers', '/groups'] },
 ];
-export function Shell({ context, children }: { context: Context; children: React.ReactNode }) {
+export function Shell({
+  context,
+  snow,
+  children,
+}: {
+  context: Context;
+  /** The drift along the top, picked on the server so it stays put while moving between pages. */
+  snow: DriftOptions;
+  children: React.ReactNode;
+}) {
   const path = usePathname();
   return (
     <div className="app-shell">
-      <header className="topbar snow-edge">
+      <header className="topbar">
+        <SnowEdge {...snow} />
         <div className="topbar-inner">
           <Link className="brand" href="/dashboard">
             <TreeArt />

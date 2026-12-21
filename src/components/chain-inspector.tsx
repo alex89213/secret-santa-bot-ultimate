@@ -137,6 +137,7 @@ export function ChainInspector({ data }: { data: ExchangeDetail }) {
                   ...pairs.slice(0, size - 1).map((p) => person(p.recipient)),
                 ]}
                 closed={pairs.length === size}
+                stagger={count > 2}
               />
             ) : (
               <span className="muted">Nothing shown yet.</span>

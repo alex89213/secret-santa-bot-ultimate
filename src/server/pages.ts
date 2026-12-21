@@ -7,11 +7,12 @@
  */
 import 'server-only';
 import { cache } from 'react';
+import { cookies } from 'next/headers';
 import { redirect, notFound } from 'next/navigation';
 import { actor, operation, AppError } from './supabase';
 import { syncContext } from './service';
 import { configured } from './env';
-import type { Context } from '@/domain/types';
+import { TAGS_COOKIE, type Context } from '@/domain/types';
 /** Gets the signed-in user, or null when nobody is signed in. Checked once per request. */
 export const optionalUser = cache(async () => {
   if (!configured()) redirect('/login?error=configuration');
@@ -32,6 +33,10 @@ async function pageUser() {
 export const pageContext = cache(async () => {
   return syncContext<Context>(await pageUser());
 });
+/** Gets the exchanges whose gift tag this browser left face up. */
+export async function openTags(): Promise<Set<string>> {
+  return new Set((await cookies()).get(TAGS_COOKIE)?.value.split('.'));
+}
 /** Reads a private resource and shows a 404 for anything the person can't see. */
 export async function resource<T>(name: string, payload: unknown = {}): Promise<T> {
   const user = await pageUser();

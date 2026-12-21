@@ -14,11 +14,14 @@ type Bead = Face & { id: string };
 export function Garland({
   people,
   closed = false,
+  stagger = false,
   activeId,
   onPick,
 }: {
   people: Bead[];
   closed?: boolean;
+  /** Hangs people up one after another when the garland first shows. */
+  stagger?: boolean;
   activeId?: string | null;
   onPick?: (id: string) => void;
 }) {
@@ -33,7 +36,11 @@ export function Garland({
           </>
         );
         return (
-          <li key={p.id} className={next ? 'tied' : undefined}>
+          <li
+            key={p.id}
+            className={next ? 'tied' : undefined}
+            style={stagger ? ({ '--i': i } as React.CSSProperties) : undefined}
+          >
             {onPick ? (
               <button type="button" aria-pressed={p.id === activeId} onClick={() => onPick(p.id)}>
                 {face}
@@ -46,7 +53,11 @@ export function Garland({
         );
       })}
       {closed && (
-        <li className="back" aria-hidden="true">
+        <li
+          className="back"
+          aria-hidden="true"
+          style={stagger ? ({ '--i': people.length } as React.CSSProperties) : undefined}
+        >
           <span>
             <Avatar person={people[0]} size="medium" />
             <span className="name">back to {people[0].display_name}</span>

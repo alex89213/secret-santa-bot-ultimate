@@ -101,3 +101,5 @@ export type WishlistStatus = {
   /** True when everyone with an empty wishlist was reminded in the last hour. */
   reminded_recently: boolean;
 };
+/** Cookie listing the exchanges whose gift tag is face up, so the server draws the right side. */
+export const TAGS_COOKIE = 'ssbu-tags';

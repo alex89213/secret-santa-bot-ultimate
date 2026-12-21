@@ -68,6 +68,7 @@ const handlers: Handlers = {
   history_import: forward('history_import'),
   history_correct: forward('history_correct'),
   history_matches: forward('history_matches'),
+  party_reveal: forward('party_reveal'),
   exchange_status: forward('exchange_status'),
   wishlist: forward('wishlist'),
   wishlist_save: forward('wishlist_save'),

@@ -174,7 +174,7 @@ export function ExchangeNotifications({ data }: { data: ExchangeDetail }) {
           {status.deliveries.map((d) => (
             <div key={d.id}>
               <Person person={person(d.giver)} />
-              <span className="meta">
+              <span key={d.status} className={`meta status-${d.status}`}>
                 {STATUS[d.status]}
                 {d.error_code
                   ? ` · ${REASON[d.error_code] ?? d.error_code.replaceAll('_', ' ')}`

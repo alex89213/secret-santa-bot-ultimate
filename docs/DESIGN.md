@@ -37,7 +37,7 @@ Original flat illustrations in `src/components/decor.tsx`: tree (the logo, and t
 - at most three palette colors,
 - any tilt is applied where the piece is placed, never inside the drawing.
 
-Illustrations appear only on standalone pages such as sign-in. App pages keep to the snow.
+Illustrations appear only on standalone pages such as sign-in and the party page, plus the hat shown while names are drawn. Other app pages keep to the snow.
 
 ## People
 
@@ -46,9 +46,19 @@ Illustrations appear only on standalone pages such as sign-in. App pages keep to
 - **Garland** (`src/components/garland.tsx`): people strung in giving order with arrows between them. It's the one way to show who gives to whom, in past years and in **Check matches**. A closed circle ends with a faded "back to" the first person.
 - Gold marks the person being asked about.
 
+- **Gift tag** (`src/components/gift-tag.tsx`): the one place that says who someone is giving to. It hangs face down until it's turned over, and a cookie remembers which side was up.
+
+## Motion
+
+- Motion shows what just happened: a tag flips, a bead gets strung on, a box opens. Nothing moves only for decoration except the snow.
+- Everything that moves is started by a tap, apart from the tag's first swing, the snow and dialogs.
+- Drawing names takes about two seconds, so there's time to watch people hop into the hat. The draw itself is nearly instant.
+- The party page is the exception to restraint: a spinning wreath, a gift box, confetti and bells.
+- For people who ask for less motion, every animation jumps to its last frame, the wreath stops at once, and there's no confetti.
+
 ## Snow
 
-- **Snow edge:** an irregular drift along the top of every page, drawn from one SVG mask layered at two widths so it doesn't visibly repeat.
+- **Snow edge:** a drift along the top of every page, different on each load. `driftPath` in `src/components/drift.ts` draws it from a seed, with options for how much snow there is and how often it drips. Its right end meets its left, so it tiles on very wide screens. The seed is picked on the server, so the drift doesn't jump while the page loads or change between pages. It gets deeper through December and peaks on the 25th.
 - **Falling snow:** a canvas behind the page content (`src/components/snowfall.tsx`). Cards are opaque, so flakes pass behind them. It pauses off-screen or in a hidden tab, and holds still for anyone who prefers reduced motion.
 - **Snowflake library:** `src/components/snowflakes.ts` lists each flake design with a relative `chance`, a size range and a draw function. Each new flake picks a design by weighted random. Add a design by adding an entry.
 

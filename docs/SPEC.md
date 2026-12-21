@@ -87,6 +87,15 @@ After matches are locked in, an admin chooses **Send everyone their match** and 
 - Each delivery is tried at most ten times. Sent DMs are never queued again.
 - The delivery list shows who each DM goes to, never their match.
 
+## The party page
+
+Once matches are locked in, admins can open a full-screen page for the day everyone opens gifts together.
+
+- **Spin** picks someone at random from whoever hasn't had a turn. Up to 24 people fit on the wreath, so in bigger groups a random 24 of those left take the places each time.
+- **Open the box** shows who that person's gift was from. **Skip the reveal** moves on without showing it.
+- The browser is sent one giver at a time, only when that box is opened. After the last turn, the admin can show the whole circle.
+- The page remembers who has had a turn on that device, so a reload picks up where it left off. It never stores who gave to whom.
+
 ## Deleting
 
 Admins delete an exchange or past year by typing its exact name. Its people list, matches, draw and DM records go with it, and its matches stop counting for future draws. People and wishlists stay. Deleting is refused while a batch of DMs for that exchange is being sent. DMs already sent stay in Discord.

@@ -6,11 +6,13 @@
  *               components/confirm.tsx, components/delete.tsx,
  *               components/chain-inspector.tsx, components/exchange-notifications.tsx,
  *               components/past-year-editor.tsx, components/wishlist-reminder.tsx,
- *               components/avatar.tsx, domain/draw.ts
+ *               components/avatar.tsx, components/hat-draw.tsx, components/motion.ts,
+ *               domain/draw.ts
  * Usage:
  */
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { Exchange, ExchangeDetail, Member, WishlistStatus } from '@/domain/types';
 import type { Pair } from '@/domain/draw';
@@ -19,6 +21,8 @@ import { Feedback } from './feedback';
 import { ConfirmButton } from './confirm';
 import { Person } from './avatar';
 import { DeleteExchange } from './delete';
+import { HatDraw } from './hat-draw';
+import { prefersStill, sleep } from './motion';
 import { ChainInspector } from './chain-inspector';
 import { ExchangeNotifications } from './exchange-notifications';
 import { PastYearEditor } from './past-year-editor';
@@ -80,6 +84,20 @@ export function ExchangeAdmin({
       {e.status === 'draft' && wishlists && (
         <WishlistReminder exchangeId={e.id} status={wishlists} />
       )}
+      {matched && (
+        <div className="party-invite">
+          <div>
+            <h2 className="section-title">Opening gifts together?</h2>
+            <p className="meta">
+              Put the party page on a big screen. It picks who opens next, then reveals who the gift
+              is from.
+            </p>
+          </div>
+          <Link className="btn primary" href={`/party/${e.id}`}>
+            Open the party page
+          </Link>
+        </div>
+      )}
       <Lifecycle exchange={e} />
       <DeleteExchange exchange={e} />
     </section>
@@ -89,7 +107,8 @@ function DrawCard({ data }: { data: ExchangeDetail }) {
   const router = useRouter(),
     action = useAction();
   const { exchange: e } = data,
-    report = data.validation?.report;
+    report = data.validation?.report,
+    [drawing, setDrawing] = useState(false);
   const run = async (fn: () => Promise<unknown>, message: string) => {
     await action.run(fn, message);
     router.refresh();
@@ -99,7 +118,9 @@ function DrawCard({ data }: { data: ExchangeDetail }) {
       <div className="row between">
         <h2 className="card-title">{data.candidate_available ? 'Draw ready' : 'Draw names'}</h2>
       </div>
-      {data.candidate_available && report ? (
+      {drawing ? (
+        <HatDraw people={data.participants} />
+      ) : data.candidate_available && report ? (
         <>
           <p className={`check-line ${report.valid ? '' : 'warn'}`}>
             <i aria-hidden="true">{report.valid ? '✓' : '!'}</i>
@@ -159,7 +180,18 @@ function DrawCard({ data }: { data: ExchangeDetail }) {
         <button
           className={data.candidate_available ? 'btn secondary' : 'btn primary'}
           disabled={action.busy || data.participants.length < 2}
-          onClick={() => void run(() => api('generate', { exchange_id: e.id }), '')}
+          onClick={async () => {
+            setDrawing(true);
+            await run(async () => {
+              const [draw] = await Promise.all([
+                api('generate', { exchange_id: e.id }),
+                // drawing is nearly instant, so give everyone time to hop into the hat
+                sleep(prefersStill() ? 0 : 1900),
+              ]);
+              return draw;
+            }, '');
+            setDrawing(false);
+          }}
         >
           {action.busy ? 'Drawing…' : data.candidate_available ? 'Redraw' : 'Draw names'}
         </button>

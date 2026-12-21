@@ -72,6 +72,7 @@ export const inputs = {
     acknowledgeFull: z.boolean().optional(),
     candidate_created_at: z.iso.datetime({ offset: true }).optional(),
   }),
+  party_reveal: z.object({ exchange_id, member_id: uuid, acknowledge: z.literal(true) }),
   exchange_status: z.object({ exchange_id, status: z.literal('completed') }),
   exchange_delete: z.object({ exchange_id, confirm_name: z.string().min(1).max(100) }),
   wishlist: z.object({}),

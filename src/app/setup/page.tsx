@@ -1,13 +1,16 @@
 /**
  * Description:  Page where the first person to enter the setup secret becomes the site owner.
  * Author:       Alex
- * Dependencies: next, server/pages.ts, components/setup.tsx, components/snowfall.tsx
+ * Dependencies: next, server/pages.ts, components/setup.tsx, components/drift.ts,
+ *               components/snow-edge.tsx, components/snowfall.tsx
  * Usage:
  */
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { optionalUser, pageContext } from '@/server/pages';
 import { SetupForm } from '@/components/setup';
+import { newSeed, snowAmount } from '@/components/drift';
+import { SnowEdge } from '@/components/snow-edge';
 import { Snowfall } from '@/components/snowfall';
 export const dynamic = 'force-dynamic';
 export default async function Setup() {
@@ -15,7 +18,8 @@ export default async function Setup() {
   if (!(await optionalUser())) redirect('/login?next=setup');
   const ctx = await pageContext();
   return (
-    <main id="main" className="standalone snow-edge">
+    <main id="main" className="standalone">
+      <SnowEdge seed={newSeed()} amount={snowAmount(new Date())} />
       <Snowfall />
       <div className="content">
         <h1 className="small">Claim this site</h1>

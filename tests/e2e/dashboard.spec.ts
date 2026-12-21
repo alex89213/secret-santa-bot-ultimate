@@ -301,7 +301,9 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await expect(page.getByRole('button', { name: 'Show my match' })).toBeVisible();
   await page.getByRole('button', { name: 'Lock in matches' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Lock in', exact: true }).click();
-  await expect(page.getByText('You’re giving to', { exact: true })).toBeVisible();
+  // the match should stay face down until the tag is turned over
+  await page.getByRole('button', { name: /^Your match is in/ }).click();
+  await expect(page.getByRole('button', { name: /^You’re giving to/ })).toBeVisible();
   expect(deliveryBatches).toBe(0);
   await page.getByRole('button', { name: 'Show my match' }).click();
   await expect.poll(() => chainResponses.length).toBe(3);
@@ -339,6 +341,42 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   expect(await noSideScroll(page)).toBe(true);
   await page.screenshot({ path: 'output/playwright/exchange-mobile.png', fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
+  // the party page should pick people one by one and reveal only the person whose box was opened
+  const reveals: { member_id: string; giver: string }[] = [];
+  page.on('response', async (response) => {
+    if (!response.url().endsWith('/api/command')) return;
+    const req = response.request().postDataJSON();
+    if (req?.operation === 'party_reveal')
+      reveals.push({ ...req.payload, ...(await response.json()).data });
+  });
+  await page.getByRole('link', { name: 'Open the party page' }).click();
+  await page.getByRole('button', { name: 'Start the party' }).click();
+  await page.getByRole('button', { name: 'Spin', exact: true }).click();
+  await expect(page.getByText('It’s your turn')).toBeVisible({ timeout: 15000 });
+  expect(reveals).toHaveLength(0);
+  await page.getByRole('button', { name: 'Open the box', exact: true }).click();
+  await expect(page.getByText(/’s Secret Santa was$/)).toBeVisible();
+  await expect(page.getByText('1 of 4 opened')).toBeVisible();
+  expect(reveals).toHaveLength(1);
+  expect(
+    (
+      await pool.query(
+        'select giver from public.ssbu_assignments where exchange_id=$1 and recipient=$2',
+        [exchangeId, reveals[0].member_id],
+      )
+    ).rows[0].giver,
+  ).toBe(reveals[0].giver);
+  await page.getByRole('button', { name: 'Next person' }).click();
+  // reloading should pick up where the party left off
+  await page.reload();
+  await page.getByRole('button', { name: 'Start the party' }).click();
+  for (const button of ['Spin', 'Spin', 'Last one']) {
+    await page.getByRole('button', { name: button, exact: true }).click();
+    await page.getByRole('button', { name: 'Skip the reveal' }).click({ timeout: 15000 });
+  }
+  await page.getByRole('button', { name: 'Show the whole circle' }).click();
+  await expect(page.locator('.garland .tied')).toHaveCount(4);
+  expect(reveals).toHaveLength(1);
   // a past year should accept someone who is no longer in the server
   await page.goto(`/groups/${groupId}`);
   await page.getByRole('tab', { name: 'History', exact: true }).click();
@@ -405,7 +443,8 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   // home should show the match on the exchange card
   await page.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Winter Exchange 2026' })).toBeVisible();
-  await expect(page.getByText('You’re giving to', { exact: true })).toBeVisible();
+  // the tag turned over earlier should still be face up
+  await expect(page.getByRole('button', { name: /^You’re giving to/ })).toBeVisible();
   await page.screenshot({ path: 'output/playwright/home-desktop.png', fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'output/playwright/home-mobile.png', fullPage: true });

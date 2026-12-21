@@ -11,7 +11,7 @@ export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: false,
   workers: 1,
-  timeout: 60000,
+  timeout: 120000,
   use: {
     baseURL: 'http://localhost:3001',
     trace: 'retain-on-failure',

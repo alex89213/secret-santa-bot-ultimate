@@ -27,7 +27,7 @@ export function TreeArt({ className }: Art) {
     </svg>
   );
 }
-function HatArt({ className }: Art) {
+export function HatArt({ className }: Art) {
   return (
     <svg {...svg(className)}>
       <path
@@ -64,6 +64,33 @@ function CaneArt({ className }: Art) {
     <svg {...svg(className)}>
       <path className="cane-base" d="M30 44V16a8 8 0 0 0-16 0v3" />
       <path className="cane-stripe" d="M30 44V16a8 8 0 0 0-16 0v3" />
+    </svg>
+  );
+}
+/** Draws a Santa hat held upside down, for pulling names out of. */
+export function OpenHatArt({ className }: Art) {
+  return (
+    <svg {...svg(className)}>
+      <path
+        className="fill-berry"
+        d="M7 11H41C40 22 35 31 28 38C26 40 22 40 20 38C13 31 8 22 7 11Z"
+      />
+      <circle className="fill-cream" cx="24" cy="41" r="5.5" />
+      <rect className="fill-cream" x="3" y="5" width="42" height="9.5" rx="4.75" />
+    </svg>
+  );
+}
+/** Draws the jingle bell that points at the picked person on the party page. */
+export function BellArt({ className }: Art) {
+  return (
+    <svg {...svg(className)}>
+      <circle className="fill-berry" cx="24" cy="6" r="4" />
+      <circle className="fill-trunk" cx="24" cy="41" r="4.5" />
+      <path
+        className="fill-gold"
+        d="M24 7C33 7 37 14 37 23C37 30 39 33 42 36H6C9 33 11 30 11 23C11 14 15 7 24 7Z"
+      />
+      <rect className="fill-gold" x="4" y="34" width="40" height="6" rx="3" />
     </svg>
   );
 }
