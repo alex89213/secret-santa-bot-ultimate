@@ -3,7 +3,7 @@
  *               page is open.
  * Author:       Alex
  * Dependencies: react, domain/types.ts, components/api.ts, components/feedback.tsx,
- *               components/confirm.tsx
+ *               components/confirm.tsx, components/avatar.tsx
  * Usage:
  */
 'use client';
@@ -12,6 +12,7 @@ import type { ExchangeDetail, DeliveryProgress, Delivery } from '@/domain/types'
 import { api, useAction } from './api';
 import { Feedback } from './feedback';
 import { ConfirmButton } from './confirm';
+import { Person } from './avatar';
 function progress(data: ExchangeDetail): DeliveryProgress {
   const count = (s: Delivery['status']) => data.deliveries.filter((d) => d.status === s).length;
   return {
@@ -99,8 +100,8 @@ export function ExchangeNotifications({ data }: { data: ExchangeDetail }) {
   const busy = action.busy || running;
   const retryable = status.deliveries.some((d) => d.status === 'failed' && d.attempts < 10);
   const uncertain = status.deliveries.some((d) => d.error_code === 'uncertain_delivery');
-  const name = (id: string) =>
-    data.participants.find((p) => p.id === id)?.display_name ?? 'Someone';
+  const person = (id: string) =>
+    data.participants.find((p) => p.id === id) ?? { display_name: 'Someone', avatar: null };
   return (
     <section className="card" aria-label="Send matches">
       <h2 className="card-title">Send matches</h2>
@@ -172,7 +173,7 @@ export function ExchangeNotifications({ data }: { data: ExchangeDetail }) {
         <div className="delivery-list">
           {status.deliveries.map((d) => (
             <div key={d.id}>
-              <span>{name(d.giver)}</span>
+              <Person person={person(d.giver)} />
               <span className="meta">
                 {STATUS[d.status]}
                 {d.error_code

@@ -3,7 +3,7 @@
  *               admin tools for admins.
  * Author:       Alex
  * Dependencies: next, zod, server/pages.ts, domain/types.ts, components/ui.tsx,
- *               components/exchange-admin.tsx
+ *               components/avatar.tsx, components/exchange-admin.tsx
  * Usage:
  */
 import { notFound } from 'next/navigation';
@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { resource } from '@/server/pages';
 import type { ExchangeDetail, GroupDetail, WishlistStatus } from '@/domain/types';
 import { PageHeading, Status, WishlistList, budgetText, repeatRule } from '@/components/ui';
+import { Avatar } from '@/components/avatar';
 import { ExchangeAdmin } from '@/components/exchange-admin';
 export default async function ExchangePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -41,9 +42,12 @@ export default async function ExchangePage({ params }: { params: Promise<{ id: s
         <div className="grid-lead">
           <section className="card">
             <div className="match" style={{ borderTop: 0, paddingTop: 0 }}>
-              <div>
-                <small>You’re giving to</small>
-                <b>{data.recipient.display_name}</b>
+              <div className="person">
+                <Avatar person={data.recipient} size="large" />
+                <div>
+                  <small>You’re giving to</small>
+                  <b>{data.recipient.display_name}</b>
+                </div>
               </div>
             </div>
             <p className="meta">Keep it secret. Only you can see this.</p>

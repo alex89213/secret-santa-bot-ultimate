@@ -63,10 +63,11 @@ test.afterAll(async () => {
         `delete from public.${table} where exchange_id in (select id from public.ssbu_exchanges where group_id=$1)`,
         [groupId],
       );
-    await pool.query(
-      'delete from ssbu_private.candidates where exchange_id in (select id from public.ssbu_exchanges where group_id=$1)',
-      [groupId],
-    );
+    for (const table of ['candidates', 'history_audit'])
+      await pool.query(
+        `delete from ssbu_private.${table} where exchange_id in (select id from public.ssbu_exchanges where group_id=$1)`,
+        [groupId],
+      );
     for (const table of [
       'ssbu_assignments',
       'ssbu_historical_assignments',
@@ -140,6 +141,10 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await page.getByRole('button', { name: 'Become the owner' }).click();
   await expect(page).toHaveURL(/\/servers$/);
   await expect(page.getByRole('heading', { name: 'Add a Discord server' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Add to Discord' })).toHaveAttribute(
+    'href',
+    '/auth/bot',
+  );
   groupId = randomUUID();
   await pool.query(
     'insert into public.ssbu_groups(id,name,guild_id,created_by) values($1,$2,$3,$4)',
@@ -160,13 +165,16 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
     memberRequests = 0,
     deliveryBatches = 0,
     reminders = 0;
-  const roster = [{ discord_id: '710000000000000005', display_name: 'Robin Pine' }];
+  const roster = [{ discord_id: '710000000000000005', display_name: 'Robin Pine', avatar: null }];
   await page.route('**/api/command', async (route) => {
     const body = route.request().postDataJSON();
     if (body.operation === 'discord_members') {
       memberRequests++;
       const people = joined
-        ? [...roster, { discord_id: '710000000000000006', display_name: 'Casey Newjoin' }]
+        ? [
+            ...roster,
+            { discord_id: '710000000000000006', display_name: 'Casey Newjoin', avatar: null },
+          ]
         : roster;
       const matches = people.filter((p) =>
         p.display_name.toLowerCase().includes(String(body.payload.query ?? '').toLowerCase()),
@@ -189,6 +197,7 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
           data: {
             sent: ['Alex Winter', 'Jordan Frost', 'Sam Evergreen', 'Taylor Snow'],
             failed: [],
+            waiting: 0,
           },
         },
       });
@@ -340,18 +349,16 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await page.getByRole('button', { name: /not in the server/ }).click();
   await page.locator('#past-person-name').fill('Grandpa Joe');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(page.getByRole('button', { name: /Grandpa Joe/ })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: 'Grandpa Joe Past only' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
-  await page
-    .getByRole('combobox', { name: 'Alex Winter', exact: true })
-    .selectOption({ label: 'Sam Evergreen' });
+  // answering for one person should move on to whoever they gave to
+  const ask = (name: string) => page.getByRole('group', { name: `Who did ${name} give to?` });
+  await ask('Alex Winter').getByRole('button', { name: 'Sam Evergreen' }).click();
   await expect(page.getByText(/^Partial: 1 of 3/)).toBeVisible();
-  await page
-    .getByRole('combobox', { name: 'Sam Evergreen', exact: true })
-    .selectOption({ label: 'Grandpa Joe' });
-  await page.getByRole('combobox', { name: /^Grandpa Joe/ }).selectOption({ label: 'Alex Winter' });
+  await ask('Sam Evergreen').getByRole('button', { name: 'Grandpa Joe' }).click();
+  await ask('Grandpa Joe').getByRole('button', { name: 'Alex Winter' }).click();
   await expect(page.getByText('Complete: one circle of 3 people.')).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await noSideScroll(page)).toBe(true);
@@ -368,6 +375,15 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
       )
     ).rows[0],
   ).toEqual({ past_only: true, active: false, discord_id: null });
+  // editing a past year should start from its saved matches
+  await page.getByRole('link', { name: /Christmas 2025/ }).click();
+  await page.getByRole('button', { name: 'Edit this year' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Show and edit' }).click();
+  await expect(page.getByText('Complete: one circle of 3 people.')).toBeVisible();
+  await page.getByRole('list').getByRole('button', { name: 'Sam Evergreen' }).click();
+  await ask('Sam Evergreen').getByRole('button', { name: 'Clear this match' }).click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Partial', { exact: true })).toBeVisible();
   // the wishlist should be numbered and reorderable, with no priority labels
   await page.getByRole('link', { name: 'Wishlist', exact: true }).click();
   await page.getByRole('button', { name: 'Add a wish' }).click();

@@ -257,14 +257,8 @@ p {
 .account summary {
   list-style: none;
   cursor: pointer;
-  width: 34px;
-  height: 34px;
   border-radius: 50%;
-  background: var(--chip);
-  display: grid;
-  place-items: center;
-  font-weight: 700;
-  font-size: 14px;
+  --avatar: 34px;
 }
 .account summary::-webkit-details-marker {
   display: none;
@@ -377,6 +371,45 @@ a.card:hover {
   justify-content: space-between;
   gap: 8px 16px;
   flex-wrap: wrap;
+}
+/* ---------- People ---------- */
+.avatar {
+  flex: none;
+  width: var(--avatar, 28px);
+  height: var(--avatar, 28px);
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--chip);
+  color: var(--text);
+  font-weight: 700;
+  font-size: calc(var(--avatar, 28px) * 0.42);
+  line-height: 1;
+}
+.avatar.medium {
+  --avatar: 48px;
+}
+.avatar.large {
+  --avatar: 56px;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.person .name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.match .person {
+  gap: 14px;
 }
 .match small {
   display: block;
@@ -604,6 +637,7 @@ input[type='text'],
 input[type='url'],
 input[type='number'],
 input[type='password'],
+input[type='search'],
 input:not([type]),
 select,
 textarea {
@@ -783,25 +817,91 @@ textarea {
   flex-wrap: wrap;
   gap: 6px;
 }
-.people > span {
+.people > .person {
   background: var(--chip);
   border-radius: 999px;
-  padding: 4px 11px;
+  padding: 3px 12px 3px 3px;
+  gap: 8px;
   font-size: 13px;
+  --avatar: 24px;
+}
+.people .avatar {
+  background: var(--raised);
 }
 .chain {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  padding: 12px 14px;
+  padding: 18px 12px 14px;
   border-radius: 12px;
   background: var(--field);
-  font-weight: 600;
 }
-.chain .arrow {
-  color: var(--muted);
-  font-weight: 400;
+/* people hang on a string that runs from each person to whoever they give to */
+.garland {
+  --bead: 92px;
+  --string: color-mix(in srgb, var(--pine) 75%, var(--text));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 14px;
+}
+.garland > li {
+  position: relative;
+  width: var(--bead);
+}
+.garland > li > button,
+.garland > li > span:first-child {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  width: 100%;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  text-align: center;
+}
+.garland .name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.garland > li.tied::before {
+  content: '';
+  position: absolute;
+  top: 23px;
+  left: calc(50% + 28px);
+  width: calc(var(--bead) - 65px);
+  height: 2px;
+  background: var(--string);
+}
+.garland > li.tied::after {
+  content: '';
+  position: absolute;
+  top: 18px;
+  left: calc(50% + var(--bead) - 40px);
+  border: 6px solid transparent;
+  border-left: 9px solid var(--string);
+  border-right: 0;
+}
+.garland > li.back {
+  opacity: 0.6;
+}
+.garland button:hover .avatar {
+  outline: 2px solid var(--line-strong);
+  outline-offset: 2px;
+}
+.garland button[aria-pressed='true'] .avatar {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.garland button[aria-pressed='true'] .name {
+  color: var(--gold);
 }
 .delivery-list {
   display: grid;
@@ -809,6 +909,7 @@ textarea {
 }
 .delivery-list > div {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 8px 0;
@@ -845,10 +946,12 @@ textarea {
   border-color: var(--pine);
   font-weight: 600;
 }
-.chip[aria-pressed='true']::before {
-  content: '✓';
-  color: var(--good);
-  font-weight: 800;
+.chip:has(.person) {
+  padding: 4px 13px 4px 4px;
+}
+.chip .person {
+  gap: 8px;
+  --avatar: 26px;
 }
 .chip.add {
   border-style: dashed;
@@ -873,26 +976,36 @@ textarea {
   border-radius: 12px;
   background: var(--surface);
 }
-.pairs {
-  display: grid;
-  grid-template-columns: minmax(120px, 1fr) auto minmax(150px, 1.2fr);
-  gap: 8px 12px;
-  align-items: center;
-}
-.pairs .giver {
+.label {
   font-weight: 600;
   font-size: 14px;
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  flex-wrap: wrap;
 }
-.pairs .arrow {
-  color: var(--muted);
-  font-size: 13px;
+.builder {
+  display: grid;
+  gap: 20px;
 }
-.pairs select[aria-invalid='true'] {
-  border-color: var(--berry);
+.ask {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.ask > p {
+  font: 600 18px/1.3 var(--font-display);
+}
+.ask > p b {
+  color: var(--gold);
+  font-weight: inherit;
+}
+.builder .loose {
+  display: grid;
+  gap: 8px;
+}
+.builder .loose .chip[aria-pressed='true'] {
+  border-color: var(--gold);
+  background: var(--field);
 }
 .timeline {
   list-style: none;
@@ -1102,16 +1215,6 @@ textarea {
   }
   .steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .pairs {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-  }
-  .pairs .arrow {
-    display: none;
-  }
-  .pairs select {
-    margin-bottom: 10px;
   }
   .wish > li {
     grid-template-columns: 26px minmax(0, 1fr);

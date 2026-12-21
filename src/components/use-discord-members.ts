@@ -2,13 +2,14 @@
  * Description:  React hook that loads Discord server members and refreshes them every 30 seconds
  *               while the page is visible.
  * Author:       Alex
- * Dependencies: react, components/api.ts
+ * Dependencies: react, domain/types.ts, components/api.ts
  * Usage:
  */
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Face } from '@/domain/types';
 import { api, ApiError } from './api';
-export type DiscordPick = { discord_id: string; display_name: string };
+export type DiscordPick = { discord_id: string } & Face;
 type Page = { members: DiscordPick[]; next: string | null };
 export function useDiscordMembers(groupId: string, query: string) {
   const [page, setPage] = useState<Page>({ members: [], next: null }),

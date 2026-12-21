@@ -39,6 +39,13 @@ Original flat illustrations in `src/components/decor.tsx`: tree (the logo, and t
 
 Illustrations appear only on standalone pages such as sign-in. App pages keep to the snow.
 
+## People
+
+- People show their Discord picture: the server avatar, then their own. Anyone without one gets the first letter of their name.
+- A picture always sits next to the name, never alone, except in the account menu.
+- **Garland** (`src/components/garland.tsx`): people strung in giving order with arrows between them. It's the one way to show who gives to whom, in past years and in **Check matches**. A closed circle ends with a faded "back to" the first person.
+- Gold marks the person being asked about.
+
 ## Snow
 
 - **Snow edge:** an irregular drift along the top of every page, drawn from one SVG mask layered at two widths so it doesn't visibly repeat.

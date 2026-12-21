@@ -5,7 +5,7 @@
  * Usage:        npm test
  */
 import { describe, expect, it } from 'vitest';
-import { checkPastYear } from '@/domain/history';
+import { checkPastYear, strands } from '@/domain/history';
 import { pickDesign, SNOWFLAKES } from '@/components/snowflakes';
 const people = ['a', 'b', 'c'].map((id) => ({ id, name: id.toUpperCase() }));
 describe('past year check', () => {
@@ -20,12 +20,31 @@ describe('past year check', () => {
     expect(result).toMatchObject({ state: 'error', repeatedRecipients: ['c'] });
     expect(result.message).toContain('C is chosen');
   });
-  it('rejects two separate circles and self matches', () => {
+  it('accepts separate circles as partial and rejects self matches', () => {
     const four = [...people, { id: 'd', name: 'D' }];
-    expect(checkPastYear(four, { a: 'b', b: 'a', c: 'd', d: 'c' }).message).toContain(
-      'more than one circle',
-    );
+    expect(checkPastYear(four, { a: 'b', b: 'a', c: 'd', d: 'c' })).toMatchObject({
+      state: 'partial',
+      known: 4,
+      message: expect.stringContaining('in 2 separate circles'),
+    });
     expect(checkPastYear(people, { a: 'a' }).message).toContain('themselves');
+  });
+});
+describe('strands', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e'];
+  it('follows matches from giver to recipient and keeps unmatched people on their own', () => {
+    expect(strands(ids, { c: 'a', a: 'b' })).toEqual([
+      { ids: ['c', 'a', 'b'], closed: false },
+      { ids: ['d'], closed: false },
+      { ids: ['e'], closed: false },
+    ]);
+  });
+  it('marks circles as closed and ignores matches with people not listed', () => {
+    expect(strands(ids, { a: 'b', b: 'a', c: 'd', d: 'gone' })).toEqual([
+      { ids: ['c', 'd'], closed: false },
+      { ids: ['e'], closed: false },
+      { ids: ['a', 'b'], closed: true },
+    ]);
   });
 });
 describe('snowflake library', () => {

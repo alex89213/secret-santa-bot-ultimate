@@ -17,7 +17,8 @@ export async function GET(request: NextRequest) {
   )
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
-    return NextResponse.json(await processDeliveries(undefined, 5));
+    // the schedule may run only once a day, so send as many as fit in the time limit
+    return NextResponse.json(await processDeliveries(undefined, { limit: 200, wait: true }));
   } catch {
     return NextResponse.json({ error: 'Delivery processing failed.' }, { status: 503 });
   }

@@ -751,7 +751,92 @@ describe('database authorization and transactions', () => {
     await expect(
       cmd(users[2], 'activate_group', { guild_id: '800000000000000099', name: 'Hijack' }),
     ).rejects.toThrow('owner access');
+    await expect(
+      cmd(users[2], 'group_delete', { group_id: gids[0], confirm_name: 'Group 0' }),
+    ).rejects.toThrow('owner access');
     expect(await cmd(owner, 'owner_check')).toEqual({ owner: true });
+  });
+  it('adds a server once, then removes it with everything in it', async () => {
+    const add = { guild_id: '800000000000000098', name: 'Short lived', member_name: 'Nick' };
+    const made = await cmd<{ id: string; existing: boolean }>(owner, 'activate_group', add);
+    expect(made.existing).toBe(false);
+    expect(await cmd(owner, 'activate_group', add)).toEqual({ id: made.id, existing: true });
+    await cmd(owner, 'member_save', {
+      group_id: made.id,
+      discord_id: dids[1],
+      display_name: 'Friend',
+    });
+    type Members = { members: { id: string; display_name: string }[] };
+    const { members } = await cmd<Members>(owner, 'group', { group_id: made.id });
+    expect(members.map((m) => m.display_name).sort()).toEqual(['Friend', 'Nick']);
+    await cmd(owner, 'history_import', {
+      group_id: made.id,
+      name: 'Old year',
+      after: null,
+      members: members.map((m) => m.id),
+      pairs: [{ giver: members[0].id, recipient: members[1].id }],
+    });
+    await expect(
+      cmd(owner, 'group_delete', { group_id: made.id, confirm_name: 'wrong' }),
+    ).rejects.toThrow('exact server name');
+    expect(
+      await cmd(owner, 'group_delete', { group_id: made.id, confirm_name: 'Short lived' }),
+    ).toEqual({ deleted: true, guild_id: '800000000000000098' });
+    await expect(cmd(owner, 'group', { group_id: made.id })).resolves.toBeNull();
+  });
+  it('takes a removed person out of unlocked draws and clears the old draw', async () => {
+    const eid = await createExchange();
+    await candidate(eid);
+    const person = {
+      group_id: gids[0],
+      discord_id: dids[4],
+      display_name: 'Test 4',
+    };
+    await cmd(owner, 'member_save', { ...person, active: false });
+    type Detail = { participants: { id: string }[]; candidate_available: boolean };
+    const after = await cmd<Detail>(owner, 'exchange', { exchange_id: eid });
+    expect(after.candidate_available).toBe(false);
+    expect(after.participants.map((p) => p.id)).not.toContain(mids[4]);
+    expect(after.participants).toHaveLength(4);
+    await cmd(owner, 'member_save', person);
+  });
+  it('syncs names and avatars of saved people only, and accepts only Discord avatar paths', async () => {
+    const face = `avatars/${dids[3]}/ab12`;
+    const sync = (uid: string, members: unknown[]) =>
+      cmd(uid, 'members_sync', { group_id: gids[0], members });
+    await sync(owner, [
+      { discord_id: dids[3], display_name: 'Renamed', avatar: face },
+      { discord_id: '900000000000009999', display_name: 'Stranger', avatar: null },
+    ]);
+    type Members = { members: { id: string; display_name: string; avatar: string | null }[] };
+    const { members } = await cmd<Members>(owner, 'group', { group_id: gids[0] });
+    expect(members.find((m) => m.id === mids[3])).toMatchObject({
+      display_name: 'Renamed',
+      avatar: face,
+    });
+    expect(members.map((m) => m.display_name)).not.toContain('Stranger');
+    await expect(
+      sync(owner, [{ discord_id: dids[3], display_name: 'X', avatar: 'https://evil.test/x' }]),
+    ).rejects.toThrow('check constraint');
+    await expect(sync(users[2], [])).rejects.toThrow('administrator');
+  });
+  it('shows past matches only to admins, and never the matches of a live exchange', async () => {
+    const pairs = [{ giver: mids[0], recipient: mids[1] }];
+    const year = await cmd<{ id: string }>(owner, 'history_import', {
+      group_id: gids[0],
+      name: 'Editable',
+      after: null,
+      members: mids.slice(0, 3),
+      pairs,
+    });
+    expect(await cmd(owner, 'history_matches', { exchange_id: year.id })).toEqual(pairs);
+    await expect(cmd(users[2], 'history_matches', { exchange_id: year.id })).rejects.toThrow(
+      'administrator',
+    );
+    const eid = await createExchange();
+    await candidate(eid);
+    await finalize(owner, eid);
+    await expect(cmd(owner, 'history_matches', { exchange_id: eid })).rejects.toThrow('past years');
   });
   it('records past-only people who never join new draws or gain access', async () => {
     const joe = await cmd<{ id: string; existing: boolean }>(owner, 'past_member_add', {
@@ -949,6 +1034,13 @@ describe('database authorization and transactions', () => {
     expect(
       (await cmd<Status>(owner, 'wishlist_status', { exchange_id: eid })).reminded_recently,
     ).toBe(true);
+    // people the round never got to should be the only ones who can be reminded again
+    const missed = status.people.find((p) => !p.has_wishes)!.id;
+    await cmd(owner, 'wishlist_reminder_release', { exchange_id: eid, members: [missed] });
+    const again = await cmd<{ people: { id: string }[] }>(owner, 'wishlist_reminder', {
+      exchange_id: eid,
+    });
+    expect(again.people.map((p) => p.id)).toEqual([missed]);
     await expect(
       asUser(owner, "select public.ssbu_wishlist_reminder($1,'{}')", [owner]),
     ).rejects.toThrow('permission denied');

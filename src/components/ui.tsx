@@ -34,6 +34,8 @@ export function PageHeading({
     </header>
   );
 }
+/** Writes a count with its noun, such as "1 member" or "2 members". */
+export const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 /** Gets the status label and color for an exchange or past year. */
 function statusLabel(e: Exchange): { label: string; tone: string } {
   if (e.historical)

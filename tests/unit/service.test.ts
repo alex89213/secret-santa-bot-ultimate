@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   operation: vi.fn(),
   process: vi.fn(),
   guild: vi.fn(),
+  leaveGuild: vi.fn(),
   member: vi.fn(),
   members: vi.fn(),
   channel: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock('@/server/supabase', () => ({
   displayName: (u: { user_metadata?: { full_name?: string } }) =>
     u.user_metadata?.full_name ?? 'Discord member',
   discordId: () => '12345678901234567',
+  ownAvatar: () => 'avatars/12345678901234567/ab',
   AppError: class extends Error {
     constructor(
       message: string,
@@ -35,23 +37,19 @@ vi.mock('@/server/notifications', () => ({
   processDeliveries: mocks.process,
   reminderText: () => 'reminder',
 }));
-vi.mock('@/server/discord', () => ({
+vi.mock('@/server/discord', async (original) => ({
+  ...(await original<typeof import('@/server/discord')>()),
   DiscordRest: class {
     guild = mocks.guild;
+    leaveGuild = mocks.leaveGuild;
     member = mocks.member;
     members = mocks.members;
     channel = mocks.channel;
     message = mocks.message;
   },
-  DiscordError: class extends Error {
-    constructor(public status: number) {
-      super('discord');
-    }
-  },
-  memberName: (m: { nick?: string; user: { global_name?: string; username: string } }) =>
-    m.nick || m.user.global_name || m.user.username,
 }));
-import { execute, matchesSecret } from '@/server/service';
+import { DiscordError } from '@/server/discord';
+import { addServer, execute, matchesSecret } from '@/server/service';
 const user = {
   id: 'user',
   user_metadata: { provider_id: 'forged', full_name: 'Cosmetic name' },
@@ -162,9 +160,7 @@ it('does not process notifications when queue authorization fails', async () => 
 });
 it('does not call Discord or disclose data if database authorization fails', async () => {
   mocks.operation.mockRejectedValue(new Error('Forbidden'));
-  await expect(
-    execute(user, { operation: 'activate_group', payload: { guild_id: 'guild' } } as never),
-  ).rejects.toThrow('Forbidden');
+  await expect(addServer(user, '800000000000000001')).rejects.toThrow('Forbidden');
   expect(mocks.guild).not.toHaveBeenCalled();
   await expect(
     execute(user, { operation: 'notifications_process', payload: { exchange_id: 'x' } } as never),
@@ -185,6 +181,7 @@ it('passes only cosmetic metadata during profile sync', async () => {
   await execute(user, { operation: 'context', payload: {} } as never);
   expect(mocks.operation).toHaveBeenCalledWith('context', 'user', {
     display_name: 'Cosmetic name',
+    avatar: 'avatars/12345678901234567/ab',
   });
 });
 it('verifies a new member with Discord before saving and uses the Discord display name', async () => {
@@ -201,6 +198,7 @@ it('verifies a new member with Discord before saving and uses the Discord displa
     group_id: 'g',
     discord_id: '12345678901234567',
     display_name: 'Nick',
+    avatar: null,
   });
 });
 it('never calls Discord for a non-administrator member lookup', async () => {
@@ -210,71 +208,101 @@ it('never calls Discord for a non-administrator member lookup', async () => {
   ).rejects.toThrow('administrator');
   expect(mocks.member).not.toHaveBeenCalled();
 });
-it('updates saved names that changed in Discord when the people list refreshes', async () => {
+it('updates saved names and avatars that changed in Discord when the people list refreshes', async () => {
   mocks.operation.mockImplementation(async (name: string) =>
     name === 'group'
       ? {
           admin: true,
           group: { id: 'g', guild_id: 'guild' },
           members: [
-            { discord_id: '1', display_name: 'Same', active: true },
-            { discord_id: '2', display_name: 'Old name', active: false },
-            { discord_id: null, display_name: 'Past only', active: false },
+            { discord_id: '1', display_name: 'Same', avatar: null },
+            { discord_id: '2', display_name: 'Old name', avatar: null },
+            { discord_id: '3', display_name: 'New face', avatar: 'old' },
+            { discord_id: null, display_name: 'Past only', avatar: null },
           ],
         }
       : { saved: true },
   );
   mocks.members.mockResolvedValue({
     members: [
-      { discord_id: '1', display_name: 'Same' },
-      { discord_id: '2', display_name: 'New name' },
+      { discord_id: '1', display_name: 'Same', avatar: null },
+      { discord_id: '2', display_name: 'New name', avatar: null },
+      { discord_id: '3', display_name: 'New face', avatar: 'new' },
+      { discord_id: '4', display_name: 'Not added', avatar: null },
     ],
     next: null,
   });
   await execute(user, { operation: 'discord_members', payload: { group_id: 'g' } });
-  const saves = mocks.operation.mock.calls.filter(([name]) => name === 'member_save');
-  // only the renamed person should be saved, keeping their removed state
-  expect(saves).toEqual([
+  const syncs = mocks.operation.mock.calls.filter(([name]) => name === 'members_sync');
+  // only people already saved whose name or picture changed should be sent
+  expect(syncs).toEqual([
     [
-      'member_save',
+      'members_sync',
       'user',
-      { group_id: 'g', discord_id: '2', display_name: 'New name', active: false },
+      {
+        group_id: 'g',
+        members: [
+          { discord_id: '2', display_name: 'New name', avatar: null },
+          { discord_id: '3', display_name: 'New face', avatar: 'new' },
+        ],
+      },
     ],
   ]);
 });
-it("saves the owner's name in the new server, and skips it when the owner isn't in the server", async () => {
-  mocks.operation.mockImplementation(async (name: string) =>
-    name === 'activate_group' ? { id: 'g' } : { owner: true },
-  );
-  mocks.guild.mockResolvedValue({ id: '800000000000000001', name: 'Server' });
+it("adds a server under its Discord name with the owner's name in it", async () => {
+  mocks.operation.mockResolvedValue({ id: 'g', existing: false });
+  mocks.guild.mockResolvedValue({ id: '800000000000000001', name: 'Fireside' });
   mocks.member.mockResolvedValue({ user: { id: '1', username: 'user', global_name: 'Alex' } });
-  const payload = { guild_id: '800000000000000001', name: 'Server' };
-  expect(await execute(user, { operation: 'activate_group', payload })).toEqual({ id: 'g' });
-  expect(mocks.operation).toHaveBeenLastCalledWith('member_save', 'user', {
-    group_id: 'g',
-    discord_id: '12345678901234567',
-    display_name: 'Alex',
+  expect(await addServer(user, '800000000000000001')).toEqual({ id: 'g', existing: false });
+  expect(mocks.operation).toHaveBeenLastCalledWith('activate_group', 'user', {
+    guild_id: '800000000000000001',
+    name: 'Fireside',
+    member_name: 'Alex',
+    member_avatar: null,
   });
+});
+it('still adds the server when the owner cannot be looked up, and never a made-up one', async () => {
+  mocks.operation.mockResolvedValue({ id: 'g', existing: false });
+  mocks.guild.mockResolvedValue({ id: '800000000000000001', name: 'Fireside' });
+  mocks.member.mockRejectedValue(new DiscordError(500));
+  expect(await addServer(user, '800000000000000001')).toEqual({ id: 'g', existing: false });
   mocks.operation.mockClear();
-  const { DiscordError } = await import('@/server/discord');
-  mocks.member.mockRejectedValue(new DiscordError(404));
-  await execute(user, { operation: 'activate_group', payload });
-  expect(mocks.operation.mock.calls.map(([name]) => name)).not.toContain('member_save');
+  await expect(addServer(user, 'not-an-id')).rejects.toThrow();
+  mocks.guild.mockRejectedValue(new DiscordError(404));
+  await expect(addServer(user, '800000000000000002')).rejects.toThrow();
+  expect(mocks.operation.mock.calls.map(([name]) => name)).not.toContain('activate_group');
+});
+it('makes the bot leave a removed server and says when it could not', async () => {
+  const command = {
+    operation: 'group_delete',
+    payload: { group_id: 'g', confirm_name: 'Fireside' },
+  } as const;
+  mocks.operation.mockResolvedValue({ deleted: true, guild_id: 'guild' });
+  mocks.leaveGuild.mockResolvedValueOnce(undefined);
+  expect(await execute(user, command)).toEqual({ deleted: true, left: true });
+  expect(mocks.leaveGuild).toHaveBeenCalledWith('guild');
+  mocks.leaveGuild.mockRejectedValueOnce(new DiscordError(500));
+  expect(await execute(user, command)).toEqual({ deleted: true, left: false });
+  // the bot should stay when the database refuses to delete the server
+  mocks.leaveGuild.mockClear();
+  mocks.operation.mockRejectedValue(new Error('Forbidden'));
+  await expect(execute(user, command)).rejects.toThrow('Forbidden');
+  expect(mocks.leaveGuild).not.toHaveBeenCalled();
 });
 it('DMs everyone the database returns for a reminder and reports who it missed', async () => {
   process.env.APP_URL = 'https://santa.example';
   mocks.operation.mockResolvedValue({
     exchange: { id: 'x', name: 'Christmas' },
     people: [
-      { discord_id: '1', display_name: 'Ann' },
-      { discord_id: '2', display_name: 'Ben' },
+      { id: 'a', discord_id: '1', display_name: 'Ann' },
+      { id: 'b', discord_id: '2', display_name: 'Ben' },
     ],
   });
   mocks.channel.mockResolvedValue({ id: 'dm' });
   mocks.message.mockResolvedValueOnce({ id: 'm1' }).mockRejectedValueOnce(new Error('closed'));
   expect(
     await execute(user, { operation: 'wishlist_remind', payload: { exchange_id: 'x' } }),
-  ).toEqual({ sent: ['Ann'], failed: ['Ben'] });
+  ).toEqual({ sent: ['Ann'], failed: ['Ben'], waiting: 0 });
   expect(mocks.operation).toHaveBeenCalledWith('wishlist_reminder', 'user', { exchange_id: 'x' });
   expect(mocks.message).toHaveBeenCalledTimes(2);
 });
@@ -284,4 +312,29 @@ it('sends no reminders when the database refuses the round', async () => {
     execute(user, { operation: 'wishlist_remind', payload: { exchange_id: 'x' } }),
   ).rejects.toThrow('less than an hour');
   expect(mocks.channel).not.toHaveBeenCalled();
+});
+it('waits out a short rate limit, then leaves everyone else for another try on a long one', async () => {
+  process.env.APP_URL = 'https://santa.example';
+  vi.useFakeTimers();
+  try {
+    mocks.operation.mockResolvedValue({
+      exchange: { id: 'x', name: 'Christmas' },
+      people: ['a', 'b', 'c'].map((id) => ({ id, discord_id: id, display_name: id })),
+    });
+    mocks.channel
+      .mockRejectedValueOnce(new DiscordError(429, 3))
+      .mockResolvedValueOnce({ id: 'dm' })
+      .mockRejectedValue(new DiscordError(429, 600));
+    mocks.message.mockResolvedValue({ id: 'm' });
+    const round = execute(user, { operation: 'wishlist_remind', payload: { exchange_id: 'x' } });
+    await vi.runAllTimersAsync();
+    expect(await round).toEqual({ sent: ['a'], failed: [], waiting: 2 });
+    expect(mocks.channel).toHaveBeenCalledTimes(3);
+    expect(mocks.operation).toHaveBeenLastCalledWith('wishlist_reminder_release', 'user', {
+      exchange_id: 'x',
+      members: ['b', 'c'],
+    });
+  } finally {
+    vi.useRealTimers();
+  }
 });

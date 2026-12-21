@@ -9,14 +9,14 @@
 import 'server-only';
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { User } from '@supabase/supabase-js';
-import { operation, rpc, displayName, discordId, AppError } from './supabase';
+import { operation, rpc, displayName, discordId, ownAvatar, AppError } from './supabase';
 import { appUrl, env } from './env';
 import { generateDraw, type HistoryPair, type Pair } from '@/domain/draw';
 import { inspectChain } from '@/domain/privacy';
 import type { Exchange, GroupDetail, DeliveryProgress } from '@/domain/types';
-import { DiscordRest, DiscordError, memberName } from './discord';
+import { DiscordRest, DiscordError, memberName, memberAvatar, waitOutLimits } from './discord';
 import { processDeliveries, reminderText } from './notifications';
-import type { Command, Input, Operation } from './validation';
+import { snowflake, type Command, type Input, type Operation } from './validation';
 export function matchesSecret(input: string, expected: string) {
   const hash = (s: string) => createHash('sha256').update(s).digest();
   return timingSafeEqual(hash(input), hash(expected));
@@ -35,8 +35,31 @@ async function adminGroup(user: User, groupId: string) {
   if (!group.admin) throw new AppError('Group administrator access required.', 403);
   return group;
 }
+/** Saves the person's current name and avatar and returns their groups. */
+export const syncContext = <T>(user: User) =>
+  operation<T>('context', user.id, { display_name: displayName(user), avatar: ownAvatar(user) });
+/**
+ * Adds a Discord server the bot has just joined, named as it is on Discord. Only the owner can, and
+ * adding a server that's already here returns the existing one.
+ */
+export async function addServer(user: User, guildId: string) {
+  // make sure the actor is the owner before asking Discord about the server
+  await operation('owner_check', user.id);
+  const rest = new DiscordRest();
+  const guild = await rest.guild(snowflake.parse(guildId));
+  const own = discordId(user);
+  // the owner's name and picture in this server are only cosmetic, so add it even without them
+  const member = own ? await rest.member(guild.id, own).catch(() => null) : null;
+  return operation<{ id: string; existing: boolean }>('activate_group', user.id, {
+    guild_id: guild.id,
+    name: guild.name.slice(0, 80),
+    ...(member
+      ? { member_name: memberName(member), member_avatar: memberAvatar(member, guild.id) }
+      : {}),
+  });
+}
 const handlers: Handlers = {
-  context: (user) => operation('context', user.id, { display_name: displayName(user) }),
+  context: (user) => syncContext(user),
   group: forward('group'),
   exchange: forward('exchange'),
   past_member_add: forward('past_member_add'),
@@ -44,6 +67,7 @@ const handlers: Handlers = {
   participants_set: forward('participants_set'),
   history_import: forward('history_import'),
   history_correct: forward('history_correct'),
+  history_matches: forward('history_matches'),
   exchange_status: forward('exchange_status'),
   wishlist: forward('wishlist'),
   wishlist_save: forward('wishlist_save'),
@@ -61,33 +85,17 @@ const handlers: Handlers = {
         503,
       );
     if (!matchesSecret(secret, expected)) throw new AppError('The setup secret is incorrect.', 403);
-    await operation('context', user.id, { display_name: displayName(user) });
+    await syncContext(user);
     return operation('claim_owner', user.id);
   },
-  async activate_group(user, payload) {
-    // make sure the actor is the owner before asking Discord about the server
-    await operation('owner_check', user.id);
-    const rest = new DiscordRest();
-    const guild = await rest.guild(payload.guild_id);
-    const group = await operation<{ id: string }>('activate_group', user.id, {
-      ...payload,
-      guild_id: guild.id,
-    });
-    // save the owner's name as it appears in this server, if the owner is a member of it
-    const own = discordId(user);
-    if (own) {
-      const member = await rest.member(guild.id, own).catch((error: unknown) => {
-        if (error instanceof DiscordError && error.status === 404) return null;
-        throw error;
-      });
-      if (member)
-        await operation('member_save', user.id, {
-          group_id: group.id,
-          discord_id: own,
-          display_name: memberName(member),
-        });
-    }
-    return group;
+  async group_delete(user, payload) {
+    const { guild_id } = await operation<{ guild_id: string }>('group_delete', user.id, payload);
+    // the server is already gone from the site, so only report whether the bot left too
+    const left = await new DiscordRest().leaveGuild(guild_id).then(
+      () => true,
+      (error: unknown) => error instanceof DiscordError && error.status === 404,
+    );
+    return { deleted: true, left };
   },
   async discord_members(user, payload) {
     const group = await adminGroup(user, payload.group_id);
@@ -96,18 +104,14 @@ const handlers: Handlers = {
       payload.query ?? '',
       payload.after,
     );
-    // keep saved names current with Discord, updating only people whose name changed
-    const latest = new Map(page.members.map((m) => [m.discord_id, m.display_name]));
-    for (const m of group.members) {
-      const name = m.discord_id ? latest.get(m.discord_id) : undefined;
-      if (name && name !== m.display_name)
-        await operation('member_save', user.id, {
-          group_id: group.group.id,
-          discord_id: m.discord_id,
-          display_name: name,
-          active: m.active,
-        });
-    }
+    // keep saved names and avatars current with Discord, sending only the people who changed
+    const saved = new Map(group.members.map((m) => [m.discord_id, m]));
+    const changed = page.members.filter((m) => {
+      const old = saved.get(m.discord_id);
+      return old && (old.display_name !== m.display_name || old.avatar !== m.avatar);
+    });
+    if (changed.length)
+      await operation('members_sync', user.id, { group_id: group.group.id, members: changed });
     return page;
   },
   async member_save(user, payload) {
@@ -119,6 +123,7 @@ const handlers: Handlers = {
     return operation('member_save', user.id, {
       ...payload,
       display_name: memberName(member),
+      avatar: memberAvatar(member, group.group.guild_id),
     });
   },
   async generate(user, payload) {
@@ -177,28 +182,34 @@ const handlers: Handlers = {
     // the database checks the admin and the hourly limit, then returns who to remind
     const round = await operation<{
       exchange: { id: string; name: string };
-      people: { discord_id: string; display_name: string }[];
+      people: { id: string; discord_id: string; display_name: string }[];
     }>('wishlist_reminder', user.id, payload);
     const rest = new DiscordRest(),
       text = reminderText(round.exchange, appUrl()),
-      started = Date.now();
+      deadline = Date.now() + 25000;
     const sent: string[] = [],
       failed: string[] = [];
-    for (const person of round.people) {
-      // stop before the request runs out of time, and count anyone left as not reached
-      if (Date.now() - started > 25000) {
-        failed.push(person.display_name);
-        continue;
-      }
+    let next = 0;
+    for (; next < round.people.length && Date.now() < deadline; next++) {
+      const person = round.people[next];
       try {
-        const channel = await rest.channel(person.discord_id);
-        await rest.message(channel.id, text, randomBytes(12).toString('hex'));
+        const channel = await waitOutLimits(() => rest.channel(person.discord_id), deadline);
+        const nonce = randomBytes(12).toString('hex');
+        await waitOutLimits(() => rest.message(channel.id, text, nonce), deadline);
         sent.push(person.display_name);
-      } catch {
+      } catch (error) {
+        // everyone else would hit the same limit, so leave them for another try
+        if (error instanceof DiscordError && error.status === 429) break;
         failed.push(person.display_name);
       }
     }
-    return { sent, failed };
+    const waiting = round.people.slice(next);
+    if (waiting.length)
+      await operation('wishlist_reminder_release', user.id, {
+        exchange_id: payload.exchange_id,
+        members: waiting.map((p) => p.id),
+      });
+    return { sent, failed, waiting: waiting.length };
   },
   async notifications_send(user, payload) {
     await operation('notifications_queue', user.id, payload);

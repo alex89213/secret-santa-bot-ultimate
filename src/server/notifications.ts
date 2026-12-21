@@ -40,7 +40,14 @@ export function reminderText(exchange: { name: string }, origin: string) {
     `${origin}/wishlist`,
   ].join('\n');
 }
-export async function processDeliveries(exchangeId?: string, limit = 5, rest = new DiscordRest()) {
+/**
+ * Sends waiting DMs until none are left, the limit is reached or time runs short. A rate limit ends
+ * the batch, unless `wait` is set and the cooldown is short enough to sit out.
+ */
+export async function processDeliveries(
+  exchangeId?: string,
+  { limit = 5, wait = false, rest = new DiscordRest() } = {},
+) {
   const db = privilegedClient();
   let processed = 0;
   const started = Date.now();
@@ -88,7 +95,12 @@ export async function processDeliveries(exchangeId?: string, limit = 5, rest = n
         503,
       );
     processed++;
-    if (outcome.status === 'pending') break;
+    if (outcome.status === 'pending') {
+      // the extra moment makes sure the database also sees the cooldown as over
+      const pause = Number(outcome.retry_after) * 1000 + 250;
+      if (!wait || Date.now() - started + pause > 25000) break;
+      await new Promise((resolve) => setTimeout(resolve, pause));
+    }
   }
   return { processed };
 }

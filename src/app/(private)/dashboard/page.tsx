@@ -2,13 +2,15 @@
  * Description:  Home page with the signed-in person's current exchanges and matches, their servers
  *               and their wishlist.
  * Author:       Alex
- * Dependencies: next, server/pages.ts, domain/types.ts, components/ui.tsx
+ * Dependencies: next, server/pages.ts, domain/types.ts, components/ui.tsx,
+ *               components/avatar.tsx
  * Usage:
  */
 import Link from 'next/link';
 import { pageContext, resource } from '@/server/pages';
 import type { Exchange, ExchangeDetail, WishlistItem } from '@/domain/types';
-import { PageHeading, Empty, Status, WishlistList, budgetText } from '@/components/ui';
+import { PageHeading, Empty, Status, WishlistList, budgetText, plural } from '@/components/ui';
+import { Avatar } from '@/components/avatar';
 export default async function Home() {
   const ctx = await pageContext();
   const eligible = ctx.owner || ctx.groups.length > 0;
@@ -65,7 +67,7 @@ export default async function Home() {
                   <Link className="row-link" href={`/groups/${g.id}`}>
                     <span>
                       <span className="name">{g.name}</span>
-                      <span className="meta"> · {g.member_count} members</span>
+                      <span className="meta"> · {plural(g.member_count, 'member')}</span>
                     </span>
                     {g.admin && <span className="pill">Admin</span>}
                   </Link>
@@ -113,9 +115,12 @@ function ExchangeCard({
       <div className="match">
         {detail.recipient ? (
           <>
-            <div>
-              <small>You’re giving to</small>
-              <b>{detail.recipient.display_name}</b>
+            <div className="person">
+              <Avatar person={detail.recipient} size="large" />
+              <div>
+                <small>You’re giving to</small>
+                <b>{detail.recipient.display_name}</b>
+              </div>
             </div>
             <Link className="btn link" href={`/exchanges/${exchange.id}`}>
               See wishlist ({detail.recipient.wishlist.length})

@@ -1,11 +1,12 @@
 /**
- * Description:  Small Discord REST client for reading server members and sending DMs.
+ * Description:  Small Discord REST client for reading servers and their members and sending DMs.
  * Author:       Alex
- * Dependencies: server-only, server/env.ts
+ * Dependencies: server-only, server/env.ts, domain/avatar.ts
  * Usage:
  */
 import 'server-only';
 import { env } from './env';
+import { AVATAR_PATH } from '@/domain/avatar';
 export class DiscordError extends Error {
   constructor(
     public status: number,
@@ -22,12 +23,45 @@ export class DiscordError extends Error {
   }
 }
 export type DiscordMember = {
-  user: { id: string; username: string; global_name?: string | null; bot?: boolean };
+  user: {
+    id: string;
+    username: string;
+    global_name?: string | null;
+    avatar?: string | null;
+    bot?: boolean;
+  };
   nick?: string | null;
+  avatar?: string | null;
 };
 /** Gets the name Discord shows in a server: the nickname, then the display name, then the username. */
 export function memberName(member: DiscordMember): string {
   return (member.nick || member.user.global_name || member.user.username).slice(0, 100);
+}
+/**
+ * Gets the path of the picture Discord shows in a server: the server avatar, then the person's own.
+ * Returns null for someone without a picture.
+ */
+export function memberAvatar(member: DiscordMember, guildId: string): string | null {
+  const { user, avatar } = member;
+  const path = avatar
+    ? `guilds/${guildId}/users/${user.id}/avatars/${avatar}`
+    : `avatars/${user.id}/${user.avatar}`;
+  return AVATAR_PATH.test(path) ? path : null;
+}
+/**
+ * Runs a Discord request and waits out rate limits that end before `deadline`, a time in
+ * milliseconds. Throws the rate limit error when the wait would run past it.
+ */
+export async function waitOutLimits<T>(request: () => Promise<T>, deadline: number): Promise<T> {
+  while (true) {
+    try {
+      return await request();
+    } catch (error) {
+      const wait = error instanceof DiscordError && error.status === 429 ? error.retryAfter : 0;
+      if (!wait || Date.now() + wait * 1000 > deadline) throw error;
+      await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+    }
+  }
 }
 export class DiscordRest {
   constructor(
@@ -67,14 +101,18 @@ export class DiscordRest {
       }
       throw new DiscordError(response.status, retry, unsafe && response.status >= 500);
     }
-    return (await response.json()) as T;
+    // discord answers some requests, such as leaving a server, with no body
+    return (response.status === 204 ? undefined : await response.json()) as T;
   }
-  /** Gets the bot's own application, whose id is the client id in the bot invite link. */
+  /** Gets the bot's own application, whose id is the client id in the link that adds the bot. */
   application() {
     return this.request<{ id: string; name: string }>('/applications/@me');
   }
   guild(id: string) {
     return this.request<{ id: string; name: string }>(`/guilds/${id}`);
+  }
+  leaveGuild(id: string) {
+    return this.request<void>(`/users/@me/guilds/${id}`, { method: 'DELETE' });
   }
   member(guild: string, id: string) {
     return this.request<DiscordMember>(`/guilds/${guild}/members/${id}`);
@@ -92,6 +130,7 @@ export class DiscordRest {
         .map((m) => ({
           discord_id: m.user.id,
           display_name: memberName(m),
+          avatar: memberAvatar(m, guild),
         })),
       next: !query && raw.length === 100 ? raw.at(-1)!.user.id : null,
     };

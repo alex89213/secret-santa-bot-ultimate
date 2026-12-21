@@ -2,7 +2,8 @@
  * Description:  "Check matches" card. Shows only the requested part of the match circle, one step
  *               at a time, and hides it again on request.
  * Author:       Alex
- * Dependencies: react, domain/types.ts, domain/draw.ts, components/api.ts, components/feedback.tsx
+ * Dependencies: react, domain/types.ts, domain/draw.ts, components/api.ts, components/feedback.tsx,
+ *               components/garland.tsx
  * Usage:
  */
 'use client';
@@ -11,6 +12,7 @@ import type { ExchangeDetail } from '@/domain/types';
 import type { Pair } from '@/domain/draw';
 import { api } from './api';
 import { Feedback } from './feedback';
+import { Garland } from './garland';
 /**
  * Shows the "Check matches" card. The server returns only the requested matches, and hiding them
  * clears them from the page.
@@ -29,10 +31,11 @@ export function ChainInspector({ data }: { data: ExchangeDetail }) {
   const draft = data.exchange.status === 'draft',
     size = data.participants.length,
     participating = Boolean(data.own_member_id);
-  const name = (id: string) =>
-    id === data.own_member_id
-      ? 'You'
-      : (data.participants.find((p) => p.id === id)?.display_name ?? 'Someone');
+  const person = (id: string) => {
+    const found = data.participants.find((p) => p.id === id);
+    const display_name = id === data.own_member_id ? 'You' : (found?.display_name ?? 'Someone');
+    return { id, display_name, avatar: found?.avatar ?? null };
+  };
   async function reveal(n: number) {
     if (n === size && !fullAck) return;
     pending.current?.abort();
@@ -127,17 +130,14 @@ export function ChainInspector({ data }: { data: ExchangeDetail }) {
           )}
           <div className="chain" aria-live="polite">
             {pairs.length ? (
-              <>
-                <span>{name(pairs[0].giver)}</span>
-                {pairs.map((p, i) => (
-                  <span key={i} className="row" style={{ gap: 8 }}>
-                    <span className="arrow" aria-label="gives to">
-                      →
-                    </span>
-                    <span>{name(p.recipient)}</span>
-                  </span>
-                ))}
-              </>
+              <Garland
+                people={[
+                  person(pairs[0].giver),
+                  // the last match of a full circle goes back to the first person
+                  ...pairs.slice(0, size - 1).map((p) => person(p.recipient)),
+                ]}
+                closed={pairs.length === size}
+              />
             ) : (
               <span className="muted">Nothing shown yet.</span>
             )}

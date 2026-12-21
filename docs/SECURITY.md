@@ -6,7 +6,7 @@ Supabase SSR uses PKCE, HttpOnly SameSite=Lax cookies, a fixed configured callba
 
 Every private page is dynamic. Protected reads and mutations reauthorize server-side; the shared layout is not the only gate. Every browser mutation requires the exact `Origin` configured in `APP_URL`. API operations are explicitly allowlisted and validated with Zod. Errors omit database internals and request payloads. No assignment or token logging is implemented.
 
-The service-role client is created in `server-only` modules, without persisted sessions. Each operation is its own service-only database function (`public.ssbu_<operation>(actor, payload)`). It receives only the UUID verified by the server, derives the Discord identity through shared `ssbu_private` checks, and enforces owner/member/admin roles again. Adding a Discord server is owner-only in the database, because nothing there can prove someone else controls a server. Read operations take no group row lock; writes serialize on it. Public RPC execution is revoked from PUBLIC, anon, and authenticated. These RPCs are infrastructure for the trusted server, not browser APIs.
+The service-role client is created in `server-only` modules, without persisted sessions. Each operation is its own service-only database function (`public.ssbu_<operation>(actor, payload)`). It receives only the UUID verified by the server, derives the Discord identity through shared `ssbu_private` checks, and enforces owner/member/admin roles again. Adding or removing a Discord server is owner-only in the database, because nothing there can prove someone else controls a server. **Add to Discord** ties the return visit to the owner's browser with a random `state` value in an HttpOnly cookie. Discord's `guild_id` is treated as a hint, so the server is added only if the bot can read it. Read operations take no group row lock; writes serialize on it. Public RPC execution is revoked from PUBLIC, anon, and authenticated. These RPCs are infrastructure for the trusted server, not browser APIs.
 
 RLS is enabled on every application table. Authenticated direct reads are restricted by group membership, own identity, or current recipient relationship. Direct browser writes are revoked. Private candidates, imports, history audit, and rate-limit records have no authenticated SELECT policy. The unexposed helper schema contains narrowly scoped security-definer predicates with an empty search path and explicit grants. Every privileged public function has an empty search path and service-role-only execution.
 
@@ -17,6 +17,7 @@ RLS is enabled on every application table. Authenticated direct reads are restri
 - Group administrators do not receive an assignment map through the exchange API.
 - Chain inspection requires database admin authorization, then validates start/count/acknowledgments in the server domain layer. It serializes only requested connections.
 - Participating admins start at themselves. Nonparticipating admins explicitly choose a start and acknowledge the warning. Full-circle requests require a second acknowledgment.
+- Past-year matches are returned only to an admin who confirms editing that year. The same function refuses live exchanges.
 - Hide matches clears fetched connections from frontend state. Previously revealed information cannot be erased from a person’s memory or browser developer tools.
 - The instance owner/database operator controls the infrastructure and can technically query stored assignments. Spoiler protection is an application behavior, not encryption against the database operator.
 
@@ -34,6 +35,6 @@ Exchange deletion uses a separate service-only RPC bound to the server-verified 
 
 ## External integrations
 
-The bot uses Discord REST v10, never Gateway or command handlers. Discord IDs are validated strings. Guild membership comes from Discord, not a client assertion. Rate limits return their actual cooldown rather than causing long blocking sleeps. Delivery messages contain ordinary authenticated-dashboard links, no login credentials.
+The bot uses Discord REST v10, never Gateway or command handlers. Discord IDs are validated strings. Guild membership comes from Discord, not a client assertion. Rate limits return their actual cooldown rather than causing long blocking sleeps. Profile pictures load straight from `cdn.discordapp.com`, the only outside address the content security policy allows. Only a checked path is stored, never a full address. Delivery messages contain ordinary authenticated-dashboard links, no login credentials.
 
 DM processing leases at most five jobs per invocation and stops early for serverless time limits. Only a matching active lease may save a result. Uncertain requests and expired leases require explicit review/retry. All automated Discord tests use mocked transports; no real messages are sent.

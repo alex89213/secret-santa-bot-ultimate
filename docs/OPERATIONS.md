@@ -39,6 +39,8 @@ Restoring old delivery records can resend DMs. Stop scheduled sending and reconc
 
 Each DM record is unique per person and exchange, is claimed with an exclusive lease, and uses Discord's nonce deduplication. Distributed HTTP can't guarantee exactly-once delivery, so retries that might duplicate a message ask for confirmation first. Each record is retried at most ten times, and sent records are never queued again.
 
-## Deleting exchanges
+## Deleting exchanges and servers
 
 Admins can delete an exchange or past year from the bottom of its page by typing its exact name. Deletion is permanent and removes its matches from the history used for future draws. It's refused while a batch of DMs for that exchange is in flight. People and wishlists are kept.
+
+The owner can remove a whole server from the bottom of its page the same way. That deletes its people, exchanges and past years, and the bot leaves the Discord server. Wishlists are kept.

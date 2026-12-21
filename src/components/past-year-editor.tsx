@@ -3,17 +3,20 @@
  *               server), where the year goes in the order, and any known matches. Used only inside
  *               client components.
  * Author:       Alex
- * Dependencies: react, next, domain/types.ts, domain/history.ts, components/api.ts,
- *               components/feedback.tsx
+ * Dependencies: react, next, domain/types.ts, domain/draw.ts, domain/history.ts, components/api.ts,
+ *               components/feedback.tsx, components/avatar.tsx, components/match-builder.tsx
  * Usage:
  */
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Exchange, Member } from '@/domain/types';
+import type { Pair } from '@/domain/draw';
 import { checkPastYear } from '@/domain/history';
 import { api, useAction } from './api';
 import { Feedback } from './feedback';
-type Person = Pick<Member, 'id' | 'display_name' | 'past_only'>;
+import { Person } from './avatar';
+import { MatchBuilder, type Gives } from './match-builder';
+type Participant = Pick<Member, 'id' | 'display_name' | 'avatar' | 'past_only'>;
 /** Records a new past year, or replaces one when `existing` is given. */
 export function PastYearEditor({
   groupId,
@@ -25,8 +28,8 @@ export function PastYearEditor({
   groupId: string;
   members: Member[];
   exchanges: Exchange[];
-  /** The past year being corrected, with its id, name and people. */
-  existing?: { id: string; name: string; participantIds: string[] };
+  /** The past year being corrected, with its id, name, people and known matches. */
+  existing?: { id: string; name: string; participantIds: string[]; matches: Pair[] };
   onDone?: () => void;
 }) {
   const router = useRouter(),
@@ -40,16 +43,18 @@ export function PastYearEditor({
   const lastPast = [...ordered].reverse().find((e) => e.historical);
   const [name, setName] = useState(existing?.name ?? ''),
     [after, setAfter] = useState<string>(lastPast?.id ?? ''),
-    [people, setPeople] = useState<Person[]>(
+    [people, setPeople] = useState<Participant[]>(
       members.filter((m) => m.active || m.past_only || existing?.participantIds.includes(m.id)),
     ),
     [selected, setSelected] = useState<Set<string>>(new Set(existing?.participantIds ?? [])),
-    [gives, setGives] = useState<Record<string, string | undefined>>({}),
+    [gives, setGives] = useState<Gives>(
+      Object.fromEntries((existing?.matches ?? []).map((m) => [m.giver, m.recipient])),
+    ),
     [adding, setAdding] = useState(false),
     [newName, setNewName] = useState(''),
-    [newDiscord, setNewDiscord] = useState(''),
-    [acknowledged, setAcknowledged] = useState(false);
+    [newDiscord, setNewDiscord] = useState('');
   const chosen = people.filter((p) => selected.has(p.id));
+  const inServer = members.filter((m) => m.active).map((m) => m.id);
   const check = checkPastYear(
     chosen.map((p) => ({ id: p.id, name: p.display_name })),
     gives,
@@ -74,7 +79,10 @@ export function PastYearEditor({
     );
     if (!result) return;
     if (!people.some((p) => p.id === result.id))
-      setPeople([...people, { id: result.id, display_name: newName.trim(), past_only: true }]);
+      setPeople([
+        ...people,
+        { id: result.id, display_name: newName.trim(), avatar: null, past_only: true },
+      ]);
     setSelected(new Set([...selected, result.id]));
     setNewName('');
     setNewDiscord('');
@@ -108,10 +116,7 @@ export function PastYearEditor({
     return list;
   })();
   const canSave =
-    name.trim() &&
-    check.state !== 'error' &&
-    !(check.state === 'partial' && check.known === 0) &&
-    (!existing || acknowledged);
+    name.trim() && check.state !== 'error' && !(check.state === 'partial' && check.known === 0);
   return (
     <div className="grid-lead">
       <form
@@ -146,7 +151,20 @@ export function PastYearEditor({
           </label>
         )}
         <div className="field">
-          <span>Who took part</span>
+          <div className="row between">
+            <span className="label">
+              Who took part <span className="meta">· {chosen.length}</span>
+            </span>
+            {inServer.some((id) => !selected.has(id)) && (
+              <button
+                type="button"
+                className="btn quiet small"
+                onClick={() => setSelected(new Set([...selected, ...inServer]))}
+              >
+                Everyone in the server
+              </button>
+            )}
+          </div>
           <div className="chips">
             {people.map((p) => (
               <button
@@ -156,7 +174,7 @@ export function PastYearEditor({
                 aria-pressed={selected.has(p.id)}
                 onClick={() => toggle(p.id)}
               >
-                {p.display_name}
+                <Person person={p} />
                 {p.past_only && <span className="tag">Past only</span>}
               </button>
             ))}
@@ -205,46 +223,20 @@ export function PastYearEditor({
           )}
           <Feedback error={addPerson.error} />
         </div>
-        {chosen.length > 0 && (
+        {chosen.length > 1 && (
           <div className="field">
             <span>Who gave to whom</span>
-            {existing && (
-              <span className="hint">
-                Enter every known match again. The previous version is kept privately.
-              </span>
-            )}
-            <div className="pairs">
-              {chosen.map((p) => {
-                const value = gives[p.id] ?? '';
-                const repeated =
-                  check.state === 'error' && check.repeatedRecipients.includes(value);
-                return (
-                  <PairRow
-                    key={p.id}
-                    person={p}
-                    options={chosen.filter((o) => o.id !== p.id)}
-                    value={value}
-                    invalid={repeated}
-                    onChange={(recipient) => setGives({ ...gives, [p.id]: recipient || undefined })}
-                  />
-                );
-              })}
-            </div>
+            <MatchBuilder people={chosen} gives={gives} onChange={setGives} />
           </div>
         )}
         <p className={`status-line ${check.state}`} role="status">
           {check.message}
         </p>
         {existing && (
-          <label className="choice">
-            <input
-              type="checkbox"
-              checked={acknowledged}
-              onChange={(e) => setAcknowledged(e.target.checked)}
-            />
-            Replace this year’s people and matches. Any draw that hasn’t been locked in will need
-            redrawing.
-          </label>
+          <p className="meta">
+            Saving replaces this year’s people and matches. The previous version is kept privately,
+            and any draw that hasn’t been locked in will need redrawing.
+          </p>
         )}
         <div className="row">
           <button className="btn primary" disabled={!canSave || save.busy}>
@@ -279,44 +271,5 @@ export function PastYearEditor({
         </p>
       </section>
     </div>
-  );
-}
-function PairRow({
-  person,
-  options,
-  value,
-  invalid,
-  onChange,
-}: {
-  person: Person;
-  options: Person[];
-  value: string;
-  invalid: boolean;
-  onChange: (recipient: string) => void;
-}) {
-  const id = `gives-${person.id}`;
-  return (
-    <>
-      <label className="giver" htmlFor={id}>
-        {person.display_name}
-        {person.past_only && <span className="tag">Past only</span>}
-      </label>
-      <span className="arrow" aria-hidden="true">
-        gave to
-      </span>
-      <select
-        id={id}
-        value={value}
-        aria-invalid={invalid}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        <option value="">Don’t know</option>
-        {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.display_name}
-          </option>
-        ))}
-      </select>
-    </>
   );
 }

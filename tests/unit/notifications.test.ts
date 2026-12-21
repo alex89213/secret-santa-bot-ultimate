@@ -35,7 +35,7 @@ it('marks sent deliveries with the exact lease and never regenerates assignments
   const rest = new DiscordRest('mock');
   rest.channel = vi.fn().mockResolvedValue({ id: 'channel' });
   rest.message = vi.fn().mockResolvedValue({ id: 'message' });
-  expect(await processDeliveries('exchange', 5, rest)).toEqual({ processed: 1 });
+  expect(await processDeliveries('exchange', { rest })).toEqual({ processed: 1 });
   expect(rpc).toHaveBeenCalledWith('ssbu_finish_delivery', {
     did: job.delivery.id,
     lease: 'lease',
@@ -47,7 +47,7 @@ it('persists rate-limited pending work and stops the batch without sleeping', as
   rpc.mockResolvedValueOnce({ data: job }).mockResolvedValueOnce({ data: true });
   const rest = new DiscordRest('mock');
   rest.channel = vi.fn().mockRejectedValue(new DiscordError(429, 30));
-  await processDeliveries('exchange', 5, rest);
+  await processDeliveries('exchange', { rest });
   expect(rpc).toHaveBeenCalledTimes(2);
   expect(rpc.mock.calls[1][1].outcome).toMatchObject({
     status: 'pending',
@@ -63,7 +63,7 @@ it('marks uncertain network sends failed for explicit review', async () => {
   const rest = new DiscordRest('mock');
   rest.channel = vi.fn().mockResolvedValue({ id: 'channel' });
   rest.message = vi.fn().mockRejectedValue(new DiscordError(0, 0, true));
-  await processDeliveries('exchange', 5, rest);
+  await processDeliveries('exchange', { rest });
   expect(rpc.mock.calls[1][1].outcome).toMatchObject({
     status: 'failed',
     error_code: 'uncertain_delivery',
@@ -89,13 +89,42 @@ it('delivers every giver across resumable batches without regenerating or duplic
   const rest = new DiscordRest('mock');
   rest.channel = vi.fn().mockImplementation(async (id: string) => ({ id: `channel-${id}` }));
   rest.message = vi.fn().mockResolvedValue({ id: 'message' });
-  expect(await processDeliveries('exchange', 5, rest)).toEqual({ processed: 5 });
-  expect(await processDeliveries('exchange', 5, rest)).toEqual({ processed: 3 });
-  expect(await processDeliveries('exchange', 5, rest)).toEqual({ processed: 0 });
+  expect(await processDeliveries('exchange', { rest })).toEqual({ processed: 5 });
+  expect(await processDeliveries('exchange', { rest })).toEqual({ processed: 3 });
+  expect(await processDeliveries('exchange', { rest })).toEqual({ processed: 0 });
   expect(rest.channel).toHaveBeenCalledTimes(8);
   expect(rest.message).toHaveBeenCalledTimes(8);
   expect(new Set(saved).size).toBe(8);
   expect(vi.mocked(rest.channel).mock.calls.map((c) => c[0])).toEqual(
     Array.from({ length: 8 }, (_, i) => `giver-${i}`),
   );
+});
+it('waits out a short rate limit for scheduled sending and carries on, but not a long one', async () => {
+  vi.useFakeTimers();
+  try {
+    rpc
+      .mockResolvedValueOnce({ data: job })
+      .mockResolvedValueOnce({ data: true })
+      .mockResolvedValueOnce({ data: job })
+      .mockResolvedValueOnce({ data: true })
+      .mockResolvedValueOnce({ data: null });
+    const rest = new DiscordRest('mock');
+    rest.channel = vi
+      .fn()
+      .mockRejectedValueOnce(new DiscordError(429, 2))
+      .mockResolvedValue({ id: 'channel' });
+    rest.message = vi.fn().mockResolvedValue({ id: 'message' });
+    const run = processDeliveries(undefined, { limit: 200, wait: true, rest });
+    await vi.runAllTimersAsync();
+    expect(await run).toEqual({ processed: 2 });
+    expect(rest.message).toHaveBeenCalledTimes(1);
+    rpc.mockReset();
+    rpc.mockResolvedValueOnce({ data: job }).mockResolvedValueOnce({ data: true });
+    rest.channel = vi.fn().mockRejectedValue(new DiscordError(429, 60));
+    expect(await processDeliveries(undefined, { limit: 200, wait: true, rest })).toEqual({
+      processed: 1,
+    });
+  } finally {
+    vi.useRealTimers();
+  }
 });

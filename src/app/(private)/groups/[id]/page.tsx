@@ -10,10 +10,16 @@ import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { pageContext, resource } from '@/server/pages';
 import type { GroupDetail } from '@/domain/types';
-import { PageHeading, ExchangeList, Empty } from '@/components/ui';
+import { PageHeading, ExchangeList, Empty, plural } from '@/components/ui';
 import { GroupAdmin } from '@/components/group-admin';
-export default async function ServerPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function ServerPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const [{ id }, { tab }] = await Promise.all([params, searchParams]);
   if (!z.uuid().safeParse(id).success) notFound();
   const [data, ctx] = await Promise.all([
     resource<GroupDetail>('group', { group_id: id }),
@@ -25,10 +31,10 @@ export default async function ServerPage({ params }: { params: Promise<{ id: str
       <PageHeading
         title={data.group.name}
         eyebrow={{ href: '/servers', label: 'Servers' }}
-        meta={`${data.members.filter((m) => m.active).length} members`}
+        meta={plural(data.members.filter((m) => m.active).length, 'member')}
       />
       {data.admin ? (
-        <GroupAdmin data={data} owner={ctx.owner} />
+        <GroupAdmin data={data} owner={ctx.owner} initialTab={tab} />
       ) : live.length ? (
         <ExchangeList exchanges={live} />
       ) : (

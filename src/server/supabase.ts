@@ -1,7 +1,8 @@
 /**
  * Description:  Supabase clients and helpers for calling the service-only database functions.
  * Author:       Alex
- * Dependencies: server-only, @supabase/ssr, @supabase/supabase-js, next, server/env.ts
+ * Dependencies: server-only, @supabase/ssr, @supabase/supabase-js, next, server/env.ts,
+ *               domain/avatar.ts
  * Usage:
  */
 import 'server-only';
@@ -9,6 +10,7 @@ import { createServerClient } from '@supabase/ssr';
 import { createClient, type User } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
 import { env } from './env';
+import { AVATAR_PATH } from '@/domain/avatar';
 export async function sessionClient() {
   const jar = await cookies();
   return createServerClient(
@@ -70,6 +72,15 @@ export function displayName(user: Pick<User, 'user_metadata'>): string {
 /** Gets the person's Discord user id from their verified Discord identity. */
 export function discordId(user: Pick<User, 'identities'>): string | undefined {
   return user.identities?.find((i) => i.provider === 'discord')?.id;
+}
+/**
+ * Gets the path of the person's own avatar from their last Discord sign-in, or null when they have
+ * none. The metadata can be edited, so only a picture of that same Discord account is accepted.
+ */
+export function ownAvatar(user: Pick<User, 'identities' | 'user_metadata'>): string | null {
+  const url = String(user.user_metadata?.avatar_url ?? '');
+  const path = url.replace(/^https:\/\/cdn\.discordapp\.com\//, '').replace(/\.\w+(\?.*)?$/, '');
+  return AVATAR_PATH.test(path) && path.startsWith(`avatars/${discordId(user)}/`) ? path : null;
 }
 /** Calls one of the service-only `ssbu_<name>(actor, payload)` database operations. */
 export async function operation<T = unknown>(

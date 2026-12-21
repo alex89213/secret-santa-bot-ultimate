@@ -11,11 +11,15 @@ export type Member = {
   /** Null only for past-only people recorded without a Discord account. */
   discord_id: string | null;
   display_name: string;
+  /** Path of the picture on Discord's image server, or null for someone without one. */
+  avatar: string | null;
   role: 'admin' | 'member';
   active: boolean;
   /** Part of imported history only: no access, never in new draws, never messaged. */
   past_only: boolean;
 };
+/** Just enough of a person to show their picture and name. */
+export type Face = Pick<Member, 'display_name' | 'avatar'>;
 export type Exchange = {
   id: string;
   group_id: string;
@@ -40,7 +44,7 @@ export type Group = {
   exchanges: Exchange[];
 };
 export type Context = {
-  user: { id: string; discord_id: string; display_name: string };
+  user: { id: string; discord_id: string } & Face;
   owner: boolean;
   setup_available: boolean;
   groups: Group[];
@@ -85,15 +89,15 @@ export type ExchangeDetail = {
   group_name: string;
   admin: boolean;
   own_member_id: string | null;
-  recipient: { id: string; display_name: string; wishlist: WishlistItem[] } | null;
-  participants: Pick<Member, 'id' | 'display_name' | 'discord_id' | 'past_only'>[];
+  recipient: ({ id: string; wishlist: WishlistItem[] } & Face) | null;
+  participants: Pick<Member, 'id' | 'display_name' | 'avatar' | 'discord_id' | 'past_only'>[];
   validation: { report: Validation; optimal: boolean; created_at: string } | null;
   candidate_available: boolean;
   deliveries: Delivery[];
 };
 /** Whether each person in an exchange has added anything to their wishlist, never what they added. */
 export type WishlistStatus = {
-  people: { id: string; display_name: string; has_wishes: boolean }[];
-  /** True when a reminder went out in the last hour, so another can't be sent yet. */
+  people: ({ id: string; has_wishes: boolean } & Face)[];
+  /** True when everyone with an empty wishlist was reminded in the last hour. */
   reminded_recently: boolean;
 };

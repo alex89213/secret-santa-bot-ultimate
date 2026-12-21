@@ -16,6 +16,8 @@ npx vercel deploy --prod
 
 The dry run lists any new migrations. Back up first if there are any (see [Operations](OPERATIONS.md#backups)). Push the migrations before deploying the new code, since new code can rely on them.
 
+If your site was set up before **Add to Discord** existed, also add `https://YOUR-SITE/auth/bot/callback` under **OAuth2 → Redirects** in the Discord Developer Portal.
+
 ## Deploying automatically from GitHub
 
 Instead of the CLI, you can import the repository in the Vercel dashboard with **Add New → Project**. Vercel then deploys every push to your production branch.
@@ -28,7 +30,8 @@ Add the domain in Vercel under **Settings → Domains**. Then:
 
 1. Set `APP_URL` in Vercel to the exact address, for example `https://santa.example.org`, with no trailing slash.
 2. In Supabase, change the Site URL and add `https://santa.example.org/auth/callback` to the redirect URLs.
-3. Deploy again.
+3. In the Discord Developer Portal, add `https://santa.example.org/auth/bot/callback` under **OAuth2 → Redirects**.
+4. Deploy again.
 
 ## Environment variables
 
@@ -48,7 +51,7 @@ Add the domain in Vercel under **Settings → Domains**. Then:
 
 **Send everyone their match** sends DMs in batches while the exchange page is open. If the page is closed partway through, the rest wait until either the admin chooses **Resume sending**, or a scheduled request to `GET /api/notifications` sends them.
 
-On Vercel, `vercel.json` schedules that request once a day, which is the most the free plan allows. Vercel sends `CRON_SECRET` with it automatically. Each request sends up to five DMs.
+On Vercel, `vercel.json` schedules that request once a day, which is the most the free plan allows. Vercel sends `CRON_SECRET` with it automatically. Each request sends as many DMs as it can in about 25 seconds and waits out short Discord rate limits.
 
 On other hosts, call the endpoint from your own scheduler:
 

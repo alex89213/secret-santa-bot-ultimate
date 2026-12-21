@@ -2,8 +2,8 @@
  * Description:  Admin tabs on a server page for exchanges, people and past years.
  * Author:       Alex
  * Dependencies: react, next, domain/types.ts, components/ui.tsx, components/api.ts,
- *               components/feedback.tsx, components/discord-member-picker.tsx,
- *               components/past-year-editor.tsx
+ *               components/feedback.tsx, components/avatar.tsx, components/delete.tsx,
+ *               components/discord-member-picker.tsx, components/past-year-editor.tsx
  * Usage:
  */
 'use client';
@@ -13,6 +13,8 @@ import type { GroupDetail } from '@/domain/types';
 import { ExchangeList, Empty } from './ui';
 import { api, useAction, formValues } from './api';
 import { Feedback } from './feedback';
+import { Person } from './avatar';
+import { DeleteServer } from './delete';
 import { DiscordMemberPicker } from './discord-member-picker';
 import { PastYearEditor } from './past-year-editor';
 import { CURRENCIES, currencyLabel } from '@/domain/money';
@@ -22,8 +24,16 @@ const TABS = [
   { id: 'history', label: 'History' },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
-export function GroupAdmin({ data, owner }: { data: GroupDetail; owner: boolean }) {
-  const [tab, setTab] = useState<Tab>('exchanges');
+export function GroupAdmin({
+  data,
+  owner,
+  initialTab,
+}: {
+  data: GroupDetail;
+  owner: boolean;
+  initialTab?: string;
+}) {
+  const [tab, setTab] = useState<Tab>(TABS.find((t) => t.id === initialTab)?.id ?? 'exchanges');
   return (
     <>
       <div className="subtabs" role="tablist" aria-label="Server sections">
@@ -50,6 +60,7 @@ export function GroupAdmin({ data, owner }: { data: GroupDetail; owner: boolean 
         {tab === 'people' && <People data={data} owner={owner} />}
         {tab === 'history' && <History data={data} />}
       </div>
+      {owner && <DeleteServer group={data.group} />}
     </>
   );
 }
@@ -210,9 +221,9 @@ function People({ data, owner }: { data: GroupDetail; owner: boolean }) {
         <ul className="plain-list">
           {current.map((m) => (
             <li key={m.id}>
-              <span>
-                <span className="name">{m.display_name}</span>
-                {m.role === 'admin' && <span className="pill"> Admin</span>}
+              <span className="row">
+                <Person person={m} />
+                {m.role === 'admin' && <span className="pill">Admin</span>}
               </span>
               <span className="row">
                 {owner && (
@@ -254,7 +265,7 @@ function People({ data, owner }: { data: GroupDetail; owner: boolean }) {
             <ul className="plain-list">
               {removed.map((m) => (
                 <li key={m.id}>
-                  <span className="muted">{m.display_name}</span>
+                  <Person person={m} />
                   <button
                     className="btn quiet small"
                     disabled={save.busy}
@@ -281,12 +292,15 @@ function People({ data, owner }: { data: GroupDetail; owner: boolean }) {
             </p>
             <div className="people">
               {pastOnly.map((m) => (
-                <span key={m.id}>{m.display_name}</span>
+                <Person key={m.id} person={m} />
               ))}
             </div>
           </>
         )}
-        <p className="meta">Removing someone keeps their past exchanges intact.</p>
+        <p className="meta">
+          Removing someone keeps their past exchanges and takes them out of any draw that isn’t
+          locked in.
+        </p>
         <Feedback {...save} />
       </section>
       <DiscordMemberPicker groupId={data.group.id} members={data.members} />

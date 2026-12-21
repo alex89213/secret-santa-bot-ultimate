@@ -3,19 +3,22 @@
  *               locking in, checking matches and sending them.
  * Author:       Alex
  * Dependencies: react, next, domain/types.ts, components/api.ts, components/feedback.tsx,
- *               components/confirm.tsx, components/delete-exchange.tsx,
+ *               components/confirm.tsx, components/delete.tsx,
  *               components/chain-inspector.tsx, components/exchange-notifications.tsx,
- *               components/past-year-editor.tsx
+ *               components/past-year-editor.tsx, components/wishlist-reminder.tsx,
+ *               components/avatar.tsx, domain/draw.ts
  * Usage:
  */
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Exchange, ExchangeDetail, Member, WishlistStatus } from '@/domain/types';
+import type { Pair } from '@/domain/draw';
 import { api, useAction } from './api';
 import { Feedback } from './feedback';
 import { ConfirmButton } from './confirm';
-import { DeleteExchange } from './delete-exchange';
+import { Person } from './avatar';
+import { DeleteExchange } from './delete';
 import { ChainInspector } from './chain-inspector';
 import { ExchangeNotifications } from './exchange-notifications';
 import { PastYearEditor } from './past-year-editor';
@@ -202,7 +205,7 @@ function PeoplePicker({ data, members }: { data: ExchangeDetail; members: Member
                 )
               }
             />
-            {m.display_name}
+            <Person person={m} />
           </label>
         ))}
       </div>
@@ -263,10 +266,11 @@ function PastYearAdmin({
   members: Member[];
   exchanges: Exchange[];
 }) {
-  const [editing, setEditing] = useState(false);
+  const action = useAction(),
+    [matches, setMatches] = useState<Pair[] | null>(null);
   return (
     <section className="stack loose" aria-label="Past year administration">
-      {editing ? (
+      {matches ? (
         <PastYearEditor
           groupId={data.exchange.group_id}
           members={members}
@@ -275,14 +279,27 @@ function PastYearAdmin({
             id: data.exchange.id,
             name: data.exchange.name,
             participantIds: data.participants.map((p) => p.id),
+            matches,
           }}
-          onDone={() => setEditing(false)}
+          onDone={() => setMatches(null)}
         />
       ) : (
         <div className="row">
-          <button className="btn secondary" onClick={() => setEditing(true)}>
-            Edit this year
-          </button>
+          <ConfirmButton
+            label="Edit this year"
+            title="Show who gave to whom?"
+            body={<p>Editing shows every match saved for {data.exchange.name}.</p>}
+            confirmLabel="Show and edit"
+            disabled={action.busy}
+            onConfirm={async () => {
+              const saved = await action.run(
+                () => api<Pair[]>('history_matches', { exchange_id: data.exchange.id }),
+                '',
+              );
+              if (saved) setMatches(saved);
+            }}
+          />
+          <Feedback {...action} />
         </div>
       )}
       <DeleteExchange exchange={data.exchange} />

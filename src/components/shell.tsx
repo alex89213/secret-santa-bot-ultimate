@@ -2,13 +2,15 @@
  * Description:  Top bar with the navigation and account menu, plus the falling snow behind every
  *               signed-in page.
  * Author:       Alex
- * Dependencies: next, domain/types.ts, components/decor.tsx, components/snowfall.tsx
+ * Dependencies: next, domain/types.ts, components/avatar.tsx, components/decor.tsx,
+ *               components/snowfall.tsx
  * Usage:
  */
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { Context } from '@/domain/types';
+import { Avatar } from './avatar';
 import { TreeArt } from './decor';
 import { Snowfall } from './snowfall';
 const NAV = [
@@ -39,7 +41,7 @@ export function Shell({ context, children }: { context: Context; children: React
           </nav>
           <details className="account">
             <summary aria-label={`Account menu for ${context.user.display_name}`}>
-              {context.user.display_name.slice(0, 1).toUpperCase()}
+              <Avatar person={context.user} />
             </summary>
             <div className="account-menu">
               <div className="who">

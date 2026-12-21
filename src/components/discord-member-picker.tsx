@@ -3,7 +3,7 @@
  *               ID.
  * Author:       Alex
  * Dependencies: react, next, domain/types.ts, components/api.ts, components/feedback.tsx,
- *               components/use-discord-members.ts
+ *               components/avatar.tsx, components/use-discord-members.ts
  * Usage:
  */
 'use client';
@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation';
 import type { Member } from '@/domain/types';
 import { api, formValues, useAction } from './api';
 import { Feedback } from './feedback';
+import { Person } from './avatar';
 import { useDiscordMembers, type DiscordPick } from './use-discord-members';
 /** Adds people from the Discord server. Refreshes every 30 seconds while visible. */
 export function DiscordMemberPicker({ groupId, members }: { groupId: string; members: Member[] }) {
@@ -80,10 +81,8 @@ export function DiscordMemberPicker({ groupId, members }: { groupId: string; mem
                   });
                 }}
               />
-              <span>
-                {m.display_name}
-                {active.has(m.discord_id) && <span className="meta"> · added</span>}
-              </span>
+              <Person person={m} />
+              {active.has(m.discord_id) && <span className="tag">Added</span>}
             </label>
           ))}
         </div>

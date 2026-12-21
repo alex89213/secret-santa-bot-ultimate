@@ -6,7 +6,7 @@ A self-hosted Secret Santa site for Discord communities. Everything happens on t
 
 ## Roles
 
-- **Owner.** The first person to enter the setup secret at `/setup`. There is exactly one. The owner adds Discord servers and chooses each server's admins.
+- **Owner.** The first person to enter the setup secret at `/setup`. There is exactly one. The owner adds and removes Discord servers and chooses each server's admins.
 - **Admins.** Set per server. Admins add people, run exchanges, record past years, check draws and send DMs.
 - **Members.** See their own exchanges, their own match and that person's wishlist, and edit their own wishlist.
 
@@ -17,10 +17,13 @@ Names are labels only, so renaming in Discord never affects permissions, matches
 - The account menu shows the person's Discord display name, or their username if they haven't set one. It updates on every page load.
 - People lists and matches show the name Discord shows in that server: the server nickname, then the display name, then the username. Saved names are updated whenever an admin has the server's People tab open.
 - DMs mention people by Discord ID, so Discord always shows their current name.
+- Pictures follow the same rules: the server avatar, then the person's own. The account menu uses the one from the last sign-in.
 
 ## Servers, people and exchanges
 
-Each Discord server is one group with its own people and history. People are added from the live server member list, or by Discord user ID after the bot confirms they're in the server. Removing someone keeps their past exchanges intact.
+The owner chooses **Add to Discord**, picks a server on Discord, and lands back on that server's People tab. The server keeps its Discord name. Removing a server deletes everything in it except wishlists, and the bot leaves.
+
+Each Discord server is one group with its own people and history. People are added from the live server member list, or by Discord user ID after the bot confirms they're in the server. Removing someone keeps their past exchanges intact and takes them out of any exchange that isn't locked in, which then needs a new draw.
 
 Exchanges are kept in order within each server. A new exchange goes last. A past year is placed after an exchange the admin picks. Exchange names don't need to be unique.
 
@@ -35,8 +38,10 @@ A live exchange moves through three states:
 Admins record years from before they used the site. A past year lists everyone who took part and whichever matches are known, picked from the server's people.
 
 - **Past-only people** can be added for someone who has left the server or never used Discord. A past-only person has a name and an optional Discord ID. They count toward the past year's check, but never get access, never join a new draw and never get a DM. If they later join the server with the same Discord ID, they become a regular member.
-- A past year is **Complete** when its matches form one circle through everyone listed, and **Partial** otherwise. Partial years still count when avoiding repeats.
+- Matches are entered one person at a time. After each answer, the next question is about whoever just received, so a full circle takes one tap per person.
+- A past year is **Complete** when its matches form one circle through everyone listed, and **Partial** otherwise, including when every match is known but they form separate circles. Partial years still count when avoiding repeats.
 - Matches are checked before saving: nobody gives to themselves, nobody gives or receives twice, and every match is between people in that year.
+- Editing a past year first asks the admin to confirm, since it shows every saved match for that year.
 - Correcting a past year replaces its people and matches. The previous version is kept in a private audit record.
 
 ## The draw
@@ -69,7 +74,7 @@ Each person has one wishlist, shared across all their servers. Items have a titl
 
 ## Wishlist reminders
 
-While an exchange is drawing names or matched, admins see which of its people haven't added anything to their wishlist. They see only whether a wishlist is empty, never what's on it. **Remind them on Discord** DMs those people a link to their wishlist page. Each exchange allows one reminder round an hour, enforced in the database.
+While an exchange is drawing names or matched, admins see which of its people haven't added anything to their wishlist. They see only whether a wishlist is empty, never what's on it. **Remind them on Discord** DMs those people a link to their wishlist page. Each person can be reminded once an hour for each exchange, enforced in the database. If Discord asks for a longer wait partway through, the people not reached can be tried again right away.
 
 ## Sending matches
 

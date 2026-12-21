@@ -6,8 +6,8 @@
  */
 import { z } from 'zod';
 import { CURRENCIES } from '@/domain/money';
+export const snowflake = z.string().regex(/^[1-9][0-9]{16,19}$/, 'Enter a valid Discord user ID.');
 const uuid = z.uuid(),
-  snowflake = z.string().regex(/^[1-9][0-9]{16,19}$/, 'Enter a valid Discord user ID.'),
   name = z.string().trim().min(1),
   exchange_id = uuid,
   group_id = uuid;
@@ -44,7 +44,7 @@ export const inputs = {
   context: z.object({}),
   group: z.object({ group_id }),
   exchange: z.object({ exchange_id }),
-  activate_group: z.object({ guild_id: snowflake, name: name.max(80) }),
+  group_delete: z.object({ group_id, confirm_name: z.string().min(1).max(80) }),
   member_save: z.object({
     group_id,
     discord_id: snowflake,
@@ -61,6 +61,7 @@ export const inputs = {
   participants_set: z.object({ exchange_id, members: z.array(uuid).max(200) }),
   history_import: z.object({ group_id, after: uuid.nullable(), ...pastYear }),
   history_correct: z.object({ exchange_id, acknowledge: z.literal(true), ...pastYear }),
+  history_matches: z.object({ exchange_id }),
   generate: z.object({ exchange_id }),
   finalize: z.object({ exchange_id, candidate_created_at: z.iso.datetime({ offset: true }) }),
   chain: z.object({

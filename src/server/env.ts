@@ -17,12 +17,14 @@ export function configured() {
     process.env.SUPABASE_SERVICE_ROLE_KEY
   );
 }
+/** Cookie that remembers where to go after Discord sign-in. Only `setup` is ever stored. */
+export const AFTER_SIGN_IN_COOKIE = 'ssbu-after-sign-in';
+/** Cookie with the random value that ties a returning "Add to Discord" visit to this browser. */
+export const ADD_SERVER_COOKIE = 'ssbu-add-server';
 /**
  * Gets the site's public origin. On Vercel, APP_URL is optional and falls back to the project's
  * production address, and a localhost APP_URL copied from .env.local is ignored.
  */
-/** Cookie that remembers where to go after Discord sign-in. Only `setup` is ever stored. */
-export const AFTER_SIGN_IN_COOKIE = 'ssbu-after-sign-in';
 export function appUrl() {
   const onVercel = process.env.VERCEL === '1';
   const production = process.env.VERCEL_PROJECT_PRODUCTION_URL;

@@ -5,7 +5,8 @@
  * Usage:        npm test
  */
 import { expect, it, vi } from 'vitest';
-import { DiscordRest, DiscordError, memberName } from '@/server/discord';
+import { DiscordRest, DiscordError, memberAvatar, memberName } from '@/server/discord';
+import { ownAvatar } from '@/server/supabase';
 import { notificationText, reminderText } from '@/server/notifications';
 it('retrieves newly joined members on each call without caching the original list', async () => {
   const f = vi
@@ -92,6 +93,39 @@ it('names members by server nickname, then display name, then username', () => {
   expect(memberName({ user, nick: 'Santa Alex' })).toBe('Santa Alex');
   expect(memberName({ user })).toBe('Alex');
   expect(memberName({ user: { ...user, global_name: null } })).toBe('alex89213');
+});
+it('prefers the server avatar, then the own one, and refuses anything that is not a hash', () => {
+  const user = { id: '71000000000000001', username: 'alex', avatar: 'a_0f' };
+  const server = '80000000000000001';
+  expect(memberAvatar({ user, avatar: 'ab12' }, server)).toBe(
+    'guilds/80000000000000001/users/71000000000000001/avatars/ab12',
+  );
+  expect(memberAvatar({ user }, server)).toBe('avatars/71000000000000001/a_0f');
+  expect(memberAvatar({ user: { ...user, avatar: null } }, server)).toBeNull();
+  expect(memberAvatar({ user, avatar: '../../x' }, server)).toBeNull();
+});
+it('reads the signed-in avatar only when it belongs to the same Discord account', () => {
+  const avatar = (avatar_url?: string) =>
+    ownAvatar({
+      identities: [{ provider: 'discord', id: '71000000000000001' }],
+      user_metadata: { avatar_url },
+    } as never);
+  const cdn = 'https://cdn.discordapp.com';
+  expect(avatar(`${cdn}/avatars/71000000000000001/ab12.png`)).toBe(
+    'avatars/71000000000000001/ab12',
+  );
+  expect(avatar(`${cdn}/avatars/71000000000000002/ab12.png`)).toBeNull();
+  expect(avatar(`${cdn}/embed/avatars/3.png`)).toBeNull();
+  expect(avatar('https://evil.test/avatars/71000000000000001/ab12.png')).toBeNull();
+  expect(avatar()).toBeNull();
+});
+it('accepts the empty answer Discord gives when the bot leaves a server', async () => {
+  const transport = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+  await expect(new DiscordRest('test', transport).leaveGuild('1')).resolves.toBeUndefined();
+  expect(transport.mock.calls[0]).toMatchObject([
+    'https://discord.com/api/v10/users/@me/guilds/1',
+    { method: 'DELETE' },
+  ]);
 });
 it('gets the application id for the bot invite link from the bot token', async () => {
   const transport = vi

@@ -1,0 +1,58 @@
+/**
+ * Description:  Row of people strung together in giving order, each one giving to the next. Used to
+ *               enter past years and to check a draw. Used only inside client components.
+ * Author:       Alex
+ * Dependencies: domain/types.ts, components/avatar.tsx
+ */
+import type { Face } from '@/domain/types';
+import { Avatar } from './avatar';
+type Bead = Face & { id: string };
+/**
+ * Shows people in giving order. A closed garland ends by pointing back at the first person. With
+ * `onPick`, each person is a button and `activeId` marks the picked one.
+ */
+export function Garland({
+  people,
+  closed = false,
+  activeId,
+  onPick,
+}: {
+  people: Bead[];
+  closed?: boolean;
+  activeId?: string | null;
+  onPick?: (id: string) => void;
+}) {
+  return (
+    <ol className="garland">
+      {people.map((p, i) => {
+        const next = people[i + 1] ?? (closed ? people[0] : undefined);
+        const face = (
+          <>
+            <Avatar person={p} size="medium" />
+            <span className="name">{p.display_name}</span>
+          </>
+        );
+        return (
+          <li key={p.id} className={next ? 'tied' : undefined}>
+            {onPick ? (
+              <button type="button" aria-pressed={p.id === activeId} onClick={() => onPick(p.id)}>
+                {face}
+              </button>
+            ) : (
+              <span>{face}</span>
+            )}
+            {next && <span className="sr-only">gives to {next.display_name}</span>}
+          </li>
+        );
+      })}
+      {closed && (
+        <li className="back" aria-hidden="true">
+          <span>
+            <Avatar person={people[0]} size="medium" />
+            <span className="name">back to {people[0].display_name}</span>
+          </span>
+        </li>
+      )}
+    </ol>
+  );
+}
