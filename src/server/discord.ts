@@ -36,6 +36,9 @@ export type DiscordMember = {
 export type Application = {
   id: string;
   name: string;
+  owner?: { id: string };
+  /** Set when a Discord team owns the application instead of one person. */
+  team: { owner_user_id: string } | null;
   /** Public key that Discord's button presses are signed with. */
   verify_key: string;
   interactions_endpoint_url: string | null;

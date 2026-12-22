@@ -84,21 +84,6 @@ it('accepts only verified Discord callbacks and ignores client redirect targets'
   expect(response.headers.get('location')).toBe('http://localhost:3000/dashboard');
   expect(mocks.exchange).toHaveBeenCalledWith('test');
 });
-it('returns to /setup after sign-in only when the sign-in cookie asks for it', async () => {
-  mocks.exchange.mockResolvedValue({ error: null });
-  mocks.getUser.mockResolvedValue({ data: { user: { identities: [{ provider: 'discord' }] } } });
-  const withCookie = (value: string) =>
-    new NextRequest('http://localhost:3000/auth/callback?code=test', {
-      headers: { cookie: `ssbu-after-sign-in=${value}` },
-    });
-  expect((await callback(withCookie('setup'))).headers.get('location')).toBe(
-    'http://localhost:3000/setup',
-  );
-  // any other value should fall back to Home
-  expect((await callback(withCookie('https://evil.test'))).headers.get('location')).toBe(
-    'http://localhost:3000/dashboard',
-  );
-});
 it('clears non-Discord callback sessions and rejects invalid authorization codes', async () => {
   mocks.exchange.mockResolvedValue({ error: null });
   mocks.getUser.mockResolvedValue({ data: { user: { identities: [{ provider: 'email' }] } } });

@@ -51,6 +51,7 @@ export type Group = {
 export type Context = {
   user: { id: string; discord_id: string } & Face;
   owner: boolean;
+  /** True until the site has an owner. */
   setup_available: boolean;
   groups: Group[];
 };

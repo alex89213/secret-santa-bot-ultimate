@@ -47,10 +47,8 @@ export default async function Home() {
     <>
       {ctx.setup_available && (
         <p className="notice">
-          This site has no owner yet.{' '}
-          <Link className="btn link" href="/setup">
-            Claim ownership
-          </Link>
+          This site has no owner yet. Sign in with the Discord account that owns the bot. If that’s
+          this one, check DISCORD_BOT_TOKEN in the site’s settings, then reload.
         </p>
       )}
       {questions.length > 0 && (

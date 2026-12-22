@@ -143,9 +143,6 @@ afterAll(async () => {
   await db.query('delete from public.ssbu_groups where id=any($1)', [gids]);
   await db.query('delete from public.ssbu_wishlist_items where discord_id=any($1)', [dids]);
   await db.query('delete from public.ssbu_instance_roles where user_id=any($1)', [users]);
-  await db.query('delete from ssbu_private.rate_limits where key=any($1)', [
-    users.map((u) => `setup:${u}`),
-  ]);
   await db.query('delete from public.ssbu_profiles where id=any($1)', [users]);
   await db.query('delete from auth.identities where user_id=any($1)', [users]);
   await db.query('delete from auth.users where id=any($1)', [users]);
@@ -176,11 +173,6 @@ describe('database authorization and transactions', () => {
         'insert into public.ssbu_group_members(id,group_id,discord_id,display_name,role) values($1,$2,$3,$4,$5)',
         [mids[i], gids[i < 5 ? 0 : 1], dids[i], `Member ${i}`, i === 0 ? 'admin' : 'member'],
       );
-  });
-  it('persists setup rate limits across attempts', async () => {
-    for (let i = 0; i < 5; i++)
-      expect(await cmd(users[2], 'setup_attempt')).toEqual({ allowed: true });
-    expect(await cmd(users[2], 'setup_attempt')).toEqual({ allowed: false });
   });
   it('uses protected Discord identities despite forged user metadata and isolates groups', async () => {
     await expect(cmd(users[6], 'group', { group_id: gids[0] })).rejects.toThrow('access denied');

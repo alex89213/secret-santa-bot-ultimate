@@ -1,7 +1,7 @@
 /**
  * Description:  Checks the production settings in a file and sends them to the linked Vercel project.
  *               Values go to Vercel through stdin, so they never show up in the terminal or shell
- *               history. Creates the file with generated secrets on the first run.
+ *               history. Creates the file with a generated cron secret on the first run.
  * Author:       Alex
  * Dependencies: node:child_process, node:crypto, node:fs, node:url, Vercel CLI (through npx)
  * Usage:        npm run vercel:env -- [file] [--dry-run]   (file defaults to .env.production.local)
@@ -41,13 +41,6 @@ export const SETTINGS = [
     type: SECRET,
     hint: 'Discord bot token from the Bot page',
     check: (v) => (v.split('.').length === 3 ? null : "doesn't look like a Discord bot token"),
-  },
-  {
-    name: 'INSTANCE_SETUP_SECRET',
-    type: SECRET,
-    generate: true,
-    hint: 'entered once at /setup to become the owner',
-    check: (v) => (v.length >= 32 ? null : 'must be at least 32 characters'),
   },
   {
     name: 'CRON_SECRET',
@@ -108,7 +101,7 @@ export function checkEnv(values) {
   return { send, problems, skipped };
 }
 
-/** Writes a starting file with every setting listed and the two secrets already generated. */
+/** Writes a starting file with every setting listed and the cron secret already generated. */
 function createTemplate(file) {
   const lines = ['# Production settings for npm run vercel:env. Never commit this file.', ''];
   for (const s of SETTINGS) {
@@ -124,7 +117,7 @@ function main() {
   const file = args.find((a) => !a.startsWith('--')) ?? '.env.production.local';
   if (!existsSync(file)) {
     createTemplate(file);
-    console.log(`Created ${file} with the two secrets already generated.`);
+    console.log(`Created ${file} with the cron secret already generated.`);
     console.log('Fill in the other values, then run this command again.');
     return;
   }
@@ -152,10 +145,8 @@ function main() {
     }
     console.log(`Sent ${s.name}.`);
   }
-  if (!dryRun) {
+  if (!dryRun)
     console.log('Done. Deploy with npx vercel deploy --prod for the settings to take effect.');
-    console.log(`Your setup secret for /setup is INSTANCE_SETUP_SECRET in ${file}.`);
-  }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();

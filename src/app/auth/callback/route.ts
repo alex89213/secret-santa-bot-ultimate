@@ -6,7 +6,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { sessionClient } from '@/server/supabase';
-import { appUrl, AFTER_SIGN_IN_COOKIE } from '@/server/env';
+import { appUrl } from '@/server/env';
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get('code');
   if (code && code.length < 4096) {
@@ -14,12 +14,8 @@ export async function GET(request: NextRequest) {
     const { error } = await client.auth.exchangeCodeForSession(code);
     if (!error) {
       const { data } = await client.auth.getUser();
-      if (data.user?.identities?.some((i) => i.provider === 'discord')) {
-        const setup = request.cookies.get(AFTER_SIGN_IN_COOKIE)?.value === 'setup';
-        const response = NextResponse.redirect(`${appUrl()}${setup ? '/setup' : '/dashboard'}`);
-        response.cookies.delete({ name: AFTER_SIGN_IN_COOKIE, path: '/auth' });
-        return response;
-      }
+      if (data.user?.identities?.some((i) => i.provider === 'discord'))
+        return NextResponse.redirect(`${appUrl()}/dashboard`);
       await client.auth.signOut();
     }
   }

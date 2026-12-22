@@ -112,7 +112,6 @@ export const inputs = {
     query: z.string().max(100).optional(),
     after: snowflake.optional(),
   }),
-  claim_owner: z.object({ secret: z.string().min(1).max(512) }),
 };
 export type Operation = keyof typeof inputs;
 export type Input<K extends Operation> = z.infer<(typeof inputs)[K]>;

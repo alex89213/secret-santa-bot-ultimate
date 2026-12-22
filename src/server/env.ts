@@ -17,8 +17,6 @@ export function configured() {
     process.env.SUPABASE_SERVICE_ROLE_KEY
   );
 }
-/** Cookie that remembers where to go after Discord sign-in. Only `setup` is ever stored. */
-export const AFTER_SIGN_IN_COOKIE = 'ssbu-after-sign-in';
 /** Cookie with the random value that ties a returning "Add to Discord" visit to this browser. */
 export const ADD_SERVER_COOKIE = 'ssbu-add-server';
 /**

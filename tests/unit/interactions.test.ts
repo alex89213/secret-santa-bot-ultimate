@@ -45,6 +45,7 @@ const application = (interactions_endpoint_url: string | null = null) => ({
   id: '42',
   name: 'Bot',
   verify_key,
+  team: null,
   interactions_endpoint_url,
 });
 function call(body: unknown, { signed = JSON.stringify(body) } = {}) {

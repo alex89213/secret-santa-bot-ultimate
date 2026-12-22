@@ -10,7 +10,7 @@ import 'server-only';
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { User } from '@supabase/supabase-js';
 import { operation, rpc, displayName, discordId, ownAvatar, AppError } from './supabase';
-import { appUrl, env } from './env';
+import { appUrl } from './env';
 import { generateDraw, type HistoryPair, type Pair } from '@/domain/draw';
 import { inspectChain } from '@/domain/privacy';
 import type { Exchange, GroupDetail, DeliveryProgress } from '@/domain/types';
@@ -45,6 +45,25 @@ async function adminGroup(user: User, groupId: string) {
 /** Saves the person's current name and avatar and returns their groups. */
 export const syncContext = <T>(user: User) =>
   operation<T>('context', user.id, { display_name: displayName(user), avatar: ownAvatar(user) });
+/**
+ * Makes the person the site's owner if they own the bot's Discord application, or own the team it
+ * belongs to. The database only accepts the first owner, so an existing one is never replaced.
+ *
+ * @returns Whether the person became the owner, or false when Discord can't be reached.
+ */
+export async function claimAsBotOwner(user: User): Promise<boolean> {
+  try {
+    const { owner, team } = await new DiscordRest().application();
+    // for a team's application, discord's owner field isn't a person who can sign in
+    const botOwner = team ? team.owner_user_id : owner?.id;
+    if (!botOwner || botOwner !== discordId(user)) return false;
+    await operation('claim_owner', user.id);
+    return true;
+  } catch {
+    // home explains what to check while the site has no owner
+    return false;
+  }
+}
 /**
  * Adds a Discord server the bot has just joined, named as it is on Discord. Only the owner can, and
  * adding a server that's already here returns the existing one.
@@ -85,19 +104,6 @@ const handlers: Handlers = {
   wishlist_reorder: forward('wishlist_reorder'),
   notifications_queue: forward('notifications_queue'),
   notifications_retry: forward('notifications_retry'),
-  async claim_owner(user, { secret }) {
-    const attempt = await operation<{ allowed: boolean }>('setup_attempt', user.id);
-    if (!attempt.allowed) throw new AppError('Too many setup attempts. Wait 15 minutes.', 429);
-    const expected = env('INSTANCE_SETUP_SECRET');
-    if (expected.length < 32)
-      throw new AppError(
-        'INSTANCE_SETUP_SECRET is missing or shorter than 32 characters. Fix it in your host’s environment variables, then deploy again.',
-        503,
-      );
-    if (!matchesSecret(secret, expected)) throw new AppError('The setup secret is incorrect.', 403);
-    await syncContext(user);
-    return operation('claim_owner', user.id);
-  },
   async group_delete(user, payload) {
     const { guild_id } = await operation<{ guild_id: string }>('group_delete', user.id, payload);
     // the server is already gone from the site, so only report whether the bot left too

@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   sendQuestion: vi.fn(),
   tellSanta: vi.fn(),
   enableAnswerButton: vi.fn(),
+  application: vi.fn(),
 }));
 vi.mock('@/server/supabase', () => ({
   operation: mocks.operation,
@@ -54,10 +55,11 @@ vi.mock('@/server/discord', async (original) => ({
     members = mocks.members;
     channel = mocks.channel;
     message = mocks.message;
+    application = mocks.application;
   },
 }));
 import { DiscordError } from '@/server/discord';
-import { addServer, execute, matchesSecret } from '@/server/service';
+import { addServer, claimAsBotOwner, execute, matchesSecret } from '@/server/service';
 const user = {
   id: 'user',
   user_metadata: { provider_id: 'forged', full_name: 'Cosmetic name' },
@@ -175,14 +177,41 @@ it('does not call Discord or disclose data if database authorization fails', asy
   ).rejects.toThrow();
   expect(mocks.process).not.toHaveBeenCalled();
 });
-it('compares setup secrets without plaintext comparisons and checks rate limits first', async () => {
+it('compares secrets without plaintext comparisons', () => {
   expect(matchesSecret('a', 'a')).toBe(true);
   expect(matchesSecret('a', 'longer')).toBe(false);
-  mocks.operation.mockResolvedValue({ allowed: false });
-  await expect(
-    execute(user, { operation: 'claim_owner', payload: { secret: 'x' } } as never),
-  ).rejects.toThrow('Too many');
-  expect(mocks.operation).toHaveBeenCalledTimes(1);
+});
+it('makes only the owner of the Discord application the owner of the site', async () => {
+  mocks.operation.mockResolvedValue({ claimed: true });
+  mocks.application.mockResolvedValue({ owner: { id: '12345678901234567' }, team: null });
+  expect(await claimAsBotOwner(user)).toBe(true);
+  expect(mocks.operation).toHaveBeenCalledWith('claim_owner', 'user');
+  mocks.operation.mockClear();
+  mocks.application.mockResolvedValue({ owner: { id: '99999999999999999' }, team: null });
+  expect(await claimAsBotOwner(user)).toBe(false);
+  expect(mocks.operation).not.toHaveBeenCalled();
+});
+it('uses the team owner when a team owns the application', async () => {
+  mocks.operation.mockResolvedValue({ claimed: true });
+  // the person matching the owner field shouldn't count, since a team's owner field isn't a person
+  mocks.application.mockResolvedValue({
+    owner: { id: '12345678901234567' },
+    team: { owner_user_id: '99999999999999999' },
+  });
+  expect(await claimAsBotOwner(user)).toBe(false);
+  mocks.application.mockResolvedValue({
+    owner: { id: '99999999999999999' },
+    team: { owner_user_id: '12345678901234567' },
+  });
+  expect(await claimAsBotOwner(user)).toBe(true);
+});
+it('leaves the site unclaimed when Discord fails or someone already owns it', async () => {
+  mocks.application.mockRejectedValueOnce(new DiscordError(401));
+  expect(await claimAsBotOwner(user)).toBe(false);
+  expect(mocks.operation).not.toHaveBeenCalled();
+  mocks.application.mockResolvedValue({ owner: { id: '12345678901234567' }, team: null });
+  mocks.operation.mockRejectedValue(new Error('Instance ownership has already been established'));
+  expect(await claimAsBotOwner(user)).toBe(false);
 });
 it('passes only cosmetic metadata during profile sync', async () => {
   mocks.operation.mockResolvedValue({});

@@ -1,5 +1,5 @@
 /**
- * Description:  Creates .env.local for the local Supabase stack with generated secrets. Never
+ * Description:  Creates .env.local for the local Supabase stack with a generated cron secret. Never
  *               overwrites an existing file.
  * Author:       Alex
  * Dependencies: node:child_process, node:fs, node:crypto
@@ -25,7 +25,6 @@ const vars = {
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: status.PUBLISHABLE_KEY ?? status.ANON_KEY,
   SUPABASE_SERVICE_ROLE_KEY: status.SERVICE_ROLE_KEY,
   APP_URL: 'http://localhost:3000',
-  INSTANCE_SETUP_SECRET: randomBytes(32).toString('hex'),
   CRON_SECRET: randomBytes(32).toString('hex'),
 };
 writeFileSync(
@@ -36,5 +35,5 @@ writeFileSync(
   { flag: 'wx' },
 );
 console.log(
-  'Created ignored .env.local for local Supabase. Setup and cron secrets were generated without printing them.',
+  'Created ignored .env.local for local Supabase. The cron secret was generated without printing it.',
 );

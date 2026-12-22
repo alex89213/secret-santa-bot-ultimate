@@ -12,7 +12,6 @@ const good = {
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_x',
   SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_x',
   DISCORD_BOT_TOKEN: 'aaa.bbb.ccc',
-  INSTANCE_SETUP_SECRET: 'x'.repeat(64),
   CRON_SECRET: 'y'.repeat(64),
 };
 const names = (send: { name: string }[]) => send.map((s) => s.name);
@@ -29,10 +28,16 @@ it('sends every required setting when all are valid', () => {
   expect(names(result.send)).toEqual(Object.keys(good));
 });
 it('should refuse empty and short secrets before sending anything', () => {
-  const { problems } = checkEnv({ ...good, INSTANCE_SETUP_SECRET: 'short', CRON_SECRET: '' });
-  expect(problems).toHaveLength(2);
-  expect(problems[0]).toContain('at least 32 characters');
-  expect(problems[1]).toContain('CRON_SECRET is empty');
+  const short = checkEnv({ ...good, CRON_SECRET: 'short' });
+  expect(short.problems).toEqual(['CRON_SECRET must be at least 32 characters']);
+  const empty = checkEnv({ ...good, CRON_SECRET: '' });
+  expect(empty.problems).toHaveLength(1);
+  expect(empty.problems[0]).toContain('CRON_SECRET is empty');
+});
+it('should ignore settings the site no longer uses', () => {
+  const result = checkEnv({ ...good, INSTANCE_SETUP_SECRET: 'x'.repeat(64) });
+  expect(result.problems).toEqual([]);
+  expect(names(result.send)).not.toContain('INSTANCE_SETUP_SECRET');
 });
 it('should catch swapped Supabase keys and a bad bot token', () => {
   const { problems } = checkEnv({

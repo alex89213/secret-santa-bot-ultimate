@@ -5,7 +5,6 @@
  *               components/light-string.tsx, components/snowfall.tsx
  * Usage:
  */
-import Link from 'next/link';
 import { configured } from '@/server/env';
 import { CornerArt } from '@/components/decor';
 import { LightString } from '@/components/light-string';
@@ -20,10 +19,9 @@ const ERRORS: Record<string, string> = {
 export default async function Login({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; next?: string }>;
+  searchParams: Promise<{ error?: string }>;
 }) {
-  const { error, next } = await searchParams;
-  const toSetup = next === 'setup';
+  const { error } = await searchParams;
   const ready = configured();
   return (
     <main id="main" className="standalone">
@@ -38,24 +36,13 @@ export default async function Login({
             {ERRORS[error] ?? 'Discord sign-in is unavailable right now. Try again.'}
           </p>
         )}
-        {toSetup && (
-          <p className="notice">
-            Sign in with Discord first. You’ll come back here to claim the site.
-          </p>
-        )}
         {ready ? (
-          <a className="btn primary big" href={toSetup ? '/auth/login?next=setup' : '/auth/login'}>
+          <a className="btn primary big" href="/auth/login">
             Sign in with Discord
           </a>
         ) : (
           <p className="notice">Sign-in opens once the operator connects the database.</p>
         )}
-        <p className="meta">
-          Setting up a new site?{' '}
-          <Link className="btn link" href="/login?next=setup">
-            Claim ownership
-          </Link>
-        </p>
       </div>
     </main>
   );

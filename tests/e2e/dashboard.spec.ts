@@ -83,7 +83,6 @@ test.afterAll(async () => {
       [discordId, ...otherIds],
     ]);
     await pool.query('delete from public.ssbu_instance_roles where user_id=$1', [uid]);
-    await pool.query('delete from ssbu_private.rate_limits where key=$1', [`setup:${uid}`]);
     await pool.query('delete from public.ssbu_profiles where id=$1', [uid]);
     await pool.query("delete from auth.identities where user_id=$1 and provider='discord'", [uid]);
     await supabase.auth.admin.deleteUser(uid);
@@ -104,14 +103,6 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/dashboard');
   await expect(page).toHaveURL(/\/login$/);
-  // a signed-out visit to /setup should explain that sign-in comes first
-  await page.goto('/setup');
-  await expect(page).toHaveURL(/\/login\?next=setup$/);
-  await expect(page.getByText('Sign in with Discord first.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Sign in with Discord' })).toHaveAttribute(
-    'href',
-    '/auth/login?next=setup',
-  );
   // supabase ssr keeps the session as base64url json in an HttpOnly cookie
   const value =
     'base64-' +
@@ -134,14 +125,11 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
       sameSite: 'Lax',
     },
   ]);
-  await page.goto('/setup');
-  await expect(page.getByRole('heading', { name: 'Claim this site' })).toBeVisible();
-  await page.getByLabel('Setup secret').fill('incorrect');
-  await page.getByRole('button', { name: 'Become the owner' }).click();
-  await expect(page.getByText('The setup secret is incorrect.', { exact: true })).toBeVisible();
-  await page.getByLabel('Setup secret').fill(process.env.INSTANCE_SETUP_SECRET!);
-  await page.getByRole('button', { name: 'Become the owner' }).click();
-  await expect(page).toHaveURL(/\/servers$/);
+  // without a Discord connection nobody can be matched to the bot, so the site stays unclaimed
+  await page.goto('/dashboard');
+  await expect(page.getByText('This site has no owner yet.')).toBeVisible();
+  await pool.query('select public.ssbu_claim_owner($1)', [uid]);
+  await page.goto('/servers');
   await expect(page.getByRole('heading', { name: 'Add a Discord server' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Add to Discord' })).toHaveAttribute(
     'href',

@@ -11,12 +11,7 @@ try {
 } catch {
   // ci builds may not have a .env.local
 }
-const secrets = [
-  'SUPABASE_SERVICE_ROLE_KEY',
-  'DISCORD_BOT_TOKEN',
-  'INSTANCE_SETUP_SECRET',
-  'CRON_SECRET',
-]
+const secrets = ['SUPABASE_SERVICE_ROLE_KEY', 'DISCORD_BOT_TOKEN', 'CRON_SECRET']
   .map((name) => process.env[name])
   .filter(Boolean);
 let count = 0;
