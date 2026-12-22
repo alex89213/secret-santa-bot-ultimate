@@ -2,51 +2,67 @@
 
 A self-hosted Secret Santa site for Discord communities. Admins draw names on the website, everyone keeps a wishlist that carries over from year to year, and a Discord bot DMs each person their match.
 
-- **One gift circle, every time.** Everyone gives once and receives once, in a single loop with no pairs or sub-groups.
-- **Remembers your history.** Never repeat a past match, avoid the last few exchanges, or allow repeats only when there's no other way. Add years from before you used the site, including people who have since left the server.
-- **Spoiler-safe for admins.** Admins check a draw one match at a time without ever seeing the whole list unless they ask for it.
+![The home page, with a match on a gift tag and their wishlist below it](docs/images/home.png)
+
+- **One gift circle.** Everyone gives once and receives once, in a single loop with no pairs or smaller groups.
+- **Remembers past years.** Never repeat a match, avoid the last few exchanges, or allow repeats only when there's no other way. Years from before the site can be added too, including people who have left the server.
+- **No spoilers for admins.** Admins can check a draw one match at a time. The whole list stays hidden unless they ask for it.
 - **A party page.** Spin a wreath to pick who opens a gift next, then open the box to reveal who it's from.
-- **Reusable wishlists.** A numbered list, most wanted first. Only you and whoever draws your name can see it.
-- **Anonymous questions.** Ask the person you drew about sizes or colors. The bot passes it on without saying who asked, and they can answer right in Discord.
-- **DMs that survive interruptions.** Sending is resumable, rate-limit aware and never sends twice by accident.
-- **Yours to run.** Your own website, Supabase project and Discord bot. No central service, no slash commands, no always-on bot process.
+- **Reusable wishlists.** A numbered list, most wanted first. Only its owner and whoever drew their name can see it.
+- **Anonymous questions.** Ask a match about sizes or colors. The bot passes it on without saying who asked, and they can answer right in Discord.
+- **DMs that pick up where they left off.** Sending respects Discord's rate limits, can be resumed, and asks before retrying anything that might send twice.
+- **One site for many servers.** One website, one Supabase project and one Discord bot, all run by the same person. There's no central service, no slash commands and no bot process to keep running.
 
 ## How it works
 
-1. The site's owner signs in with Discord, claims the site once with a setup secret, and adds a Discord server.
-2. An admin adds people from the server, creates an exchange, picks who's taking part, and draws names.
+1. The bot's owner signs in with Discord, becomes the site's owner, and adds a Discord server.
+2. An admin adds people from the server, creates an exchange, picks who's in, and draws names.
 3. The admin can check part of the draw, then locks in the matches.
-4. **Send everyone their match** DMs each person their recipient with a link to the site, where they see their match and that person's wishlist.
+4. **Send everyone their match** DMs each person their match, with a link to the site and that person's wishlist.
 
-## Get started
+## Setup
 
-Follow [Set up your own site](docs/SETUP.md). It walks through Discord, Supabase and Vercel in order and takes about 30 minutes.
+Follow the [setup guide](docs/SETUP.md). It covers Discord, Supabase and Vercel in order and takes about 30 minutes. It also covers updates, custom domains, backups and fixing problems.
 
-To work on the code, see [Local development](docs/DEVELOPMENT.md).
+## Development
 
-## Documentation
+Needs Node.js 24 and Docker.
 
-| Guide                                    | What it covers                                                  |
-| ---------------------------------------- | --------------------------------------------------------------- |
-| [Setup](docs/SETUP.md)                   | Deploying your own site, step by step                           |
-| [Deployment](docs/DEPLOYMENT.md)         | Updates, GitHub deploys, custom domains, Docker and other hosts |
-| [Local development](docs/DEVELOPMENT.md) | Running the site and the tests on your computer                 |
-| [Operations](docs/OPERATIONS.md)         | Backups, upgrades, rollback and DM troubleshooting              |
-| [Specification](docs/SPEC.md)            | Roles, data model, the draw, past years, wishlists and sending  |
-| [Security](docs/SECURITY.md)             | Identity, permissions and spoiler boundaries                    |
-| [Design](docs/DESIGN.md)                 | Palette, type, artwork, snow and writing style                  |
+```sh
+npm ci
+npx supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+node scripts/local-env.mjs
+npm run dev
+```
 
-## Tech stack
+The site runs at http://localhost:3000. Signing in locally needs a separate Discord application:
 
-Next.js (App Router) · React · strict TypeScript · Supabase Auth and PostgreSQL with row-level security · Discord REST API · Zod · Vitest · Playwright.
+1. Give it the redirects `http://127.0.0.1:54321/auth/v1/callback` and `http://localhost:3000/auth/bot/callback`.
+2. In `supabase/config.toml`, copy the `[auth.external.apple]` section, rename it to `[auth.external.discord]` and turn it on. Fill in the client ID, and put the client secret in the environment variable it names. Then restart Supabase.
+3. Set `DISCORD_BOT_TOKEN` in `.env.local`.
+
+To run the checks:
+
+```sh
+npm run check         # lint, types, unit tests, build and a scan for leaked secrets
+npm run test:db       # database tests
+npx playwright install chromium
+npm run test:e2e      # browser test
+```
+
+The database and browser tests need an empty local database. `npx supabase db reset` clears it. Tests never contact Discord.
+
+## Code
+
+Next.js, React, TypeScript, Supabase, Zod, Vitest and Playwright. Each file starts with a short description of what it does.
 
 ```
-src/domain   Pure logic: the draw solver, chain privacy, past-year checks
-src/server   Server-only integrations: Supabase, Discord, validation, handlers
-src/app      Pages and API routes
-src/components  Interface components, artwork and snowfall
-supabase/migrations  Versioned schema and service-only database functions
-tests        Unit, real-PostgreSQL and browser tests
+src/domain           Drawing names and checking past years, with no outside dependencies
+src/server           Server-only code for Supabase, Discord and permissions
+src/app              Pages and api routes
+src/components       Interface components and artwork
+supabase/migrations  Database tables, permission rules and functions
+tests                Unit, database and browser tests
 ```
 
 ## License

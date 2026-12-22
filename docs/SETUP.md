@@ -1,14 +1,33 @@
-# Set up your own site
+# Setup guide
 
-This guide takes you from nothing to a working Secret Santa site on Vercel, with Supabase for the database and sign-in and a Discord bot for DMs. It takes about 30 minutes. Do the steps in order, since later steps need values from earlier ones.
+How to put a Secret Santa site online with Vercel for the website, Supabase for the database and sign-in, and a Discord bot for the DMs. It takes about 30 minutes, and the free plans are enough.
 
-## Before you start
+One site and one bot cover as many Discord servers as needed. This setup is done once. After that, each new server is one button on the **Servers** page.
 
-You need:
+- [Before starting](#before-starting)
+- [1. Create the Supabase project](#1-create-the-supabase-project)
+- [2. Create the database tables](#2-create-the-database-tables)
+- [3. Create the Discord bot](#3-create-the-discord-bot)
+- [4. Turn on Discord sign-in](#4-turn-on-discord-sign-in)
+- [5. Deploy to Vercel](#5-deploy-to-vercel)
+- [6. Add the site's address to Supabase and Discord](#6-add-the-sites-address-to-supabase-and-discord)
+- [7. Sign in and add a server](#7-sign-in-and-add-a-server)
+- [8. Run an exchange](#8-run-an-exchange)
+- [Updating the site](#updating-the-site)
+- [Changing a setting](#changing-a-setting)
+- [Using a custom domain](#using-a-custom-domain)
+- [Backing up](#backing-up)
+- [Fixing problems](#fixing-problems)
 
-- free accounts on [Discord](https://discord.com), [Supabase](https://supabase.com) and [Vercel](https://vercel.com),
-- [Node.js 24](https://nodejs.org) and [Git](https://git-scm.com),
-- a Discord server you can manage, for the bot.
+## Before starting
+
+Needed:
+
+- Accounts on [Discord](https://discord.com), [Supabase](https://supabase.com) and [Vercel](https://vercel.com).
+- [Node.js 24](https://nodejs.org) and [Git](https://git-scm.com).
+- A Discord server with permission to manage it.
+
+Sign in to Discord with the account that should run the site. The site's owner is whoever owns the Discord bot, so the bot has to be created from that account.
 
 Get the code and install it:
 
@@ -18,36 +37,43 @@ cd secret-santa-bot-ultimate
 npm ci
 ```
 
-You'll collect a few values from Supabase and Discord along the way. Step 5 has a command that creates a private file for them, `.env.production.local`, which is never committed or uploaded. Here's where each value comes from:
+Run every command in this guide from that folder.
 
-| Value                    | Where it comes from       | Where it goes                                     |
-| ------------------------ | ------------------------- | ------------------------------------------------- |
-| Supabase project URL     | Step 1                    | `NEXT_PUBLIC_SUPABASE_URL`                        |
-| Supabase publishable key | Step 1                    | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`            |
-| Supabase secret key      | Step 1                    | `SUPABASE_SERVICE_ROLE_KEY`                       |
-| Discord bot token        | Step 3                    | `DISCORD_BOT_TOKEN`                               |
-| Discord client ID        | Step 3                    | Supabase Discord provider                         |
-| Discord client secret    | Step 3                    | Supabase Discord provider                         |
-| Setup secret             | Generated for you, step 5 | `INSTANCE_SETUP_SECRET`, then entered at `/setup` |
-| Cron secret              | Generated for you, step 5 | `CRON_SECRET`                                     |
-| Site address             | Vercel, in step 5         | Supabase and Discord settings in step 6           |
+Then create the settings file:
+
+```sh
+npm run vercel:env
+```
+
+The first run creates `.env.production.local` with a blank line for each setting. Keep it open and fill it in along the way. Git and Vercel uploads both skip this file.
+
+| Setting                                | Where it comes from                                |
+| -------------------------------------- | -------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Step 1                                             |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Step 1                                             |
+| `SUPABASE_SERVICE_ROLE_KEY`            | Step 1                                             |
+| `DISCORD_BOT_TOKEN`                    | Step 3                                             |
+| `CRON_SECRET`                          | Already filled in with a random value              |
+| `APP_URL`                              | Leave blank. It's only needed with a custom domain |
+
+Two placeholders come up a lot below:
+
+- `YOUR-REF` is the Supabase project's ID, a string of 20 letters.
+- `YOUR-SITE` is the name Vercel gives the site.
 
 ## 1. Create the Supabase project
 
-1. In the [Supabase dashboard](https://supabase.com/dashboard), choose **New project**. Save the database password it asks for, since step 2 needs it.
-2. When the project is ready, open **Project Settings → API Keys**:
-   - copy the **Publishable key** (starts with `sb_publishable_`),
-   - under **Secret keys**, copy the secret key (starts with `sb_secret_`), creating one if there isn't one yet.
+1. In the [Supabase dashboard](https://supabase.com/dashboard), choose **New project**. Save the database password somewhere safe, since step 2 needs it.
+2. When the project is ready, choose **Connect** at the top of the page. Copy the project URL, `https://YOUR-REF.supabase.co`, into `NEXT_PUBLIC_SUPABASE_URL`.
+3. Go to **Settings → API Keys**:
+   - Copy the publishable key, which starts with `sb_publishable_`, into `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+   - Copy the secret key, which starts with `sb_secret_`, into `SUPABASE_SERVICE_ROLE_KEY`. Create one if the list is empty.
 
-   Keep the secret key private. It bypasses every permission rule in the database.
+Keep the secret key private. It skips every permission rule in the database.
 
-3. Note the project URL, `https://YOUR-REF.supabase.co`. It's under **Project Settings → Data API**, or in the **Connect** dialog. `YOUR-REF` is the project's reference ID, which also appears in the dashboard's address bar.
-
-If your project shows **Legacy API Keys** instead, the `anon` key works as the publishable key and the `service_role` key works as the secret key.
+Older projects may only have legacy keys. The `anon` key works as the publishable key, and the `service_role` key works as the secret key.
 
 ## 2. Create the database tables
-
-From the project folder:
 
 ```sh
 npx supabase login
@@ -55,100 +81,188 @@ npx supabase link --project-ref YOUR-REF
 npx supabase db push --remote
 ```
 
-`link` asks for the database password from step 1. `db push` lists the migration in `supabase/migrations` and asks before applying it.
+- `login` opens the browser to connect the command line to the Supabase account.
+- `link` ties this folder to the project. Enter the database password from step 1 if it asks.
+- `db push` lists the files in `supabase/migrations` and asks before running them.
 
-## 3. Create the Discord application and bot
+## 3. Create the Discord bot
 
-In the [Discord Developer Portal](https://discord.com/developers/applications), choose **New Application**.
+In the [Discord Developer Portal](https://discord.com/developers/applications), choose **New Application** and name it. People see this name when the bot sends them a DM.
 
-1. On the **Bot** page:
-   - choose **Reset Token** and copy the token,
-   - turn on **Server Members Intent** and save. The site lists server members through Discord's API, which needs this,
-   - leave **Requires OAuth2 Code Grant** off. With it on, the bot never joins the server.
-2. On the **OAuth2** page:
-   - copy the **Client ID**,
-   - choose **Reset Secret** and copy the **Client Secret**,
-   - under **Redirects**, add `https://YOUR-REF.supabase.co/auth/v1/callback` and save.
+On the **Bot** page:
 
-## 4. Set up sign-in in Supabase
+1. Choose **Reset Token** and copy the token into `DISCORD_BOT_TOKEN`. Discord only shows it once.
+2. Turn on **Server Members Intent** and save. The site needs it to list the people in a server.
+3. Leave **Requires OAuth2 Code Grant** off. The bot can't join servers from the site with it on.
 
-In the Supabase dashboard, go to **Authentication → Sign In / Providers**:
+On the **OAuth2** page:
 
-1. Open **Discord**, turn it on, paste the client ID and client secret from step 3, and save.
-2. Open **Email** and turn it off. It's on by default in new projects.
-3. Leave **Allow new users to sign up** on. Turning it off blocks first-time Discord sign-ins too.
+1. Copy the **Client ID**.
+2. Choose **Reset Secret** and copy the **Client Secret**. Step 4 needs both.
+3. Under **Redirects**, add this address and save:
 
-Phone and anonymous sign-ins are off by default. Leave them off. The site only accepts Discord sign-ins either way.
+```
+https://YOUR-REF.supabase.co/auth/v1/callback
+```
+
+If the application belongs to a Discord team, the team's owner becomes the site's owner.
+
+## 4. Turn on Discord sign-in
+
+In the Supabase dashboard, go to **Authentication → Sign In / Providers**.
+
+1. Open **Discord** and turn it on. Paste the client ID and client secret from step 3, then save. The **Callback URL** shown there should match the redirect added in step 3.
+2. Open **Email** and turn it off. The site only accepts Discord accounts.
+3. Leave **Allow new users to sign up** on. Turning it off also blocks people signing in with Discord for the first time.
 
 ## 5. Deploy to Vercel
 
-Log in and create the Vercel project:
+Connect the folder to a new Vercel project:
 
 ```sh
 npx vercel login
 npx vercel link
 ```
 
-When `link` asks, choose to create a new project. It detects Next.js on its own.
+Choose to create a new project when `link` asks. The default build settings are right.
 
-Create the settings file:
-
-```sh
-npm run vercel:env
-```
-
-The first run creates `.env.production.local` with the setup secret and cron secret already generated. Open it and fill in the four blank values from steps 1 and 3. Leave `APP_URL` blank, since Vercel finds its own address. Then run the same command again:
+Every setting except `APP_URL` should be filled in by now. Send them to Vercel:
 
 ```sh
 npm run vercel:env
 ```
 
-It checks every value first and sends nothing if one is missing, too short or in the wrong place, such as the two Supabase keys swapped. When everything passes, it sends the values to Vercel without printing them.
+This checks the values first and sends nothing if one is missing or in the wrong place, like the two Supabase keys being swapped. The values are never printed.
 
-Deploy:
+Then deploy:
 
 ```sh
 npx vercel deploy --prod
 ```
 
-When it finishes, it prints `Production URL: https://YOUR-SITE.vercel.app`. That's your site's address. Always deploy with `--prod`. Preview deployments have a different address, so Discord sign-in won't work on them.
+The site's address is printed at the end, like `https://YOUR-SITE.vercel.app`. Use that short address in step 6, not the longer one with random letters in it.
 
-To change a setting later, edit `.env.production.local`, run `npm run vercel:env` again, then deploy again.
+Always deploy with `--prod`. Without it, Vercel makes a preview at a different address, and signing in doesn't work there.
 
-## 6. Tell Supabase and Discord your site's address
+## 6. Add the site's address to Supabase and Discord
 
 In Supabase, go to **Authentication → URL Configuration**:
 
-1. Set **Site URL** to `https://YOUR-SITE.vercel.app`.
+1. Set **Site URL** to `https://YOUR-SITE.vercel.app`. It starts out as `http://localhost:3000`.
 2. Under **Redirect URLs**, add `https://YOUR-SITE.vercel.app/auth/callback`.
 
-New projects start with a Site URL of `http://localhost:3000`. Replace it, since sign-in sends people back to the Site URL when it doesn't recognize an address.
+In the Discord Developer Portal, open the application's **OAuth2** page. Under **Redirects**, add a second address and save:
 
-In the Discord Developer Portal, open your application's **OAuth2** page. Under **Redirects**, add `https://YOUR-SITE.vercel.app/auth/bot/callback` next to the Supabase one and save. Discord returns here after you add the bot to a server.
+```
+https://YOUR-SITE.vercel.app/auth/bot/callback
+```
 
-## 7. Claim the site and add your server
+There should now be two redirects. The Supabase one is for signing in, and this one is for adding the bot to a server.
 
-1. Open `https://YOUR-SITE.vercel.app` and choose **Sign in with Discord**.
-2. Go to `https://YOUR-SITE.vercel.app/setup` and enter the setup secret, `INSTANCE_SETUP_SECRET` in `.env.production.local`. The first person to do this becomes the owner, and it only works once.
-3. On the **Servers** page, choose **Add to Discord** and pick your server. The bot needs no permissions. It only reads the member list and sends DMs.
-4. Discord sends you back to the server's **People** tab. Add everyone taking part. They don't need to have signed in yet.
-5. Back on the **Servers** page, choose **Turn on the Answer button**. It lets people answer their Secret Santa's questions without leaving Discord. Without it, questions still arrive with a link to the site.
+## 7. Sign in and add a server
 
-You're ready to run an exchange. On **Exchanges**, create one, pick who's taking part, **Draw names**, **Lock in matches**, then **Send everyone their match**. To record years from before you used the site, use the server's **History** tab.
+Open the site and choose **Sign in with Discord**, using the account that owns the bot. That account becomes the site's owner right away, and nobody else can take over later.
 
-## If something goes wrong
+![The sign-in page](images/sign-in.png)
 
-| What happens                                 | Check                                                                                    |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Signing in sends you to `localhost`          | Supabase Site URL and Redirect URLs (step 6)                                             |
-| Discord says the redirect is invalid         | Both Discord OAuth2 redirects match steps 3 and 6 exactly                                |
-| "Discord sign-in couldn't be verified"       | The Discord provider's client ID and secret in Supabase (step 4)                         |
-| The login page says the site isn't connected | The three Supabase values, then `npm run vercel:env` and deploy again                    |
-| Adding the server fails                      | The bot is in the server, and **Requires OAuth2 Code Grant** is off (step 3)             |
-| The setup secret is rejected as too short    | Run `npm run vercel:env`, then deploy again                                              |
-| Add to Discord can't reach Discord           | `DISCORD_BOT_TOKEN` is set correctly                                                     |
-| No people show up on the People tab          | Server Members Intent is on (step 3)                                                     |
-| The Answer button won't turn on              | `https://YOUR-SITE.vercel.app/api/discord` is live, and `APP_URL` is right if you set it |
-| Someone doesn't get a DM                     | They allow DMs from server members in that server's privacy settings                     |
+Open **Servers** and choose **Add to Discord**, then pick a server. The bot asks for no permissions. It only reads the member list and sends DMs.
 
-After changing any setting, deploy again for it to take effect.
+![The Servers page, with the buttons for adding a server and turning on the Answer button](images/servers.png)
+
+Discord comes back to the new server's **People** tab. Check everyone who might take part and add them. They don't need to have signed in.
+
+![The People tab, with members of the Discord server ready to be added](images/people.png)
+
+**Make admin** lets someone else run exchanges for that server. Admins can't add or remove servers, and they only see servers they've been added to.
+
+Back on the **Servers** page, choose **Turn on the Answer button**. It lets people reply to their Secret Santa's questions without leaving Discord. It's optional. With it off, questions arrive with a link to the site instead.
+
+To add another server, choose **Add to Discord** again. Each server has its own people, exchanges and history. Wishlists belong to the person, so they carry over between servers.
+
+## 8. Run an exchange
+
+1. If the group has done this before, add past years in the **History** tab first. Draws can then avoid repeating old matches.
+2. In the **Exchanges** tab, create an exchange and pick who's in.
+3. Choose **Draw names**. **Check matches** shows part of the draw without giving away the rest.
+4. Choose **Lock in matches**. This is permanent.
+5. Choose **Send everyone their match**. Each person gets a DM with their match and a link to the site.
+
+![An exchange with names drawn and ready to lock in](images/draw.png)
+
+Keep the page open while the DMs go out. If it closes partway through, choose **Resume sending** later. A daily job on Vercel also sends anything left over.
+
+After that, everyone sees their match and that person's wishlist on **Home**.
+
+![The home page, with a match on a gift tag and their wishlist below it](images/home.png)
+
+Before the first real exchange, try a small one with a few friends. It's the only way to catch a wrong bot token or someone's DMs being closed.
+
+## Updating the site
+
+[Back up](#backing-up) first if the update adds files to `supabase/migrations`.
+
+```sh
+git pull
+npm ci
+npx supabase db push --remote
+npx vercel deploy --prod
+```
+
+Keep that order. New code can depend on new tables, so the database goes first. `db push` lists anything new and asks before running it. Add `--dry-run` to only see the list.
+
+## Changing a setting
+
+Edit `.env.production.local`, then send it and deploy again. Changes only take effect after a new deploy.
+
+```sh
+npm run vercel:env
+npx vercel deploy --prod
+```
+
+## Using a custom domain
+
+With `santa.example.org` as the example:
+
+1. In Vercel, add the domain under **Settings → Domains** and follow the DNS steps it shows.
+2. In Supabase, change the **Site URL** to `https://santa.example.org`, and add `https://santa.example.org/auth/callback` to the **Redirect URLs**.
+3. In the Discord Developer Portal, add `https://santa.example.org/auth/bot/callback` to the **Redirects**.
+4. Set `APP_URL=https://santa.example.org` in `.env.production.local`, with no slash at the end. Send it and deploy as in [Changing a setting](#changing-a-setting).
+5. On the **Servers** page, turn on the Answer button again. Discord still has the old address.
+
+## Backing up
+
+Save a copy before updating the database, and after each exchange is locked in. Docker has to be running.
+
+```sh
+npx supabase db dump --remote --data-only --use-copy -f ../santa-backup.sql
+```
+
+The file holds everyone's matches, wishlists and accounts. Keep it private and out of the repository.
+
+Restore into a new Supabase project first, never straight over the live one. Restoring old sending records can send DMs twice, so check them before resuming.
+
+## Fixing problems
+
+### Signing in and adding servers
+
+| Problem                                                        | What to check                                                                                                |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Signing in ends up at `localhost`                              | The Site URL and Redirect URLs in Supabase (step 6)                                                          |
+| Discord says the redirect is invalid                           | Both redirects in the Discord Developer Portal match steps 3 and 6 exactly                                   |
+| "Discord sign-in couldn't be verified"                         | The client ID and client secret in Supabase (step 4)                                                         |
+| The sign-in page says the site isn't connected to its database | The three Supabase settings, then send them and deploy again                                                 |
+| Home says the site has no owner yet                            | The signed-in account owns the bot, and `DISCORD_BOT_TOKEN` is that bot's token. Reload Home after fixing it |
+| Adding a server fails                                          | The bot joined the server, and **Requires OAuth2 Code Grant** is off (step 3)                                |
+| The People tab can't list anyone                               | **Server Members Intent** is on (step 3)                                                                     |
+| The Answer button won't turn on                                | The site is deployed at the address it uses, and `APP_URL` is right if it's set                              |
+
+A free Supabase project is paused when nothing uses it for a while. If the whole site stops working after a quiet stretch, open the project in the Supabase dashboard and restore it.
+
+### Sending DMs
+
+| Status                   | What it means                                 | What to do                                                           |
+| ------------------------ | --------------------------------------------- | -------------------------------------------------------------------- |
+| DMs closed               | The person blocks DMs from server members     | Ask them to allow DMs in that server, then **Try failed ones again** |
+| Discord asked us to wait | Discord is limiting how fast the bot can send | Nothing. Sending continues on its own                                |
+| might have been sent     | Discord didn't confirm the message            | Ask the person before retrying, so they don't get it twice           |
+| Discord unavailable      | Discord is down, or the bot token is wrong    | Check `DISCORD_BOT_TOKEN`, then retry                                |

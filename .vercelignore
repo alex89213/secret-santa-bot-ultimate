@@ -1,7 +1,9 @@
-# keep local secrets, notes and build output out of Vercel CLI uploads
+# keep local secrets, docs, notes and build output out of Vercel CLI uploads
 .env*
 !.env.example
 .local/
+docs/
+*.md
 node_modules/
 .next/
 .next-e2e/
