@@ -507,6 +507,7 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
     [exchangeId, santa, 'Gloves or mittens?'],
   );
   await page.reload();
+  await expect(letter.getByText('Size nine')).toBeVisible();
   await page.screenshot({ path: 'output/playwright/home-desktop.png', fullPage: true });
   await page.getByRole('link', { name: 'Answer', exact: true }).click();
   await page.getByLabel(/Gloves or mittens\?/).fill('Mittens');
