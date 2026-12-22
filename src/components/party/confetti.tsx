@@ -1,11 +1,10 @@
 /**
  * Description:  Burst of paper strips, dots and snowflakes that falls over the party page.
  * Author:       Alex
- * Dependencies: react, components/motion.ts, components/snowflakes.ts
+ * Dependencies: react, components/snowflakes.ts
  */
 'use client';
 import { useEffect, useRef } from 'react';
-import { prefersStill } from '../motion';
 import { SNOWFLAKES } from '../snowflakes';
 const COLORS = ['--berry', '--gold', '--pine', '--cream'];
 /** Throws a new burst each time `burst` goes up. Nothing is drawn while it's 0. */
@@ -14,7 +13,7 @@ export function Confetti({ burst, amount = 130 }: { burst: number; amount?: numb
   useEffect(() => {
     const canvas = ref.current,
       ctx = canvas?.getContext('2d');
-    if (!burst || !canvas || !ctx || prefersStill()) return;
+    if (!burst || !canvas || !ctx) return;
     const { width, height } = canvas.getBoundingClientRect(),
       dpr = Math.min(window.devicePixelRatio || 1, 2),
       style = getComputedStyle(canvas),

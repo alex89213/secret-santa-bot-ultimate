@@ -1,15 +1,15 @@
 /**
  * Description:  Sign-in page with the corner artwork and falling snow.
  * Author:       Alex
- * Dependencies: next, server/env.ts, components/decor.tsx, components/drift.ts,
- *               components/snow-edge.tsx, components/snowfall.tsx
+ * Dependencies: next, server/env.ts, components/decor.tsx, components/random.ts,
+ *               components/light-string.tsx, components/snowfall.tsx
  * Usage:
  */
 import Link from 'next/link';
 import { configured } from '@/server/env';
 import { CornerArt } from '@/components/decor';
-import { newSeed, snowAmount } from '@/components/drift';
-import { SnowEdge } from '@/components/snow-edge';
+import { LightString } from '@/components/light-string';
+import { newSeed } from '@/components/random';
 import { Snowfall } from '@/components/snowfall';
 export const dynamic = 'force-dynamic';
 const ERRORS: Record<string, string> = {
@@ -27,7 +27,7 @@ export default async function Login({
   const ready = configured();
   return (
     <main id="main" className="standalone">
-      <SnowEdge seed={newSeed()} amount={snowAmount(new Date())} />
+      <LightString seed={newSeed()} />
       <Snowfall />
       <CornerArt />
       <div className="content">

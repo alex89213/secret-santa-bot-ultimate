@@ -2,15 +2,14 @@
  * Description:  Wreath with people as its ornaments. It spins past a bell and stops on one of them.
  * Author:       Alex
  * Dependencies: react, domain/types.ts, components/avatar.tsx, components/decor.tsx,
- *               components/drift.ts, components/motion.ts, components/party/sound.ts
+ *               components/random.ts, components/party/sound.ts
  */
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type { Face } from '@/domain/types';
 import { Avatar } from '../avatar';
 import { BellArt } from '../decor';
-import { seededRandom } from '../drift';
-import { prefersStill } from '../motion';
+import { seededRandom } from '../random';
 import { tick } from './sound';
 export type Guest = Face & { id: string };
 // the leaves are the same every time, so the server and the browser draw the same wreath
@@ -67,7 +66,7 @@ export function Wreath({
       stop = -list.findIndex((g) => g.id === target) * step + off,
       turns = 5 + Math.floor(Math.random() * 2),
       to = from - ((((from - stop) % 360) + 360) % 360) - turns * 360,
-      length = prefersStill() ? 0 : 5200 + Math.random() * 900;
+      length = 5200 + Math.random() * 900;
     let frame = 0,
       start = 0,
       last = 0,
@@ -79,7 +78,7 @@ export function Wreath({
       start ||= time;
       const dt = Math.min(0.04, (time - (last || time)) / 1000);
       last = time;
-      const t = length ? Math.min(1, (time - start) / length) : 1;
+      const t = Math.min(1, (time - start) / length);
       angle.current = from + (to - from) * (1 - (1 - t) ** 3.4);
       if (ring.current) ring.current.style.rotate = `${angle.current}deg`;
       const now = ((Math.round(-angle.current / step) % list.length) + list.length) % list.length;
@@ -87,7 +86,7 @@ export function Wreath({
         under = now;
         setPassing(list[now].id);
         // ticks closer together than this blur into noise
-        if (length && time - lastTick > 55) {
+        if (time - lastTick > 55) {
           lastTick = time;
           speed += 260;
           if (latest.current.sound) tick();

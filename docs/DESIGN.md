@@ -18,7 +18,7 @@ All colors are CSS custom properties in `src/app/globals.css`. Components use th
 | `--gold`                   | `#d9ad55`                     | The tree star, ornament cap and pending states         |
 | `--good`                   | `#8fcf9f`                     | Completed and matched states                           |
 | `--pine` / `--berry`       | `#4f9c66` / `#d6473e`         | Artwork                                                |
-| `--snow` / `--snow-edge`   | `#e9f0ea` / translucent black | Snow edge and falling snow                             |
+| `--snow` / `--snow-edge`   | `#e9f0ea` / translucent black | Falling snow                                           |
 
 ## Type
 
@@ -50,16 +50,24 @@ Illustrations appear only on standalone pages such as sign-in and the party page
 
 ## Motion
 
-- Motion shows what just happened: a tag flips, a bead gets strung on, a box opens. Nothing moves only for decoration except the snow.
-- Everything that moves is started by a tap, apart from the tag's first swing, the snow and dialogs.
+- Motion shows what just happened: a tag flips, a bead gets strung on, a box opens. Nothing moves only for decoration except the snow, lights and stockings.
+- Everything that moves is started by a tap, apart from those and the tag's first swing.
 - Drawing names takes about two seconds, so there's time to watch people hop into the hat. The draw itself is nearly instant.
 - The party page is the exception to restraint: a spinning wreath, a gift box, confetti and bells.
-- For people who ask for less motion, every animation jumps to its last frame, the wreath stops at once, and there's no confetti.
+- Animations always play. The site doesn't follow the device's reduced motion setting.
+
+## Lights and stockings
+
+A string of lights hangs across the top of every page (`src/components/light-string.tsx`). On signed-in pages it hangs from the top bar, like stockings from a mantel, so it never covers the menu.
+
+- `lightString` in `src/components/lights.ts` picks the layout from a seed: where the hooks are, how far the wire sags, and which stockings hang where. It's different on each load.
+- The seed is picked on the server, so nothing jumps while the page loads or changes between pages.
+- There's always a stocking in the middle, so phones get one too.
+- Add a stocking by adding an entry to `STOCKINGS`.
 
 ## Snow
 
-- **Snow edge:** a drift along the top of every page, different on each load. `driftPath` in `src/components/drift.ts` draws it from a seed, with options for how much snow there is and how often it drips. Its right end meets its left, so it tiles on very wide screens. The seed is picked on the server, so the drift doesn't jump while the page loads or change between pages. It gets deeper through December and peaks on the 25th.
-- **Falling snow:** a canvas behind the page content (`src/components/snowfall.tsx`). Cards are opaque, so flakes pass behind them. It pauses off-screen or in a hidden tab, and holds still for anyone who prefers reduced motion.
+- **Falling snow:** a canvas behind the page content (`src/components/snowfall.tsx`). Cards are opaque, so flakes pass behind them. It pauses off-screen or in a hidden tab.
 - **Snowflake library:** `src/components/snowflakes.ts` lists each flake design with a relative `chance`, a size range and a draw function. Each new flake picks a design by weighted random. Add a design by adding an entry.
 
 ## Layout

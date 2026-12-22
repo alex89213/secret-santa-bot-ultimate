@@ -22,7 +22,7 @@ import { ConfirmButton } from './confirm';
 import { Person } from './avatar';
 import { DeleteExchange } from './delete';
 import { HatDraw } from './hat-draw';
-import { prefersStill, sleep } from './motion';
+import { sleep } from './motion';
 import { ChainInspector } from './chain-inspector';
 import { ExchangeNotifications } from './exchange-notifications';
 import { PastYearEditor } from './past-year-editor';
@@ -186,7 +186,7 @@ function DrawCard({ data }: { data: ExchangeDetail }) {
               const [draw] = await Promise.all([
                 api('generate', { exchange_id: e.id }),
                 // drawing is nearly instant, so give everyone time to hop into the hat
-                sleep(prefersStill() ? 0 : 1900),
+                sleep(1900),
               ]);
               return draw;
             }, '');

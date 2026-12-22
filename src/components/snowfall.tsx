@@ -34,8 +34,7 @@ function spawn(width: number, height: number, anywhere: boolean): Flake {
   };
 }
 /**
- * Draws falling snow behind its parent's content. Pauses when off-screen or in a hidden tab, and
- * holds still for people who prefer reduced motion.
+ * Draws falling snow behind its parent's content. Pauses when off-screen or in a hidden tab.
  */
 export function Snowfall({ density = 9000 }: { density?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -44,7 +43,6 @@ export function Snowfall({ density = 9000 }: { density?: number }) {
       host = canvas?.parentElement,
       ctx = canvas?.getContext('2d');
     if (!canvas || !host || !ctx) return;
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const style = getComputedStyle(host);
     const colors: SnowColors = {
       snow: style.getPropertyValue('--snow').trim() || '#ffffff',
@@ -104,7 +102,7 @@ export function Snowfall({ density = 9000 }: { density?: number }) {
     });
     seen.observe(host);
     resize();
-    if (!still) frame = requestAnimationFrame(tick);
+    frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
       sizes.disconnect();

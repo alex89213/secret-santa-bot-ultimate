@@ -3,7 +3,7 @@
  *               signed-in page.
  * Author:       Alex
  * Dependencies: next, domain/types.ts, components/avatar.tsx, components/decor.tsx,
- *               components/drift.ts, components/snow-edge.tsx, components/snowfall.tsx
+ *               components/light-string.tsx, components/snowfall.tsx
  * Usage:
  */
 'use client';
@@ -12,8 +12,7 @@ import { usePathname } from 'next/navigation';
 import type { Context } from '@/domain/types';
 import { Avatar } from './avatar';
 import { TreeArt } from './decor';
-import type { DriftOptions } from './drift';
-import { SnowEdge } from './snow-edge';
+import { LightString } from './light-string';
 import { Snowfall } from './snowfall';
 const NAV = [
   { href: '/dashboard', label: 'Home', match: ['/dashboard', '/exchanges'] },
@@ -22,19 +21,18 @@ const NAV = [
 ];
 export function Shell({
   context,
-  snow,
+  lights,
   children,
 }: {
   context: Context;
-  /** The drift along the top, picked on the server so it stays put while moving between pages. */
-  snow: DriftOptions;
+  /** Seed for the lights, picked on the server so they stay put while moving between pages. */
+  lights: number;
   children: React.ReactNode;
 }) {
   const path = usePathname();
   return (
     <div className="app-shell">
       <header className="topbar">
-        <SnowEdge {...snow} />
         <div className="topbar-inner">
           <Link className="brand" href="/dashboard">
             <TreeArt />
@@ -66,6 +64,7 @@ export function Shell({
             </div>
           </details>
         </div>
+        <LightString seed={lights} />
       </header>
       <main id="main" className="app-main">
         <Snowfall density={11000} />

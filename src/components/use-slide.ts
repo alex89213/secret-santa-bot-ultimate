@@ -1,11 +1,10 @@
 /**
  * Description:  React hook that slides list items to their new places after the order changes.
  * Author:       Alex
- * Dependencies: react, components/motion.ts
+ * Dependencies: react
  */
 'use client';
 import { useLayoutEffect, useRef } from 'react';
-import { prefersStill } from './motion';
 /** Put the returned ref on a list whose items each have a unique `data-slide` attribute. */
 export function useSlide<T extends HTMLElement>() {
   const list = useRef<T>(null),
@@ -16,7 +15,6 @@ export function useSlide<T extends HTMLElement>() {
     const before = tops.current;
     // offsetTop ignores scrolling and slides already in progress
     tops.current = new Map(items.map((item) => [item.dataset.slide!, item.offsetTop]));
-    if (prefersStill()) return;
     for (const item of items) {
       const from = (before.get(item.dataset.slide!) ?? item.offsetTop) - item.offsetTop;
       if (from)
