@@ -33,6 +33,13 @@ export type DiscordMember = {
   nick?: string | null;
   avatar?: string | null;
 };
+export type Application = {
+  id: string;
+  name: string;
+  /** Public key that Discord's button presses are signed with. */
+  verify_key: string;
+  interactions_endpoint_url: string | null;
+};
 /** Gets the name Discord shows in a server: the nickname, then the display name, then the username. */
 export function memberName(member: DiscordMember): string {
   return (member.nick || member.user.global_name || member.user.username).slice(0, 100);
@@ -106,7 +113,14 @@ export class DiscordRest {
   }
   /** Gets the bot's own application, whose id is the client id in the link that adds the bot. */
   application() {
-    return this.request<{ id: string; name: string }>('/applications/@me');
+    return this.request<Application>('/applications/@me');
+  }
+  /** Tells Discord where to send button presses. Discord calls the address first to check it. */
+  setInteractionsUrl(url: string) {
+    return this.request<Application>('/applications/@me', {
+      method: 'PATCH',
+      body: JSON.stringify({ interactions_endpoint_url: url }),
+    });
   }
   guild(id: string) {
     return this.request<{ id: string; name: string }>(`/guilds/${id}`);
@@ -142,7 +156,7 @@ export class DiscordRest {
       true,
     );
   }
-  message(channelId: string, content: string, nonce: string) {
+  message(channelId: string, content: string, nonce: string, components?: unknown[]) {
     return this.request<{ id: string }>(`/channels/${channelId}/messages`, {
       method: 'POST',
       body: JSON.stringify({
@@ -150,6 +164,7 @@ export class DiscordRest {
         allowed_mentions: { parse: [] },
         nonce,
         enforce_nonce: true,
+        ...(components ? { components } : {}),
       }),
     });
   }

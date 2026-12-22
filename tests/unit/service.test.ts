@@ -16,6 +16,9 @@ const mocks = vi.hoisted(() => ({
   channel: vi.fn(),
   message: vi.fn(),
   rpc: vi.fn(),
+  sendQuestion: vi.fn(),
+  tellSanta: vi.fn(),
+  enableAnswerButton: vi.fn(),
 }));
 vi.mock('@/server/supabase', () => ({
   operation: mocks.operation,
@@ -36,6 +39,11 @@ vi.mock('@/server/supabase', () => ({
 vi.mock('@/server/notifications', () => ({
   processDeliveries: mocks.process,
   reminderText: () => 'reminder',
+}));
+vi.mock('@/server/questions', () => ({
+  sendQuestion: mocks.sendQuestion,
+  tellSanta: mocks.tellSanta,
+  enableAnswerButton: mocks.enableAnswerButton,
 }));
 vi.mock('@/server/discord', async (original) => ({
   ...(await original<typeof import('@/server/discord')>()),
@@ -337,4 +345,29 @@ it('waits out a short rate limit, then leaves everyone else for another try on a
   } finally {
     vi.useRealTimers();
   }
+});
+it('never sends the browser who asked a question or who it went to', async () => {
+  mocks.operation.mockResolvedValue({ id: 'q', discord_id: 'receiver', santa_discord_id: 'santa' });
+  mocks.sendQuestion.mockResolvedValue(false);
+  expect(
+    await execute(user, {
+      operation: 'question_ask',
+      payload: { exchange_id: 'x', question: 'What size?' },
+    }),
+  ).toEqual({ delivered: false });
+  expect(
+    await execute(user, {
+      operation: 'question_answer',
+      payload: { question_id: 'q', answer: 'Medium' },
+    }),
+  ).toEqual({ answered: true });
+  expect(mocks.tellSanta).toHaveBeenCalledOnce();
+});
+it('lets only the owner turn on the Answer button', async () => {
+  const command = { operation: 'discord_answers_enable', payload: {} } as const;
+  mocks.operation.mockRejectedValueOnce(new Error('Instance owner access required'));
+  await expect(execute(user, command)).rejects.toThrow('owner');
+  expect(mocks.enableAnswerButton).not.toHaveBeenCalled();
+  await execute(user, command);
+  expect(mocks.enableAnswerButton).toHaveBeenCalledOnce();
 });

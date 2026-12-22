@@ -1,6 +1,6 @@
 /**
- * Description:  Sends waiting assignment DMs in small batches and saves each result under the
- *               delivery's lease.
+ * Description:  Writes every DM the bot sends, and sends waiting assignment DMs in small batches,
+ *               saving each result under the delivery's lease.
  * Author:       Alex
  * Dependencies: server-only, server/supabase.ts, server/discord.ts, server/env.ts
  * Usage:
@@ -38,6 +38,47 @@ export function reminderText(exchange: { name: string }, origin: string) {
     `🎁 **${dmTitle(exchange.name)}**`,
     "Your wishlist is empty. Add a few ideas so your Secret Santa knows what you'd like:",
     `${origin}/wishlist`,
+  ].join('\n');
+}
+/** Removes characters that would format, mention or hide a link in what someone typed. */
+export function dmQuote(text: string) {
+  return `“${text
+    .replace(/[*`|<>[\]\\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()}”`;
+}
+type Titled = { exchange: { id: string; name: string } };
+/** Writes the DM for a question. Never says who asked. */
+export function questionText({ exchange, question }: Titled & { question: string }) {
+  return [
+    `🎁 **${dmTitle(exchange.name)}**`,
+    'Your Secret Santa has a question:',
+    dmQuote(question),
+    "Use a button below, since the bot can't read replies. You won't see who asked.",
+  ].join('\n');
+}
+/** Writes what replaces the question's DM once it's answered in Discord. */
+export function answeredText({
+  exchange,
+  question,
+  answer,
+}: Titled & { question: string; answer: string }) {
+  return [
+    `🎁 **${dmTitle(exchange.name)}**`,
+    `Your Secret Santa asked ${dmQuote(question)}`,
+    `You answered ${dmQuote(answer)}`,
+  ].join('\n');
+}
+/** Writes the DM that tells a giver their question was answered. */
+export function answerText(
+  saved: Titled & { question: string; answer: string; recipient_discord_id: string },
+  origin: string,
+) {
+  return [
+    `🎁 **${dmTitle(saved.exchange.name)}**`,
+    `You asked ${dmQuote(saved.question)}`,
+    `<@${saved.recipient_discord_id}> answered ${dmQuote(saved.answer)}`,
+    `See their wishlist: ${origin}/exchanges/${saved.exchange.id}`,
   ].join('\n');
 }
 /**

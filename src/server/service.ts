@@ -3,7 +3,7 @@
  * Author:       Alex
  * Dependencies: server-only, node:crypto, @supabase/supabase-js, server/supabase.ts, server/env.ts,
  *               domain/draw.ts, domain/privacy.ts, domain/types.ts, server/discord.ts,
- *               server/notifications.ts, server/validation.ts
+ *               server/notifications.ts, server/questions.ts, server/validation.ts
  * Usage:
  */
 import 'server-only';
@@ -16,6 +16,13 @@ import { inspectChain } from '@/domain/privacy';
 import type { Exchange, GroupDetail, DeliveryProgress } from '@/domain/types';
 import { DiscordRest, DiscordError, memberName, memberAvatar, waitOutLimits } from './discord';
 import { processDeliveries, reminderText } from './notifications';
+import {
+  enableAnswerButton,
+  sendQuestion,
+  tellSanta,
+  type NewQuestion,
+  type SavedAnswer,
+} from './questions';
 import { snowflake, type Command, type Input, type Operation } from './validation';
 export function matchesSecret(input: string, expected: string) {
   const hash = (s: string) => createHash('sha256').update(s).digest();
@@ -64,6 +71,8 @@ const handlers: Handlers = {
   exchange: forward('exchange'),
   past_member_add: forward('past_member_add'),
   exchange_create: forward('exchange_create'),
+  exchange_event: forward('exchange_event'),
+  gift_plan_save: forward('gift_plan_save'),
   participants_set: forward('participants_set'),
   history_import: forward('history_import'),
   history_correct: forward('history_correct'),
@@ -177,6 +186,20 @@ const handlers: Handlers = {
       eid: payload.exchange_id,
       confirmation: payload.confirm_name,
     }),
+  async question_ask(user, payload) {
+    const question = await operation<NewQuestion>('question_ask', user.id, payload);
+    return { delivered: await sendQuestion(question) };
+  },
+  async question_answer(user, payload) {
+    const saved = await operation<SavedAnswer>('question_answer', user.id, payload);
+    await tellSanta(saved);
+    // `saved` names the giver, so none of it goes back to the browser
+    return { answered: true };
+  },
+  async discord_answers_enable(user) {
+    await operation('owner_check', user.id);
+    return enableAnswerButton();
+  },
   notifications_status: (user, payload) => deliveryProgress(user, payload.exchange_id),
   wishlist_status: forward('wishlist_status'),
   async wishlist_remind(user, payload) {

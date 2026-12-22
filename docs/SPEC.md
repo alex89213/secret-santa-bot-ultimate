@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A self-hosted Secret Santa site for Discord communities. Everything happens on the website. The Discord bot only reads server members and sends DMs over the REST API. There are no slash commands and no always-on Gateway connection.
+A self-hosted Secret Santa site for Discord communities. Everything happens on the website, except that a question can be answered from its DM. The Discord bot reads server members and sends DMs over the REST API. There are no slash commands and no always-on Gateway connection.
 
 ## Roles
 
@@ -32,6 +32,30 @@ A live exchange moves through three states:
 1. **Drawing names** (`draft`): pick people, draw, redraw and check the draw.
 2. **Matched** (`finalized`): matches are locked in and can't change. DMs can be sent.
 3. **Done** (`completed`): marked by an admin once gifts are exchanged.
+
+## Date and place
+
+An exchange can have a date, a time and a place for opening gifts, all optional and editable until it's done. They have no time zone, since everyone meets in one spot. Home counts down the days using the date on each person's own device. Changing them never affects a draw.
+
+## Home
+
+Home shows one exchange in full and lists any others below it. One with a match comes first, then one the person is in, then the soonest date.
+
+- Before names are drawn it shows who's in and a quick way to add a first wish.
+- After that it shows the **gift tag** with the recipient's wishlist under it as a letter, a short to-do list and the person's own wishlist. The exchange page shows the same thing above the admin tools.
+- Turning the tag over hides the letter and every mention of the recipient's name.
+- **I'll get this** marks one wish as the gift. That and the to-do list are visible only to the giver, never to the recipient, other members or admins.
+
+## Questions
+
+While an exchange is matched, a giver can ask the person they drew a question without giving away who's asking.
+
+- The bot DMs the question to the recipient, and it also waits on their wishlist page, so closed DMs don't lose it.
+- The recipient answers on the site, or with the **Answer** button in the DM once the owner has turned that on. Typing a reply to the bot does nothing, since the bot can't read messages.
+- The giver gets a DM with the answer and sees it on the letter.
+- Questions are up to 200 characters and answers up to 500. A giver can have three questions waiting at a time and ask ten in one exchange.
+- Each question is answered once. Marking the exchange as done closes any still open.
+- Admins can't see questions or answers.
 
 ## Past years
 

@@ -19,6 +19,16 @@ const pastYear = {
   members: z.array(uuid).min(2).max(200),
   pairs: z.array(match).min(1, 'Add at least one known match.').max(200),
 };
+// when and where gifts are opened, all optional
+const eventInput = {
+  opens_on: z.iso.date().nullable().default(null),
+  opens_at: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Enter a valid time.')
+    .nullable()
+    .default(null),
+  place: z.string().trim().max(100).default(''),
+};
 const exchangeInput = z.object({
   group_id,
   name: name.max(100),
@@ -26,6 +36,7 @@ const exchangeInput = z.object({
   currency: z.enum(CURRENCIES),
   mode: z.enum(['strict', 'recent', 'minimize']),
   recent_count: z.number().int().min(1).max(100),
+  ...eventInput,
 });
 const wishlistInput = z.object({
   id: uuid.optional(),
@@ -58,6 +69,7 @@ export const inputs = {
     discord_id: z.union([z.literal(''), snowflake]).optional(),
   }),
   exchange_create: exchangeInput,
+  exchange_event: z.object({ exchange_id, ...eventInput }),
   participants_set: z.object({ exchange_id, members: z.array(uuid).max(200) }),
   history_import: z.object({ group_id, after: uuid.nullable(), ...pastYear }),
   history_correct: z.object({ exchange_id, acknowledge: z.literal(true), ...pastYear }),
@@ -75,6 +87,15 @@ export const inputs = {
   party_reveal: z.object({ exchange_id, member_id: uuid, acknowledge: z.literal(true) }),
   exchange_status: z.object({ exchange_id, status: z.literal('completed') }),
   exchange_delete: z.object({ exchange_id, confirm_name: z.string().min(1).max(100) }),
+  gift_plan_save: z.object({
+    exchange_id,
+    wish_id: uuid.nullable(),
+    picked: z.boolean(),
+    wrapped: z.boolean(),
+  }),
+  question_ask: z.object({ exchange_id, question: name.max(200) }),
+  question_answer: z.object({ question_id: uuid, answer: name.max(500) }),
+  discord_answers_enable: z.object({}),
   wishlist: z.object({}),
   wishlist_save: wishlistInput,
   wishlist_delete: z.object({ id: uuid }),

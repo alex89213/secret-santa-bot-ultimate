@@ -34,6 +34,11 @@ export type Exchange = {
   revision: number;
   /** Chronological order within the group; past years can be placed between others. */
   sequence: number;
+  /** The day gifts are opened as YYYY-MM-DD, or null until an admin sets it. */
+  opens_on: string | null;
+  /** The time on that day as HH:MM:SS, or null for any time. */
+  opens_at: string | null;
+  place: string | null;
 };
 export type Group = {
   id: string;
@@ -84,12 +89,28 @@ export type DeliveryProgress = {
   failed: number;
   next_attempt_at: string | null;
 };
+/** A giver's own progress, never shown to anyone else. */
+export type GiftPlan = {
+  /** The wish they're getting, or null for a gift that isn't on the list. */
+  wish_id: string | null;
+  picked: boolean;
+  wrapped: boolean;
+};
+/** A question from a giver, who is the only one to see it here. */
+export type AskedQuestion = { id: string; question: string; answer: string | null };
+/** An open question for the signed-in person, with nothing that says who asked. */
+export type SantaQuestion = { id: string; question: string; exchange_name: string };
+/** Limits on questions, also enforced by the database. */
+export const QUESTION_LIMITS = { waiting: 3, total: 10 };
 export type ExchangeDetail = {
   exchange: Exchange;
   group_name: string;
   admin: boolean;
   own_member_id: string | null;
   recipient: ({ id: string; wishlist: WishlistItem[] } & Face) | null;
+  /** Null until the person has picked or wrapped something. */
+  plan: GiftPlan | null;
+  questions: AskedQuestion[];
   participants: Pick<Member, 'id' | 'display_name' | 'avatar' | 'discord_id' | 'past_only'>[];
   validation: { report: Validation; optimal: boolean; created_at: string } | null;
   candidate_available: boolean;

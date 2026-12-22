@@ -15,7 +15,14 @@ import { Feedback } from './feedback';
 import { ConfirmButton } from './confirm';
 import { useSlide } from './use-slide';
 /** Edits the signed-in person's wishlist. The up and down buttons change the order. */
-export function WishlistEditor({ initial }: { initial: WishlistItem[] }) {
+export function WishlistEditor({
+  initial,
+  currency,
+}: {
+  initial: WishlistItem[];
+  /** Shows prices in this currency. */
+  currency?: string;
+}) {
   const [items, setItems] = useState(initial),
     [editing, setEditing] = useState<WishlistItem | null>(null),
     [open, setOpen] = useState(false);
@@ -90,7 +97,7 @@ export function WishlistEditor({ initial }: { initial: WishlistItem[] }) {
                 {(item.description || item.url || item.price !== null) && (
                   <div className="details">
                     {item.description && <p className="preserve">{item.description}</p>}
-                    {item.price !== null && <span>About {formatMoney(item.price)}</span>}
+                    {item.price !== null && <span>About {formatMoney(item.price, currency)}</span>}
                     {item.url && (
                       <a href={item.url} target="_blank" rel="noopener noreferrer">
                         View item

@@ -1,15 +1,13 @@
 /**
  * Description:  Twinkling lights and swinging stockings strung across the top of a page.
  * Author:       Alex
- * Dependencies: react, components/lights.ts
+ * Dependencies: react, components/lights.ts, components/stocking.tsx
  * Usage:        <LightString seed={newSeed()} /> inside a positioned element
  */
 import { useId } from 'react';
 import { BULB_COLORS, lightString, TWINKLES, type Stocking } from './lights';
-const SOCK =
-  'M6 9H28V29C28 33 31 35 36 37C43 39 46 43 45 47C44 52 39 54 32 53L15 51C8 50 6 46 6 41Z';
+import { STOCKING_SHAPE, StockingArt } from './stocking';
 function Sock({ stocking: s, clip }: { stocking: Stocking; clip: string }) {
-  const patch = `fill-${s.design.patch}`;
   return (
     // the outer group places the stocking and the inner one swings it from its loop
     <g transform={`translate(${s.x.toFixed(1)} 0)${s.flip ? ' scale(-1 1)' : ''}`}>
@@ -38,31 +36,7 @@ function Sock({ stocking: s, clip }: { stocking: Stocking; clip: string }) {
               <rect className="fill-berry" x="12.5" y="-8" width="3" height="14" />
             </g>
           )}
-          <path className={`fill-${s.design.body}`} d={SOCK} />
-          <g clipPath={`url(#${clip})`}>
-            {s.design.knit === 'stripes' &&
-              [15, 24, 33].map((y) => (
-                <rect key={y} className={patch} x="4" y={y} width="28" height="4" />
-              ))}
-            {s.design.knit === 'dots' &&
-              [
-                [12, 17],
-                [22, 20],
-                [13, 27],
-                [22, 31],
-                [30, 42],
-              ].map(([x, y]) => <circle key={y} className={patch} cx={x} cy={y} r="2" />)}
-            <circle className={patch} cx="6" cy="48" r="10" />
-            <circle className={patch} cx="46" cy="47" r="10" />
-          </g>
-          <rect
-            className={s.design.body === 'cream' ? 'fill-berry' : 'fill-cream'}
-            x="3"
-            y="0"
-            width="28"
-            height="11"
-            rx="4"
-          />
+          <StockingArt design={s.design} clip={clip} />
         </g>
       </g>
     </g>
@@ -75,7 +49,7 @@ export function LightString({ seed }: { seed: number }) {
     <div className="lights" aria-hidden="true">
       <svg width="1" height="1" focusable="false">
         <clipPath id={clip}>
-          <path d={SOCK} />
+          <path d={STOCKING_SHAPE} />
         </clipPath>
         {BULB_COLORS.map((color) => (
           <radialGradient key={color} id={`${clip}-${color}`}>

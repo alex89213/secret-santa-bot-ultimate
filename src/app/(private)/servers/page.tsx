@@ -1,10 +1,14 @@
 /**
- * Description:  Servers page listing the person's servers, with a button for the owner to add one.
+ * Description:  Servers page listing the person's servers, where the owner adds one and turns on
+ *               answering in Discord.
  * Author:       Alex
- * Dependencies: next, server/pages.ts, components/ui.tsx
+ * Dependencies: next, server/pages.ts, server/questions.ts, components/ui.tsx,
+ *               components/answer-button.tsx
  */
 import Link from 'next/link';
 import { pageContext } from '@/server/pages';
+import { answerButton } from '@/server/questions';
+import { AnswerButton } from '@/components/answer-button';
 import { PageHeading, Empty, plural } from '@/components/ui';
 /** What to say when "Add to Discord" or removing a server comes back without fully working. */
 const NOTICES: Record<string, string> = {
@@ -21,6 +25,8 @@ export default async function Servers({
 }) {
   const { add = '' } = await searchParams;
   const ctx = await pageContext();
+  // the page still works when Discord can't be reached, just without this card
+  const answers = ctx.owner ? await answerButton().catch(() => null) : null;
   return (
     <>
       <PageHeading title="Servers" />
@@ -58,20 +64,23 @@ export default async function Servers({
           )}
         </section>
         {ctx.owner && (
-          <section className="card">
-            <h2 className="section-title">Add a Discord server</h2>
-            <p className="muted">
-              Pick a server on Discord, and you’ll come straight back here to add people. You need
-              permission to manage that server.
-            </p>
-            {/* a plain link, since this leaves the site and must not be loaded ahead of time */}
-            <a className="btn primary" href="/auth/bot">
-              Add to Discord
-            </a>
-            <p className="meta">
-              The bot asks for no permissions. It only reads the member list and sends DMs.
-            </p>
-          </section>
+          <div className="stack loose">
+            <section className="card">
+              <h2 className="section-title">Add a Discord server</h2>
+              <p className="muted">
+                Pick a server on Discord, and you’ll come straight back here to add people. You need
+                permission to manage that server.
+              </p>
+              {/* a plain link, since this leaves the site and must not be loaded ahead of time */}
+              <a className="btn primary" href="/auth/bot">
+                Add to Discord
+              </a>
+              <p className="meta">
+                The bot asks for no permissions. It only reads the member list and sends DMs.
+              </p>
+            </section>
+            {answers && <AnswerButton status={answers} />}
+          </div>
         )}
       </div>
     </>

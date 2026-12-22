@@ -2,16 +2,20 @@
  * Description:  Exchange page with the person's own match and that person's wishlist, plus the
  *               admin tools for admins.
  * Author:       Alex
- * Dependencies: next, zod, server/pages.ts, domain/types.ts, components/ui.tsx,
- *               components/gift-tag.tsx, components/exchange-admin.tsx
+ * Dependencies: next, zod, server/pages.ts, domain/types.ts, domain/event.ts, components/ui.tsx,
+ *               components/gift-day.tsx, components/match-board.tsx, components/own-wishes.tsx,
+ *               components/exchange-admin.tsx
  * Usage:
  */
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { openTags, resource } from '@/server/pages';
-import type { ExchangeDetail, GroupDetail, WishlistStatus } from '@/domain/types';
-import { PageHeading, Status, WishlistList, budgetText, repeatRule } from '@/components/ui';
-import { GiftTag } from '@/components/gift-tag';
+import { today } from '@/domain/event';
+import type { ExchangeDetail, GroupDetail, WishlistItem, WishlistStatus } from '@/domain/types';
+import { PageHeading, Status, budgetText, repeatRule } from '@/components/ui';
+import { GiftDay } from '@/components/gift-day';
+import { MatchBoard } from '@/components/match-board';
+import { OwnWishes } from '@/components/own-wishes';
 import { ExchangeAdmin } from '@/components/exchange-admin';
 export default async function ExchangePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -24,6 +28,7 @@ export default async function ExchangePage({ params }: { params: Promise<{ id: s
     data.admin && !e.historical && e.status !== 'completed'
       ? await resource<WishlistStatus>('wishlist_status', { exchange_id: e.id })
       : null;
+  const serverToday = today(new Date(), true);
   const meta = e.historical
     ? `Past year · ${data.participants.length} people`
     : [budgetText(e), repeatRule(e), `${data.participants.length} people`]
@@ -35,24 +40,19 @@ export default async function ExchangePage({ params }: { params: Promise<{ id: s
         title={e.name}
         eyebrow={{ href: `/groups/${e.group_id}`, label: data.group_name }}
         meta={meta}
+        aside={e.status !== 'completed' && <GiftDay event={e} serverToday={serverToday} />}
       >
         <Status exchange={e} />
       </PageHeading>
       {data.recipient ? (
-        <div className="grid-lead">
-          <section className="stack">
-            <GiftTag
-              exchangeId={e.id}
-              person={data.recipient}
-              startOpen={(await openTags()).has(e.id)}
-            />
-            <p className="meta">Keep it secret. You can turn the tag back over anytime.</p>
-          </section>
-          <section className="stack">
-            <h2 className="section-title">Their wishlist</h2>
-            <WishlistList items={data.recipient.wishlist} currency={e.currency} />
-          </section>
-        </div>
+        <MatchBoard
+          data={data}
+          recipient={data.recipient}
+          startOpen={(await openTags()).has(e.id)}
+          serverToday={serverToday}
+        >
+          <OwnWishes items={await resource<WishlistItem[]>('wishlist')} status={e.status} />
+        </MatchBoard>
       ) : (
         !data.admin && (
           <p className="muted">

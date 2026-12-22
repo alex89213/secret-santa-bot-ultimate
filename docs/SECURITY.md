@@ -19,6 +19,8 @@ RLS is enabled on every application table. Authenticated direct reads are restri
 - Participating admins start at themselves. Nonparticipating admins explicitly choose a start and acknowledge the warning. Full-circle requests require a second acknowledgment.
 - Past-year matches are returned only to an admin who confirms editing that year. The same function refuses live exchanges.
 - The party page returns the giver of one person per request, to admins only and only for locked-in matches. Its first screen warns that everyone watching will see them.
+- Gift plans and questions have no browser read policy at all, not even for a person's own rows. The server returns them only inside the giver's own exchange view.
+- A recipient's question list has the question and the exchange name, and nothing that identifies the giver. Answering returns the giver's Discord ID to the trusted server only, which uses it for one DM.
 - Hide matches clears fetched connections from frontend state. Previously revealed information cannot be erased from a person’s memory or browser developer tools.
 - The instance owner/database operator controls the infrastructure and can technically query stored assignments. Spoiler protection is an application behavior, not encryption against the database operator.
 
@@ -36,6 +38,6 @@ Exchange deletion uses a separate service-only RPC bound to the server-verified 
 
 ## External integrations
 
-The bot uses Discord REST v10, never Gateway or command handlers. Discord IDs are validated strings. Guild membership comes from Discord, not a client assertion. Rate limits return their actual cooldown rather than causing long blocking sleeps. Profile pictures load straight from `cdn.discordapp.com`, the only outside address the content security policy allows. Only a checked path is stored, never a full address. Delivery messages contain ordinary authenticated-dashboard links, no login credentials.
+The bot uses Discord REST v10, never Gateway or commands. `POST /api/discord` receives presses of the **Answer** button. Every request must carry a valid Ed25519 signature from Discord, checked against the application's public key before the body is read, and the signed Discord user ID decides which questions can be answered. Someone else's question and a wrong ID get the same reply. Only the owner can point Discord at this endpoint. Discord IDs are validated strings. Guild membership comes from Discord, not a client assertion. Rate limits return their actual cooldown rather than causing long blocking sleeps. Profile pictures load straight from `cdn.discordapp.com`, the only outside address the content security policy allows. Only a checked path is stored, never a full address. Delivery messages contain ordinary authenticated-dashboard links, no login credentials.
 
 DM processing leases at most five jobs per invocation and stops early for serverless time limits. Only a matching active lease may save a result. Uncertain requests and expired leases require explicit review/retry. All automated Discord tests use mocked transports; no real messages are sent.

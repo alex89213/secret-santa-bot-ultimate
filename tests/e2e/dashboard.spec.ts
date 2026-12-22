@@ -79,7 +79,9 @@ test.afterAll(async () => {
     await pool.query('delete from public.ssbu_groups where id=$1', [groupId]);
   }
   if (uid) {
-    await pool.query('delete from public.ssbu_wishlist_items where discord_id=$1', [discordId]);
+    await pool.query('delete from public.ssbu_wishlist_items where discord_id=any($1)', [
+      [discordId, ...otherIds],
+    ]);
     await pool.query('delete from public.ssbu_instance_roles where user_id=$1', [uid]);
     await pool.query('delete from ssbu_private.rate_limits where key=$1', [`setup:${uid}`]);
     await pool.query('delete from public.ssbu_profiles where id=$1', [uid]);
@@ -201,6 +203,19 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
           },
         },
       });
+    } else if (body.operation === 'question_ask') {
+      // save the question, but pretend its DM went out
+      await pool.query('select public.ssbu_question_ask($1,$2::jsonb)', [
+        uid,
+        JSON.stringify(body.payload),
+      ]);
+      await route.fulfill({ json: { data: { delivered: true } } });
+    } else if (body.operation === 'question_answer') {
+      await pool.query('select public.ssbu_question_answer($1,$2::jsonb)', [
+        uid,
+        JSON.stringify(body.payload),
+      ]);
+      await route.fulfill({ json: { data: { answered: true } } });
     } else if (['notifications_send', 'notifications_process'].includes(body.operation)) {
       // mark one delivery sent per batch so the progress loop runs without contacting Discord
       if (body.operation === 'notifications_send')
@@ -440,14 +455,81 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await page.getByRole('button', { name: 'Move Board game up' }).click();
   await expect(page.locator('.wish .title').first()).toHaveText('Board game');
   await expect(page.getByText(/Top wish|Nice to have|Would love/)).toHaveCount(0);
-  // home should show the match on the exchange card
+  // home should show the whole exchange, with the date the admin sets
+  await page.goto(`/exchanges/${exchangeId}`);
+  await page.getByRole('button', { name: 'Add a date' }).click();
+  await page.getByLabel('Date', { exact: true }).fill('2030-12-25');
+  await page.getByLabel('Time', { exact: true }).fill('18:00');
+  await page.getByLabel(/Where/).fill('The cabin');
+  await page.getByRole('button', { name: 'Save date and place' }).click();
+  await expect(page.getByText('Wednesday, December 25 at 6 PM, The cabin').first()).toBeVisible();
   await page.getByRole('link', { name: 'Home', exact: true }).click();
-  await expect(page.getByRole('link', { name: 'Winter Exchange 2026' })).toBeVisible();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole('heading', { name: 'Winter Exchange 2026' })).toBeVisible();
+  await expect(page.getByText(/days until gifts$/)).toBeVisible();
   // the tag turned over earlier should still be face up
   await expect(page.getByRole('button', { name: /^You’re giving to/ })).toBeVisible();
+  // picking a wish should check off the gift, and both should survive a reload
+  const recipient = (
+    await pool.query(
+      'select r.discord_id, r.display_name from public.ssbu_assignments a join public.ssbu_group_members g on g.id=a.giver join public.ssbu_group_members r on r.id=a.recipient where a.exchange_id=$1 and g.discord_id=$2',
+      [exchangeId, discordId],
+    )
+  ).rows[0];
+  for (let i = 1; i <= 10; i++)
+    await pool.query(
+      'insert into public.ssbu_wishlist_items(discord_id,title,position) values($1,$2,$3)',
+      [recipient.discord_id, `Wish ${i}`, i],
+    );
+  await page.reload();
+  const letter = page.getByRole('region', { name: `${recipient.display_name}’s wishlist` });
+  expect(await letter.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await letter.getByRole('button', { name: 'I’ll get this: Wish 1', exact: true }).click();
+  const gift = page.getByLabel(`Pick ${recipient.display_name}’s gift`);
+  await expect(gift).toBeChecked();
+  await expect(gift).toBeEnabled();
+  await page.reload();
+  await expect(gift).toBeChecked();
+  await expect(letter.getByRole('button', { name: 'Getting this: Wish 1' })).toBeVisible();
+  // turning the tag back over should hide everything that says who it is
+  await page.getByRole('button', { name: /^You’re giving to/ }).click();
+  await expect(letter).toHaveCount(0);
+  await expect(page.getByLabel('Pick their gift')).toBeVisible();
+  await page.getByRole('button', { name: /^Your match is in/ }).click();
+  // a question should show up as waiting, then with its answer
+  await page.getByRole('button', { name: 'Ask a question' }).click();
+  await page.getByRole('button', { name: `Ask ${recipient.display_name} secretly` }).click();
+  await expect(page.getByText('Waiting for an answer')).toBeVisible();
+  await pool.query('select public.ssbu_discord_answer($1,id,$2) from public.ssbu_questions', [
+    recipient.discord_id,
+    'Size nine',
+  ]);
+  await page.reload();
+  await expect(letter.getByText('Size nine')).toBeVisible();
+  // a question for this person should be answerable from the wishlist page
+  const santa = (
+    await pool.query(
+      'select a.giver from public.ssbu_assignments a join public.ssbu_group_members r on r.id=a.recipient where a.exchange_id=$1 and r.discord_id=$2',
+      [exchangeId, discordId],
+    )
+  ).rows[0].giver;
+  await pool.query(
+    'insert into public.ssbu_questions(exchange_id,giver,question) values($1,$2,$3)',
+    [exchangeId, santa, 'Gloves or mittens?'],
+  );
+  await page.reload();
   await page.screenshot({ path: 'output/playwright/home-desktop.png', fullPage: true });
+  await page.getByRole('link', { name: 'Answer', exact: true }).click();
+  await page.getByLabel(/Gloves or mittens\?/).fill('Mittens');
+  await page.getByRole('button', { name: 'Send answer' }).click();
+  await expect(page.getByText('Your Santa has your answer.')).toBeVisible();
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(letter.getByText('Wish 4', { exact: true })).toBeHidden();
   await page.screenshot({ path: 'output/playwright/home-mobile.png', fullPage: true });
+  await page.getByRole('button', { name: 'Show all 10 wishes' }).click();
+  await expect(letter.getByText('Wish 10', { exact: true })).toBeVisible();
   expect(await noSideScroll(page)).toBe(true);
   await page.getByRole('link', { name: 'Wishlist', exact: true }).click();
   await page.getByRole('button', { name: 'Add a wish' }).click();

@@ -4,14 +4,15 @@
  * Author:       Alex
  * Dependencies: react, next, domain/types.ts, components/api.ts, components/feedback.tsx,
  *               components/confirm.tsx, components/delete.tsx,
- *               components/chain-inspector.tsx, components/exchange-notifications.tsx,
+ *               components/chain-inspector.tsx, components/event-editor.tsx,
+ *               components/exchange-notifications.tsx,
  *               components/past-year-editor.tsx, components/wishlist-reminder.tsx,
  *               components/avatar.tsx, components/hat-draw.tsx, components/motion.ts,
  *               domain/draw.ts
  * Usage:
  */
 'use client';
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { Exchange, ExchangeDetail, Member, WishlistStatus } from '@/domain/types';
@@ -24,6 +25,7 @@ import { DeleteExchange } from './delete';
 import { HatDraw } from './hat-draw';
 import { sleep } from './motion';
 import { ChainInspector } from './chain-inspector';
+import { EventEditor } from './event-editor';
 import { ExchangeNotifications } from './exchange-notifications';
 import { PastYearEditor } from './past-year-editor';
 import { WishlistReminder } from './wishlist-reminder';
@@ -98,6 +100,7 @@ export function ExchangeAdmin({
           </Link>
         </div>
       )}
+      {e.status !== 'completed' && <EventEditor exchange={e} />}
       <Lifecycle exchange={e} />
       <DeleteExchange exchange={e} />
     </section>
@@ -108,10 +111,12 @@ function DrawCard({ data }: { data: ExchangeDetail }) {
     action = useAction();
   const { exchange: e } = data,
     report = data.validation?.report,
+    // the old draw stays on screen until the page has the new one, so keep it from being locked in
+    [refreshing, refresh] = useTransition(),
     [drawing, setDrawing] = useState(false);
   const run = async (fn: () => Promise<unknown>, message: string) => {
     await action.run(fn, message);
-    router.refresh();
+    refresh(() => router.refresh());
   };
   return (
     <section className="card">
@@ -164,7 +169,7 @@ function DrawCard({ data }: { data: ExchangeDetail }) {
               </>
             }
             confirmLabel="Lock in"
-            disabled={action.busy || !report?.valid}
+            disabled={action.busy || refreshing || !report?.valid}
             onConfirm={() =>
               run(
                 () =>
@@ -179,7 +184,7 @@ function DrawCard({ data }: { data: ExchangeDetail }) {
         )}
         <button
           className={data.candidate_available ? 'btn secondary' : 'btn primary'}
-          disabled={action.busy || data.participants.length < 2}
+          disabled={action.busy || refreshing || data.participants.length < 2}
           onClick={async () => {
             setDrawing(true);
             await run(async () => {

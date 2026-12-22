@@ -16,7 +16,7 @@ Backups contain everyone's matches and personal data. Encrypt them and restrict 
 1. Read the release notes and every new migration. Released migrations are never edited; changes always arrive as new files.
 2. Install pinned dependencies with `npm ci`, then run `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:db`, `npm run test:e2e` and `npm run build`. The database and browser tests run against a local Supabase stack.
 3. Try the upgrade on a restored copy of your database, with Discord mocked or a separate test bot, and scheduled sending turned off.
-4. Back up production, run `npx supabase db push --linked --dry-run`, review it, then push.
+4. Back up production, run `npx supabase db push --remote --dry-run`, review it, then push.
 5. Deploy the matching application version. Check Discord sign-in, that people only see their own match, and the sending queue.
 6. Turn scheduled sending back on.
 
@@ -38,6 +38,10 @@ Restoring old delivery records can resend DMs. Stop scheduled sending and reconc
 | Discord unavailable      | Network, token or Discord outage                                          | Check the bot token and Discord status, then retry                      |
 
 Each DM record is unique per person and exchange, is claimed with an exclusive lease, and uses Discord's nonce deduplication. Distributed HTTP can't guarantee exactly-once delivery, so retries that might duplicate a message ask for confirmation first. Each record is retried at most ten times, and sent records are never queued again.
+
+## The Answer button
+
+**Turn on the Answer button** on the Servers page sets the Discord application's Interactions Endpoint URL to `https://YOUR-SITE/api/discord`. Discord calls that address right away and refuses to save it if the check fails. The address has to be set again after moving the site to a new domain, which the Servers page shows by offering the button again. To turn it off, clear **Interactions Endpoint URL** on the application's **General Information** page in the Discord Developer Portal.
 
 ## Deleting exchanges and servers
 

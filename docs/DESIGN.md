@@ -47,6 +47,8 @@ Illustrations appear only on standalone pages such as sign-in and the party page
 - Gold marks the person being asked about.
 
 - **Gift tag** (`src/components/gift-tag.tsx`): the one place that says who someone is giving to. It hangs face down until it's turned over, and a cookie remembers which side was up.
+- **Letter** (`src/components/letter.tsx`): paper under the tag with the wishlist or the questions, in dark ink. On wide screens it's always the same height as the panels beside it: long lists scroll inside, and short ones leave blank ruled lines. Phones show three wishes and a **Show all** button instead, since a scrolling box inside a scrolling page is easy to get stuck in.
+- **Stocking shelf** (`src/components/stocking-shelf.tsx`): everyone in an exchange, looking out of a stocking.
 
 ## Motion
 
@@ -73,7 +75,7 @@ A string of lights hangs across the top of every page (`src/components/light-str
 ## Layout
 
 - A top bar with Home, Wishlist and Servers. Sign-out lives in the account menu.
-- Only real things are boxed: exchange cards, the draw, forms. Lists such as servers, people and wishlists are plain rows under a heading.
+- Only real things are boxed: the match, the draw, forms. Lists such as servers, people and wishlists are plain rows under a heading.
 - Layouts collapse to one column on phones, and the page never scrolls sideways.
 
 ## Writing

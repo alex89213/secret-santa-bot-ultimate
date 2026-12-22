@@ -2,10 +2,9 @@
  * Description:  Gift tag that shows who someone is giving to. It hangs face down until it's turned
  *               over, and remembers which side was up.
  * Author:       Alex
- * Dependencies: react, domain/types.ts, components/avatar.tsx
+ * Dependencies: domain/types.ts, components/avatar.tsx
  */
 'use client';
-import { useState } from 'react';
 import { TAGS_COOKIE, type Face } from '@/domain/types';
 import { Avatar } from './avatar';
 /** How many exchanges the cookie keeps, dropping the oldest first. */
@@ -19,13 +18,14 @@ function remember(id: string, open: boolean) {
 export function GiftTag({
   exchangeId,
   person,
-  startOpen,
+  open,
+  onTurn,
 }: {
   exchangeId: string;
   person: Face;
-  startOpen: boolean;
+  open: boolean;
+  onTurn: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(startOpen);
   return (
     <div className="tag-hanger">
       <svg className="tag-string" viewBox="0 0 60 80" aria-hidden="true" focusable="false">
@@ -35,7 +35,7 @@ export function GiftTag({
         type="button"
         className={`gift-tag ${open ? 'open' : ''}`}
         onClick={() => {
-          setOpen(!open);
+          onTurn(!open);
           remember(exchangeId, !open);
         }}
       >

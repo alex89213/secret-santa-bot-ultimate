@@ -56,7 +56,8 @@ export function useAction() {
       setBusy(false);
     }
   }
-  return { busy, error, success, run };
+  /** `tell` shows a message that depends on the result. */
+  return { busy, error, success, run, tell: setSuccess };
 }
 export function formValues(form: HTMLFormElement) {
   return Object.fromEntries(new FormData(form));

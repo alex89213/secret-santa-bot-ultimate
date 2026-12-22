@@ -9,8 +9,8 @@ Each installation is independent. It has its own website, Supabase project, Disc
 ```sh
 git pull
 npm ci
-npx supabase db push --linked --dry-run
-npx supabase db push --linked
+npx supabase db push --remote --dry-run
+npx supabase db push --remote
 npx vercel deploy --prod
 ```
 

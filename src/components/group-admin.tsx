@@ -3,7 +3,8 @@
  * Author:       Alex
  * Dependencies: react, next, domain/types.ts, components/ui.tsx, components/api.ts,
  *               components/feedback.tsx, components/avatar.tsx, components/delete.tsx,
- *               components/discord-member-picker.tsx, components/past-year-editor.tsx
+ *               components/discord-member-picker.tsx, components/event-editor.tsx,
+ *               components/past-year-editor.tsx
  * Usage:
  */
 'use client';
@@ -16,6 +17,7 @@ import { Feedback } from './feedback';
 import { Person } from './avatar';
 import { DeleteServer } from './delete';
 import { DiscordMemberPicker } from './discord-member-picker';
+import { EventFields, eventValues } from './event-editor';
 import { PastYearEditor } from './past-year-editor';
 import { CURRENCIES, currencyLabel } from '@/domain/money';
 const TABS = [
@@ -88,6 +90,7 @@ function Exchanges({ data }: { data: GroupDetail }) {
                   currency: v.currency,
                   mode,
                   recent_count: Number(v.recent_count) || 1,
+                  ...eventValues(v),
                 }),
               'Exchange created.',
             );
@@ -129,6 +132,7 @@ function Exchanges({ data }: { data: GroupDetail }) {
               </select>
             </div>
           </div>
+          <EventFields />
           <fieldset className="field">
             <legend>Repeat rule</legend>
             <label className="choice">

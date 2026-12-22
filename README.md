@@ -7,6 +7,7 @@ A self-hosted Secret Santa site for Discord communities. Admins draw names on th
 - **Spoiler-safe for admins.** Admins check a draw one match at a time without ever seeing the whole list unless they ask for it.
 - **A party page.** Spin a wreath to pick who opens a gift next, then open the box to reveal who it's from.
 - **Reusable wishlists.** A numbered list, most wanted first. Only you and whoever draws your name can see it.
+- **Anonymous questions.** Ask the person you drew about sizes or colors. The bot passes it on without saying who asked, and they can answer right in Discord.
 - **DMs that survive interruptions.** Sending is resumable, rate-limit aware and never sends twice by accident.
 - **Yours to run.** Your own website, Supabase project and Discord bot. No central service, no slash commands, no always-on bot process.
 

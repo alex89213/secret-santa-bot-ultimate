@@ -52,7 +52,7 @@ From the project folder:
 ```sh
 npx supabase login
 npx supabase link --project-ref YOUR-REF
-npx supabase db push --linked
+npx supabase db push --remote
 ```
 
 `link` asks for the database password from step 1. `db push` lists the migration in `supabase/migrations` and asks before applying it.
@@ -132,21 +132,23 @@ In the Discord Developer Portal, open your application's **OAuth2** page. Under 
 2. Go to `https://YOUR-SITE.vercel.app/setup` and enter the setup secret, `INSTANCE_SETUP_SECRET` in `.env.production.local`. The first person to do this becomes the owner, and it only works once.
 3. On the **Servers** page, choose **Add to Discord** and pick your server. The bot needs no permissions. It only reads the member list and sends DMs.
 4. Discord sends you back to the server's **People** tab. Add everyone taking part. They don't need to have signed in yet.
+5. Back on the **Servers** page, choose **Turn on the Answer button**. It lets people answer their Secret Santa's questions without leaving Discord. Without it, questions still arrive with a link to the site.
 
 You're ready to run an exchange. On **Exchanges**, create one, pick who's taking part, **Draw names**, **Lock in matches**, then **Send everyone their match**. To record years from before you used the site, use the server's **History** tab.
 
 ## If something goes wrong
 
-| What happens                                 | Check                                                                        |
-| -------------------------------------------- | ---------------------------------------------------------------------------- |
-| Signing in sends you to `localhost`          | Supabase Site URL and Redirect URLs (step 6)                                 |
-| Discord says the redirect is invalid         | Both Discord OAuth2 redirects match steps 3 and 6 exactly                    |
-| "Discord sign-in couldn't be verified"       | The Discord provider's client ID and secret in Supabase (step 4)             |
-| The login page says the site isn't connected | The three Supabase values, then `npm run vercel:env` and deploy again        |
-| Adding the server fails                      | The bot is in the server, and **Requires OAuth2 Code Grant** is off (step 3) |
-| The setup secret is rejected as too short    | Run `npm run vercel:env`, then deploy again                                  |
-| Add to Discord can't reach Discord           | `DISCORD_BOT_TOKEN` is set correctly                                         |
-| No people show up on the People tab          | Server Members Intent is on (step 3)                                         |
-| Someone doesn't get a DM                     | They allow DMs from server members in that server's privacy settings         |
+| What happens                                 | Check                                                                                    |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Signing in sends you to `localhost`          | Supabase Site URL and Redirect URLs (step 6)                                             |
+| Discord says the redirect is invalid         | Both Discord OAuth2 redirects match steps 3 and 6 exactly                                |
+| "Discord sign-in couldn't be verified"       | The Discord provider's client ID and secret in Supabase (step 4)                         |
+| The login page says the site isn't connected | The three Supabase values, then `npm run vercel:env` and deploy again                    |
+| Adding the server fails                      | The bot is in the server, and **Requires OAuth2 Code Grant** is off (step 3)             |
+| The setup secret is rejected as too short    | Run `npm run vercel:env`, then deploy again                                              |
+| Add to Discord can't reach Discord           | `DISCORD_BOT_TOKEN` is set correctly                                                     |
+| No people show up on the People tab          | Server Members Intent is on (step 3)                                                     |
+| The Answer button won't turn on              | `https://YOUR-SITE.vercel.app/api/discord` is live, and `APP_URL` is right if you set it |
+| Someone doesn't get a DM                     | They allow DMs from server members in that server's privacy settings                     |
 
 After changing any setting, deploy again for it to take effect.

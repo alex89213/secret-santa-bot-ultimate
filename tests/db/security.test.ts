@@ -1061,4 +1061,105 @@ describe('database authorization and transactions', () => {
       asUser(owner, "select public.ssbu_wishlist_reminder($1,'{}')", [owner]),
     ).rejects.toThrow('permission denied');
   });
+  it('lets only admins set a date and place, without undoing a draw', async () => {
+    const eid = await createExchange();
+    await candidate(eid);
+    const event = { exchange_id: eid, opens_on: '2026-12-25', opens_at: '18:00', place: 'Home' };
+    await expect(cmd(users[2], 'exchange_event', event)).rejects.toThrow('administrator');
+    await cmd(owner, 'exchange_event', event);
+    const view = await cmd<{ exchange: object }>(users[2], 'exchange', { exchange_id: eid });
+    expect(view.exchange).toMatchObject({
+      opens_on: '2026-12-25',
+      opens_at: '18:00:00',
+      place: 'Home',
+    });
+    await expect(cmd(owner, 'exchange_event', { ...event, opens_on: null })).rejects.toThrow();
+    await expect(finalize(owner, eid)).resolves.toEqual({ finalized: true });
+  });
+  it('keeps a gift plan and questions between the giver and the recipient', async () => {
+    const eid = await createExchange();
+    const { pairs } = await candidate(eid);
+    const at = (mid: string) => mids.indexOf(mid);
+    // skip the owner, who can see more than a member
+    const { giver, recipient } = pairs.find(
+      (p) => users[at(p.giver)] !== owner && users[at(p.recipient)] !== owner,
+    )!;
+    const santa = users[at(giver)],
+      receiver = users[at(recipient)],
+      stranger = users.slice(0, 5).find((u) => ![santa, receiver, owner].includes(u))!;
+    const ask = (question = 'What size?') =>
+      cmd<{ id: string; discord_id: string }>(santa, 'question_ask', {
+        exchange_id: eid,
+        question,
+      });
+    await expect(ask()).rejects.toThrow('match');
+    await finalize(owner, eid);
+    // only a wish from the recipient's own list can be picked
+    const wish = async (uid: string) =>
+      (
+        await cmd<{ id: string }[]>(uid, 'wishlist_save', {
+          title: 'Socks',
+          description: '',
+          url: '',
+          price: null,
+        })
+      )[0].id;
+    const plan = { exchange_id: eid, picked: true, wrapped: false };
+    const wanted = await wish(receiver);
+    await expect(
+      cmd(santa, 'gift_plan_save', { ...plan, wish_id: await wish(stranger) }),
+    ).rejects.toThrow('on the list');
+    await cmd(santa, 'gift_plan_save', { ...plan, wish_id: wanted });
+    const { id, discord_id } = await ask();
+    expect(discord_id).toBe(dids[at(recipient)]);
+    const seen = (uid: string) =>
+      cmd<{ plan: unknown; questions: unknown[] }>(uid, 'exchange', { exchange_id: eid });
+    expect(await seen(santa)).toMatchObject({
+      plan: { wish_id: wanted, picked: true, wrapped: false },
+      questions: [{ id, question: 'What size?', answer: null }],
+    });
+    for (const uid of [receiver, stranger, owner])
+      expect(await seen(uid)).toMatchObject({ plan: null, questions: [] });
+    for (const table of ['ssbu_questions', 'ssbu_gift_plans'])
+      await expect(asUser(santa, `select * from public.${table}`)).rejects.toThrow(
+        'permission denied',
+      );
+    // the recipient sees the question and nothing about who asked
+    expect(await cmd(receiver, 'questions')).toEqual([
+      { id, question: 'What size?', exchange_name: 'Test exchange' },
+    ]);
+    expect(await cmd(stranger, 'questions')).toEqual([]);
+    await expect(
+      cmd(stranger, 'question_answer', { question_id: id, answer: 'Mine' }),
+    ).rejects.toThrow('open anymore');
+    // the same answer arriving twice should only count once
+    const discord = (did: string) =>
+      db.query('select public.ssbu_discord_answer($1,$2,$3) r', [did, id, 'Medium']);
+    await expect(discord(dids[users.indexOf(stranger)])).rejects.toThrow('open anymore');
+    const results = await Promise.allSettled([
+      discord(dids[at(recipient)]),
+      cmd(receiver, 'question_answer', { question_id: id, answer: 'Medium' }),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect((await seen(santa)).questions).toMatchObject([{ answer: 'Medium' }]);
+    expect(await cmd(receiver, 'questions')).toEqual([]);
+    // three can wait at a time, even when they're all sent at once
+    const many = await Promise.allSettled([1, 2, 3, 4, 5].map((n) => ask(`Question ${n}`)));
+    expect(many.filter((r) => r.status === 'fulfilled')).toHaveLength(3);
+    // a picked wish that gets deleted should leave the gift picked
+    await cmd(receiver, 'wishlist_delete', { id: wanted });
+    expect((await seen(santa)).plan).toEqual({ wish_id: null, picked: true, wrapped: false });
+    // finishing the exchange closes the open questions, and deleting it removes everything
+    await cmd(owner, 'exchange_status', { exchange_id: eid, status: 'completed' });
+    expect(await cmd(receiver, 'questions')).toEqual([]);
+    await expect(ask()).rejects.toThrow('over');
+    await removeExchange(owner, eid);
+    expect(
+      (
+        await db.query('select count(*)::int n from public.ssbu_questions where exchange_id=$1', [
+          eid,
+        ])
+      ).rows[0].n,
+    ).toBe(0);
+  });
 });

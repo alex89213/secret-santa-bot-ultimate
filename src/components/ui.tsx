@@ -12,14 +12,17 @@ export function PageHeading({
   title,
   eyebrow,
   meta,
+  aside,
   children,
 }: {
   title: string;
   eyebrow?: { href?: string; label: string };
   meta?: React.ReactNode;
+  /** Sits across from the title, or under it on phones. */
+  aside?: React.ReactNode;
   children?: React.ReactNode;
 }) {
-  return (
+  const head = (
     <header className="page-head">
       {eyebrow && (
         <span className="eyebrow">
@@ -32,6 +35,13 @@ export function PageHeading({
       </div>
       {meta && <p className="meta">{meta}</p>}
     </header>
+  );
+  if (!aside) return head;
+  return (
+    <div className="page-top">
+      {head}
+      {aside}
+    </div>
   );
 }
 /** Writes a count with its noun, such as "1 member" or "2 members". */

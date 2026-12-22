@@ -1,35 +1,50 @@
 /**
- * Description:  Home page with the signed-in person's current exchanges and matches, their servers
- *               and their wishlist.
+ * Description:  Home page. Shows the exchange that matters most right now in full, with any others
+ *               listed below it.
  * Author:       Alex
- * Dependencies: next, server/pages.ts, domain/types.ts, components/ui.tsx,
- *               components/gift-tag.tsx
+ * Dependencies: next, server/pages.ts, domain/types.ts, domain/event.ts, components/ui.tsx,
+ *               components/avatar.tsx, components/decor.tsx, components/gift-day.tsx,
+ *               components/match-board.tsx, components/own-wishes.tsx,
+ *               components/stocking-shelf.tsx
  * Usage:
  */
 import Link from 'next/link';
 import { openTags, pageContext, resource } from '@/server/pages';
-import type { Exchange, ExchangeDetail, WishlistItem } from '@/domain/types';
+import type { ExchangeDetail, SantaQuestion, WishlistItem } from '@/domain/types';
+import { longDate, today } from '@/domain/event';
+import { formatMoney } from '@/domain/money';
 import { PageHeading, Empty, Status, WishlistList, budgetText, plural } from '@/components/ui';
-import { GiftTag } from '@/components/gift-tag';
+import { Avatar } from '@/components/avatar';
+import { OpenHatArt } from '@/components/decor';
+import { GiftDay } from '@/components/gift-day';
+import { MatchBoard } from '@/components/match-board';
+import { OwnWishes } from '@/components/own-wishes';
+import { StockingShelf } from '@/components/stocking-shelf';
+/** Puts exchanges with a match first, then ones the person is in, then the soonest date. */
+function byImportance(a: ExchangeDetail, b: ExchangeDetail) {
+  const rank = (d: ExchangeDetail) => (d.recipient ? 0 : d.own_member_id ? 1 : 2);
+  return (
+    rank(a) - rank(b) ||
+    (a.exchange.opens_on ?? '9999').localeCompare(b.exchange.opens_on ?? '9999')
+  );
+}
 export default async function Home() {
   const ctx = await pageContext();
   const eligible = ctx.owner || ctx.groups.length > 0;
-  const current = ctx.groups.flatMap((g) =>
-    g.exchanges
-      .filter((e) => !e.historical && ['draft', 'finalized'].includes(e.status))
-      .map((e) => ({ exchange: e, group: g.name })),
-  );
+  const current = ctx.groups
+    .flatMap((g) => g.exchanges)
+    .filter((e) => !e.historical && e.status !== 'completed');
   // load each current exchange to get the person's match, there are only ever a few
-  const [open, details, wishes] = await Promise.all([
+  const [open, details, wishes, questions] = await Promise.all([
     openTags(),
-    Promise.all(
-      current.map((c) => resource<ExchangeDetail>('exchange', { exchange_id: c.exchange.id })),
-    ),
+    Promise.all(current.map((e) => resource<ExchangeDetail>('exchange', { exchange_id: e.id }))),
     eligible ? resource<WishlistItem[]>('wishlist') : Promise.resolve([]),
+    resource<SantaQuestion[]>('questions'),
   ]);
+  const [main, ...others] = details.sort(byImportance);
+  const serverToday = today(new Date(), true);
   return (
     <>
-      <PageHeading title="Your exchanges" />
       {ctx.setup_available && (
         <p className="notice">
           This site has no owner yet.{' '}
@@ -38,115 +53,178 @@ export default async function Home() {
           </Link>
         </p>
       )}
-      {current.length ? (
-        <div className="cards">
-          {current.map(({ exchange, group }, i) => (
-            <ExchangeCard
-              key={exchange.id}
-              exchange={exchange}
-              group={group}
-              detail={details[i]}
-              open={open.has(exchange.id)}
-            />
-          ))}
-        </div>
-      ) : (
-        <Empty title="No exchanges right now">
-          {ctx.groups.length
-            ? 'When an admin starts an exchange that includes you, it shows up here.'
-            : 'Ask your server’s admin to add your Discord account.'}
-        </Empty>
+      {questions.length > 0 && (
+        <p className="notice asked">
+          <span>
+            Your Santa has {questions.length === 1 ? 'a question' : `${questions.length} questions`}{' '}
+            for you.
+          </span>
+          <Link className="btn link" href="/wishlist">
+            Answer
+          </Link>
+        </p>
       )}
-      <div className="grid-2">
-        <section className="stack">
-          <div className="row between">
-            <h2 className="section-title">Servers</h2>
-            {ctx.owner && (
-              <Link className="btn link" href="/servers">
-                Add a server
-              </Link>
+      {main ? (
+        <>
+          <PageHeading
+            title={main.exchange.name}
+            meta={
+              <>
+                {[main.group_name, budgetText(main.exchange)].filter(Boolean).join(', ')}
+                {main.admin && (
+                  <>
+                    {' '}
+                    <Link className="btn link" href={`/exchanges/${main.exchange.id}`}>
+                      Manage
+                    </Link>
+                  </>
+                )}
+              </>
+            }
+            aside={<GiftDay event={main.exchange} serverToday={serverToday} />}
+          />
+          {main.recipient ? (
+            <MatchBoard
+              key={main.exchange.id}
+              data={main}
+              recipient={main.recipient}
+              startOpen={open.has(main.exchange.id)}
+              serverToday={serverToday}
+            >
+              <OwnWishes items={wishes} status={main.exchange.status} />
+            </MatchBoard>
+          ) : (
+            <div className="board waiting">
+              <HatCard data={main} />
+              <div className="board-side">
+                <OwnWishes items={wishes} status={main.exchange.status} />
+                <HowItWorks data={main} />
+              </div>
+            </div>
+          )}
+          {main.participants.length > 0 && <StockingShelf people={main.participants} />}
+          {others.length > 0 && (
+            <section className="stack">
+              <h2 className="section-title">Your other exchanges</h2>
+              <ul className="plain-list">
+                {others.map(({ exchange: e, group_name }) => (
+                  <li key={e.id}>
+                    <Link className="row-link" href={`/exchanges/${e.id}`}>
+                      <span>
+                        <span className="name">{e.name}</span>
+                        <span className="meta"> · {group_name}</span>
+                      </span>
+                      <Status exchange={e} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      ) : (
+        <>
+          <PageHeading title="Your exchanges" />
+          <Empty title="No exchanges right now">
+            {ctx.groups.length
+              ? 'When an admin starts an exchange that includes you, it shows up here.'
+              : 'Ask your server’s admin to add your Discord account.'}
+          </Empty>
+          <div className="grid-2">
+            <section className="stack">
+              <div className="row between">
+                <h2 className="section-title">Servers</h2>
+                {ctx.owner && (
+                  <Link className="btn link" href="/servers">
+                    Add a server
+                  </Link>
+                )}
+              </div>
+              {ctx.groups.length ? (
+                <ul className="plain-list">
+                  {ctx.groups.map((g) => (
+                    <li key={g.id}>
+                      <Link className="row-link" href={`/groups/${g.id}`}>
+                        <span>
+                          <span className="name">{g.name}</span>
+                          <span className="meta"> · {plural(g.member_count, 'member')}</span>
+                        </span>
+                        {g.admin && <span className="pill">Admin</span>}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted">You’re not in any servers yet.</p>
+              )}
+            </section>
+            {eligible && (
+              <section className="stack">
+                <div className="row between">
+                  <h2 className="section-title">My wishlist</h2>
+                  <Link className="btn link" href="/wishlist">
+                    {wishes.length ? 'Edit' : 'Add wishes'}
+                  </Link>
+                </div>
+                <WishlistList items={wishes.slice(0, 5)} compact />
+              </section>
             )}
           </div>
-          {ctx.groups.length ? (
-            <ul className="plain-list">
-              {ctx.groups.map((g) => (
-                <li key={g.id}>
-                  <Link className="row-link" href={`/groups/${g.id}`}>
-                    <span>
-                      <span className="name">{g.name}</span>
-                      <span className="meta"> · {plural(g.member_count, 'member')}</span>
-                    </span>
-                    {g.admin && <span className="pill">Admin</span>}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">You’re not in any servers yet.</p>
-          )}
-        </section>
-        {eligible && (
-          <section className="stack">
-            <div className="row between">
-              <h2 className="section-title">My wishlist</h2>
-              <Link className="btn link" href="/wishlist">
-                {wishes.length ? 'Edit' : 'Add wishes'}
-              </Link>
-            </div>
-            <WishlistList items={wishes.slice(0, 5)} compact />
-          </section>
-        )}
-      </div>
+        </>
+      )}
     </>
   );
 }
-function ExchangeCard({
-  exchange,
-  group,
-  detail,
-  open,
-}: {
-  exchange: Exchange;
-  group: string;
-  detail: ExchangeDetail;
-  open: boolean;
-}) {
-  const meta = [group, budgetText(exchange)].filter(Boolean).join(' · ');
+/** Fills the gift tag's place until the person has a match. */
+function HatCard({ data }: { data: ExchangeDetail }) {
+  const { exchange: e, participants, own_member_id, admin } = data,
+    drawing = e.status === 'draft';
   return (
-    <article className="card">
-      <div className="row between">
-        <Link className="card-title" href={`/exchanges/${exchange.id}`}>
-          {exchange.name}
+    <section className="card hat-card">
+      <div className="hat-ring" aria-hidden="true">
+        {participants.slice(0, 5).map((p) => (
+          <Avatar key={p.id} person={p} size="medium" />
+        ))}
+        <OpenHatArt />
+      </div>
+      <h2>{drawing ? 'Names go in the hat soon' : 'Names are drawn'}</h2>
+      <p className="muted">
+        {!own_member_id
+          ? drawing
+            ? 'You’re not in this one yet. Ask an admin to add you.'
+            : 'You’re not taking part in this one.'
+          : 'Once an admin draws names, you’ll get a Discord DM and your gift tag will hang right here.'}
+      </p>
+      {admin && drawing && (
+        <Link className="btn primary" href={`/exchanges/${e.id}`}>
+          Pick people and draw names
         </Link>
-        <Status exchange={exchange} />
-      </div>
-      <span className="meta">{meta}</span>
-      <div className="match">
-        {detail.recipient ? (
-          <>
-            <GiftTag exchangeId={exchange.id} person={detail.recipient} startOpen={open} />
-            <Link className="btn link" href={`/exchanges/${exchange.id}`}>
-              See wishlist ({detail.recipient.wishlist.length})
-            </Link>
-          </>
-        ) : (
-          <div>
-            <small>Your match</small>
-            <span className="meta">
-              {exchange.status === 'draft'
-                ? 'Names haven’t been drawn yet.'
-                : detail.own_member_id
-                  ? 'Not available.'
-                  : 'You’re not taking part in this one.'}
-            </span>
-          </div>
-        )}
-        {detail.admin && (
-          <Link className="btn link" href={`/exchanges/${exchange.id}`}>
-            Manage
-          </Link>
-        )}
-      </div>
-    </article>
+      )}
+    </section>
+  );
+}
+function HowItWorks({ data }: { data: ExchangeDetail }) {
+  const { exchange: e } = data;
+  return (
+    <section className="card">
+      <h2 className="section-title">How it works</h2>
+      <ol className="mini-wishes">
+        <li>
+          {e.mode === 'strict'
+            ? 'Everyone gets one name, and nobody repeats a past match.'
+            : 'Everyone gets one name.'}
+        </li>
+        <li>
+          {e.budget !== null
+            ? `Shop for around ${formatMoney(e.budget, e.currency)} and keep it secret.`
+            : 'Find a gift and keep it secret.'}
+        </li>
+        <li>
+          {e.opens_on
+            ? `On ${longDate(e.opens_on)}, open gifts and find out who had you.`
+            : 'Open gifts together and find out who had you.'}
+        </li>
+      </ol>
+    </section>
   );
 }
