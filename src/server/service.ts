@@ -4,7 +4,7 @@
  * Dependencies: server-only, node:crypto, @supabase/supabase-js, server/supabase.ts, server/env.ts,
  *               domain/draw.ts, domain/privacy.ts, domain/types.ts, server/discord.ts,
  *               server/notifications.ts, server/questions.ts, server/validation.ts
- * Usage:
+ * @packageDocumentation
  */
 import 'server-only';
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
@@ -24,10 +24,12 @@ import {
   type SavedAnswer,
 } from './questions';
 import { snowflake, type Command, type Input, type Operation } from './validation';
+/** Compares two secrets in constant time, so the time taken says nothing about how much matched. */
 export function matchesSecret(input: string, expected: string) {
   const hash = (s: string) => createHash('sha256').update(s).digest();
   return timingSafeEqual(hash(input), hash(expected));
 }
+/** One handler for every command in server/validation.ts. */
 type Handlers = { [K in Operation]: (user: User, payload: Input<K>) => Promise<unknown> };
 /** Sends a validated payload unchanged to its database function. */
 const forward =
@@ -252,6 +254,13 @@ const handlers: Handlers = {
     return deliveryProgress(user, payload.exchange_id);
   },
 };
+/**
+ * Runs a command that has passed validation.
+ *
+ * @param user - The signed-in person.
+ * @param command - The command from {@link parseCommand}.
+ * @returns The data to send back to the browser.
+ */
 export function execute(user: User, command: Command): Promise<unknown> {
   const handler = handlers[command.operation] as (
     user: User,

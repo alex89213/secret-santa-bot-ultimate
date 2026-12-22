@@ -4,6 +4,7 @@
  * Author:       Alex
  * Dependencies: vitest, server/supabase.ts
  * Usage:        npm test
+ * @packageDocumentation
  */
 import { expect, it, vi, beforeEach } from 'vitest';
 const getUser = vi.hoisted(() => vi.fn());

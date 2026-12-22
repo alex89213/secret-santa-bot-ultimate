@@ -3,6 +3,7 @@
  * Author:       Alex
  * Dependencies: react, components/snowflakes.ts
  * Usage:        <Snowfall /> inside a positioned element
+ * @packageDocumentation
  */
 'use client';
 import { useEffect, useRef } from 'react';
@@ -18,6 +19,7 @@ type Flake = {
   rotation: number;
   spin: number;
 };
+/** Makes a random flake, just above the top edge or, with `anywhere`, already partway down. */
 function spawn(width: number, height: number, anywhere: boolean): Flake {
   const design = pickDesign(Math.random()),
     [min, max] = design.size;
@@ -35,6 +37,7 @@ function spawn(width: number, height: number, anywhere: boolean): Flake {
 }
 /**
  * Draws falling snow behind its parent's content. Pauses when off-screen or in a hidden tab.
+ * `density` is the area in square pixels for each flake, so a lower number means more snow.
  */
 export function Snowfall({ density = 9000 }: { density?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);

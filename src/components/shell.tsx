@@ -4,7 +4,7 @@
  * Author:       Alex
  * Dependencies: next, domain/types.ts, components/avatar.tsx, components/decor.tsx,
  *               components/light-string.tsx, components/snowfall.tsx
- * Usage:
+ * @packageDocumentation
  */
 'use client';
 import Link from 'next/link';
@@ -19,6 +19,7 @@ const NAV = [
   { href: '/wishlist', label: 'Wishlist', match: ['/wishlist'] },
   { href: '/servers', label: 'Servers', match: ['/servers', '/groups'] },
 ];
+/** Wraps signed-in pages in the top bar, lights and snow. */
 export function Shell({
   context,
   lights,

@@ -3,11 +3,13 @@
  * Author:       Alex
  * Dependencies: next, server/service.ts, server/notifications.ts
  * Usage:        GET /api/notifications with the header Authorization: Bearer CRON_SECRET
+ * @packageDocumentation
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { matchesSecret } from '@/server/service';
 import { processDeliveries } from '@/server/notifications';
 export const maxDuration = 60;
+/** Sends every waiting DM. Vercel calls this on the schedule in vercel.json with CRON_SECRET. */
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (

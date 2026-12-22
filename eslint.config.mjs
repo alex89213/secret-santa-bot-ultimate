@@ -1,4 +1,5 @@
 /**
+ * @file
  * Description:  ESLint settings for the Next.js and TypeScript code.
  * Author:       Alex
  * Dependencies: eslint, eslint-config-next

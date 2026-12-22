@@ -3,11 +3,12 @@
  *               helpers.
  * Author:       Alex
  * Dependencies: next, domain/types.ts
- * Usage:
+ * @packageDocumentation
  */
 import Link from 'next/link';
 import type { Exchange, WishlistItem } from '@/domain/types';
 import { formatMoney } from '@/domain/money';
+/** Shows a page's title, with an optional link above it and details below. */
 export function PageHeading({
   title,
   eyebrow,
@@ -56,19 +57,23 @@ function statusLabel(e: Exchange): { label: string; tone: string } {
   if (e.status === 'finalized') return { label: 'Matched', tone: 'matched' };
   return { label: 'Done', tone: 'done' };
 }
+/** Shows an exchange's status as a small label. */
 export function Status({ exchange }: { exchange: Exchange }) {
   const { label, tone } = statusLabel(exchange);
   return <span className={`pill ${tone}`}>{label}</span>;
 }
+/** Writes the budget, such as "$40 budget", or returns null when there isn't one. */
 export function budgetText(e: Pick<Exchange, 'budget' | 'currency'>) {
   return e.budget !== null ? `${formatMoney(e.budget, e.currency)} budget` : null;
 }
+/** Writes an exchange's repeat rule as a short sentence. */
 export const repeatRule = (e: Exchange) =>
   e.mode === 'strict'
     ? 'Never repeat past matches'
     : e.mode === 'recent'
       ? `Avoid matches from the last ${e.recent_count === 1 ? 'exchange' : `${e.recent_count} exchanges`}`
       : 'Allow repeats if needed';
+/** Shows a message where a list would be. */
 export function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
     <div className="empty">
@@ -77,6 +82,7 @@ export function Empty({ title, children }: { title: string; children?: React.Rea
     </div>
   );
 }
+/** Lists exchanges or past years, each linking to its page. */
 export function ExchangeList({ exchanges }: { exchanges: Exchange[] }) {
   return (
     <ul className="plain-list">

@@ -3,12 +3,14 @@
  * Author:       Alex
  * Dependencies: react, domain/types.ts, components/avatar.tsx, components/lights.ts,
  *               components/stocking.tsx
+ * @packageDocumentation
  */
 import { useId } from 'react';
 import type { Face } from '@/domain/types';
 import { Avatar } from './avatar';
 import { STOCKINGS } from './lights';
 import { STOCKING_SHAPE, StockingArt } from './stocking';
+/** Shows everyone in an exchange, each looking out of a stocking. */
 export function StockingShelf({ people }: { people: (Face & { id: string })[] }) {
   const clip = useId().replace(/[^\w-]/g, '');
   return (

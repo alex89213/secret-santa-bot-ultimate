@@ -1,8 +1,9 @@
 /**
- * Description:  Discord profile pictures, alone or next to the person's name. Shows the first letter
- *               of the name for anyone without a picture.
+ * Description:  Discord profile pictures, alone or next to the person's name. Shows the first
+ *               letter of the name for anyone without a picture.
  * Author:       Alex
  * Dependencies: react, domain/types.ts, domain/avatar.ts
+ * @packageDocumentation
  */
 'use client';
 import { useState } from 'react';

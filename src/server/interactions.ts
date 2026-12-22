@@ -2,6 +2,7 @@
  * Description:  Checks that a request really came from Discord, using the application's public key.
  * Author:       Alex
  * Dependencies: server-only, node:crypto, server/discord.ts
+ * @packageDocumentation
  */
 import 'server-only';
 import { createPublicKey, verify, type KeyObject } from 'node:crypto';
@@ -29,10 +30,10 @@ function publicKey() {
 /**
  * Checks the signature Discord puts on every request it sends.
  *
- * @param headers The request's headers.
- * @param body The exact body text the signature was made for.
- * @return False when the signature is missing or wrong.
- * @throws DiscordError Thrown when the public key can't be read from Discord.
+ * @param headers - The request's headers.
+ * @param body - The exact body text the signature was made for.
+ * @returns False when the signature is missing or wrong.
+ * @throws {@link DiscordError} Thrown when the public key can't be read from Discord.
  */
 export async function signedByDiscord(headers: Headers, body: string): Promise<boolean> {
   const signature = headers.get('x-signature-ed25519') ?? '',

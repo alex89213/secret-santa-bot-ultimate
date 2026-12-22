@@ -3,10 +3,12 @@
  * Author:       Alex
  * Dependencies: react, components/lights.ts, components/stocking.tsx
  * Usage:        <LightString seed={newSeed()} /> inside a positioned element
+ * @packageDocumentation
  */
 import { useId } from 'react';
 import { BULB_COLORS, lightString, TWINKLES, type Stocking } from './lights';
 import { STOCKING_SHAPE, StockingArt } from './stocking';
+/** Draws one hanging stocking with its filling. */
 function Sock({ stocking: s, clip }: { stocking: Stocking; clip: string }) {
   return (
     // the outer group places the stocking and the inner one swings it from its loop
@@ -42,6 +44,10 @@ function Sock({ stocking: s, clip }: { stocking: Stocking; clip: string }) {
     </g>
   );
 }
+/**
+ * Shows the lights and stockings across the top of a page. Pick `seed` on the server, so nothing
+ * jumps when the browser takes over.
+ */
 export function LightString({ seed }: { seed: number }) {
   const clip = useId().replace(/[^\w-]/g, '');
   const { wire, hooks, bulbs, stockings } = lightString({ seed });

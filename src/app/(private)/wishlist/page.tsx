@@ -4,7 +4,7 @@
  * Author:       Alex
  * Dependencies: server/pages.ts, domain/types.ts, components/ui.tsx,
  *               components/santa-questions.tsx, components/wishlist-editor.tsx
- * Usage:
+ * @packageDocumentation
  */
 import { pageContext, resource } from '@/server/pages';
 import type { SantaQuestion, WishlistItem } from '@/domain/types';

@@ -3,6 +3,7 @@
  * Author:       Alex
  * Dependencies: vitest, domain/money.ts
  * Usage:        npm test
+ * @packageDocumentation
  */
 import { expect, it } from 'vitest';
 import { CURRENCIES, currencyLabel, currencySymbol, formatMoney } from '@/domain/money';

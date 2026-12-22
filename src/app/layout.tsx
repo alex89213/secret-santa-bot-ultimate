@@ -2,7 +2,7 @@
  * Description:  Root layout that loads the Geist and Literata fonts and the global styles.
  * Author:       Alex
  * Dependencies: next, globals.css
- * Usage:
+ * @packageDocumentation
  */
 import type { Metadata, Viewport } from 'next';
 import { Geist, Literata } from 'next/font/google';

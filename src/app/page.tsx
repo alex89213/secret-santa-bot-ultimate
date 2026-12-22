@@ -2,7 +2,7 @@
  * Description:  Sends visitors from / to the Home page, and finishes sign-in codes that land here.
  * Author:       Alex
  * Dependencies: next
- * Usage:
+ * @packageDocumentation
  */
 import { redirect } from 'next/navigation';
 export default async function Home({ searchParams }: { searchParams: Promise<{ code?: string }> }) {

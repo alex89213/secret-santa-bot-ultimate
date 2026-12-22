@@ -2,11 +2,15 @@
  * Description:  Finishes Discord sign-in and keeps the session only when it has a Discord identity.
  * Author:       Alex
  * Dependencies: next, server/supabase.ts, server/env.ts
- * Usage:
+ * @packageDocumentation
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { sessionClient } from '@/server/supabase';
 import { appUrl } from '@/server/env';
+/**
+ * Turns the code from Supabase into a session. Always continues to Home, so a link can't send
+ * someone to another site after signing in.
+ */
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get('code');
   if (code && code.length < 4096) {

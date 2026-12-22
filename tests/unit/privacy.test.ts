@@ -3,6 +3,7 @@
  * Author:       Alex
  * Dependencies: vitest, domain/privacy.ts
  * Usage:        npm test
+ * @packageDocumentation
  */
 import { expect, it } from 'vitest';
 import { inspectChain } from '@/domain/privacy';

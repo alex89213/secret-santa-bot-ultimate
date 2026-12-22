@@ -3,7 +3,7 @@
  *               while the page is visible.
  * Author:       Alex
  * Dependencies: react, domain/types.ts, components/api.ts
- * Usage:
+ * @packageDocumentation
  */
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -11,6 +11,14 @@ import type { Face } from '@/domain/types';
 import { api, ApiError } from './api';
 export type DiscordPick = { discord_id: string } & Face;
 type Page = { members: DiscordPick[]; next: string | null };
+/**
+ * Loads a server's people from Discord and keeps the list current: every 30 seconds, and whenever
+ * the page gets focus. Waits out rate limits, and a newer search always replaces an older one.
+ *
+ * @param groupId - The server's group.
+ * @param query - Text to search names for, or an empty string for everyone.
+ * @returns The people found so far, the loading state, and functions to refresh and load more.
+ */
 export function useDiscordMembers(groupId: string, query: string) {
   const [page, setPage] = useState<Page>({ members: [], next: null }),
     [busy, setBusy] = useState(false),

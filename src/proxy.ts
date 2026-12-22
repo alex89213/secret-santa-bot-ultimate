@@ -3,10 +3,14 @@
  *               private.
  * Author:       Alex
  * Dependencies: @supabase/ssr, next
- * Usage:
+ * @packageDocumentation
  */
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+/**
+ * Refreshes the session cookie before a page or route runs, since pages can't set cookies
+ * themselves. It doesn't check permissions. Every page and route does that on its own.
+ */
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   response.headers.set('Cache-Control', 'private, no-store, max-age=0');

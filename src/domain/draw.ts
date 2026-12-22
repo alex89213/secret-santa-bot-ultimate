@@ -1,13 +1,21 @@
 /**
- * Description:  Draw solver that forms one gift circle while following a repeat rule, plus the
- *               check that a set of matches is valid. IDs are plain strings.
- * Author:       Alex
- * Dependencies:
- * Usage:
+ * Description: Draw solver that forms one gift circle while following a repeat rule, plus the check
+ *              that a set of matches is valid. IDs are plain strings.
+ * Author:      Alex
+ * @packageDocumentation
  */
 export type Pair = { giver: string; recipient: string };
+/** A past match, with the exchange it's from and that exchange's place in the server's history. */
 export type HistoryPair = Pair & { exchange: string; order: number };
+/**
+ * How a draw treats past matches: never repeat one, avoid the last few exchanges, or repeat only
+ * when there's no other way.
+ */
 export type DrawMode = 'strict' | 'recent' | 'minimize';
+/**
+ * Settings for a draw. The limits stop the search on hard groups, and `random` and `now` can be
+ * replaced in tests.
+ */
 export type DrawOptions = {
   mode: DrawMode;
   recentCount?: number;
@@ -16,6 +24,7 @@ export type DrawOptions = {
   random?: () => number;
   now?: () => number;
 };
+/** Counts that describe a set of matches without saying what the matches are. */
 export type Validation = {
   participantCount: number;
   assignmentCount: number;
@@ -28,6 +37,10 @@ export type Validation = {
   unknownParticipants: number;
   valid: boolean;
 };
+/**
+ * Thrown when a draw can't be made. `INPUT` means the settings are wrong, `IMPOSSIBLE` means no
+ * circle exists, and `LIMIT` means the search ran out of time.
+ */
 export class DrawError extends Error {
   constructor(
     public code: 'INPUT' | 'IMPOSSIBLE' | 'LIMIT',
@@ -36,8 +49,17 @@ export class DrawError extends Error {
     super(message);
   }
 }
+/** Makes one key for a giver and recipient. */
 const edge = (a: string, b: string) => JSON.stringify([a, b]);
 
+/**
+ * Gets the past matches a draw must not repeat.
+ *
+ * @param history - Every known past match.
+ * @param options - The draw's settings. Only `recent` mode leaves anything out.
+ * @returns The matches from the latest exchanges in `recent` mode, or all of them otherwise.
+ * @throws {@link DrawError} Thrown if the number of recent exchanges isn't between 1 and 100.
+ */
 export function restrictedHistory(history: HistoryPair[], options: DrawOptions): HistoryPair[] {
   if (options.mode !== 'recent') return history;
   const n = options.recentCount ?? 1;
@@ -50,6 +72,15 @@ export function restrictedHistory(history: HistoryPair[], options: DrawOptions):
   return history.filter((h) => latest.includes(h.exchange));
 }
 
+/**
+ * Checks that matches form exactly one circle through everyone. The database makes the same checks
+ * before it saves a draw and again when it's locked in.
+ *
+ * @param participants - The id of everyone taking part.
+ * @param pairs - The matches to check.
+ * @param history - Past matches to count repeats against. Repeats don't make a draw invalid.
+ * @returns Counts of each problem, with `valid` true when there are none.
+ */
 export function validateDraw(
   participants: string[],
   pairs: Pair[],
@@ -98,6 +129,20 @@ export function validateDraw(
   return report;
 }
 
+/**
+ * Draws names as one circle, so everyone gives once and receives once with no pairs or sub-groups.
+ *
+ * Searches random circles and backs up whenever one can't be finished. The `strict` and `recent`
+ * rules are never relaxed. In `minimize` mode it looks for the fewest repeats, and prefers older
+ * ones.
+ *
+ * @param participants - The ids of 2 to 200 people.
+ * @param history - Every known past match.
+ * @param options - The repeat rule and search limits.
+ * @returns The matches and their checks. `optimal` is false when time ran out before the draw was
+ * proven to have the fewest repeats.
+ * @throws {@link DrawError} Thrown if the input is invalid, no circle is possible, or time ran out.
+ */
 export function generateDraw(participants: string[], history: HistoryPair[], options: DrawOptions) {
   if (
     participants.length < 2 ||

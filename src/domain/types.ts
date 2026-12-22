@@ -2,7 +2,7 @@
  * Description:  Shared types for the data the server sends to pages.
  * Author:       Alex
  * Dependencies: domain/draw.ts
- * Usage:
+ * @packageDocumentation
  */
 import type { DrawMode, Validation } from './draw';
 export type Member = {

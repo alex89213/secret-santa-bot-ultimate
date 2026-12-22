@@ -4,6 +4,7 @@
  * Author:       Alex
  * Dependencies: next, zod, server/pages.ts, domain/types.ts, components/random.ts,
  *               components/light-string.tsx, components/snowfall.tsx, components/party/party.tsx
+ * @packageDocumentation
  */
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
@@ -14,6 +15,7 @@ import { newSeed } from '@/components/random';
 import { Snowfall } from '@/components/snowfall';
 import { Party } from '@/components/party/party';
 export const dynamic = 'force-dynamic';
+/** Opens only for admins, and only once matches are locked in. */
 export default async function PartyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();

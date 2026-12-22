@@ -3,12 +3,17 @@
  *               presses to this site.
  * Author:       Alex
  * Dependencies: react, next, components/api.ts, components/confirm.tsx, components/feedback.tsx
+ * @packageDocumentation
  */
 'use client';
 import { useRouter } from 'next/navigation';
 import { api, useAction } from './api';
 import { ConfirmButton } from './confirm';
 import { Feedback } from './feedback';
+/**
+ * Shows whether answering in Discord is on, with a button that turns it on. Turning it on replaces
+ * any address the bot's button presses went to before, so that address is shown first.
+ */
 export function AnswerButton({
   status,
 }: {

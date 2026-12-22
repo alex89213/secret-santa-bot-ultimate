@@ -3,6 +3,7 @@
  * Author:       Alex
  * Dependencies: vitest, vitest.config.ts
  * Usage:        npm run test:db
+ * @packageDocumentation
  */
 import { defineConfig } from 'vitest/config';
 import base from './vitest.config.ts';

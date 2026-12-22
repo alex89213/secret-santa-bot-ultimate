@@ -3,18 +3,24 @@
  *               over, and remembers which side was up.
  * Author:       Alex
  * Dependencies: domain/types.ts, components/avatar.tsx
+ * @packageDocumentation
  */
 'use client';
 import { TAGS_COOKIE, type Face } from '@/domain/types';
 import { Avatar } from './avatar';
 /** How many exchanges the cookie keeps, dropping the oldest first. */
 const REMEMBERED = 20;
+/** Saves whether an exchange's tag is face up in a cookie, so the server draws the right side. */
 function remember(id: string, open: boolean) {
   const saved = document.cookie.match(new RegExp(`(?:^|; )${TAGS_COOKIE}=([^;]*)`))?.[1] ?? '';
   const ids = saved.split('.').filter((other) => other && other !== id);
   if (open) ids.push(id);
   document.cookie = `${TAGS_COOKIE}=${ids.slice(-REMEMBERED).join('.')}; path=/; max-age=31536000; samesite=lax`;
 }
+/**
+ * Shows the tag that says who someone is giving to. It hangs face down until it's turned over, so
+ * nobody nearby sees the name by accident.
+ */
 export function GiftTag({
   exchangeId,
   person,

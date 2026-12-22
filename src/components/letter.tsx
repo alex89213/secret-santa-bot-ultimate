@@ -3,6 +3,7 @@
  *               questions the giver has asked, and stays the same size however long either gets.
  * Author:       Alex
  * Dependencies: react, domain/types.ts, domain/money.ts, components/ask-form.tsx, components/ui.tsx
+ * @packageDocumentation
  */
 'use client';
 import { useState } from 'react';
@@ -12,6 +13,12 @@ import { AskForm } from './ask-form';
 import { plural } from './ui';
 /** How many wishes a phone shows before "Show all". The styles hide the rest. */
 const PHONE_WISHES = 3;
+/**
+ * Shows the recipient's wishlist as a letter, or the questions for them. A recipient with an empty
+ * list opens on the questions. On wide screens the letter keeps its height and long lists scroll
+ * inside. On phones it grows instead, since a box that scrolls inside a page is easy to get stuck
+ * in.
+ */
 export function Letter({
   name,
   items,

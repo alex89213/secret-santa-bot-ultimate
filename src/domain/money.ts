@@ -1,9 +1,8 @@
 /**
- * Description:  Currency choices and money formatting shared by the site and the Discord DM. Shows
- *               symbols such as $ and € instead of codes such as USD.
- * Author:       Alex
- * Dependencies:
- * Usage:
+ * Description: Currency choices and money formatting shared by the site and the Discord DM. Shows
+ *              symbols such as $ and € instead of codes such as USD.
+ * Author:      Alex
+ * @packageDocumentation
  */
 
 /** Currencies offered when creating an exchange. Each has a symbol rather than only a code. */

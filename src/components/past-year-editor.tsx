@@ -5,7 +5,7 @@
  * Author:       Alex
  * Dependencies: react, next, domain/types.ts, domain/draw.ts, domain/history.ts, components/api.ts,
  *               components/feedback.tsx, components/avatar.tsx, components/match-builder.tsx
- * Usage:
+ * @packageDocumentation
  */
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';

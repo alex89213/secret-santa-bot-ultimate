@@ -3,6 +3,7 @@
  *               already asked with their answers.
  * Author:       Alex
  * Dependencies: react, next, domain/types.ts, components/api.ts, components/feedback.tsx
+ * @packageDocumentation
  */
 'use client';
 import { useState } from 'react';
@@ -15,7 +16,12 @@ const IDEAS = [
   'Something useful or something fun?',
   'What would you never buy yourself?',
 ];
+/** The choice for writing a question instead of picking one of the ideas. */
 const OWN = 'own';
+/**
+ * Shows a giver's questions with their answers, and a form for asking another one. The form is
+ * replaced by a note once too many questions are waiting or have been asked.
+ */
 export function AskForm({
   name,
   questions,

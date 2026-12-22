@@ -2,11 +2,13 @@
  * Description:  Finishes "Add to Discord" by adding the server the owner picked, then opens it.
  * Author:       Alex
  * Dependencies: next, server/supabase.ts, server/service.ts, server/env.ts
+ * @packageDocumentation
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { actor, AppError } from '@/server/supabase';
 import { addServer, matchesSecret } from '@/server/service';
 import { appUrl, ADD_SERVER_COOKIE } from '@/server/env';
+/** Adds the server the owner picked on Discord, then opens its people. */
 export async function GET(request: NextRequest) {
   const finish = (path: string) => {
     const response = NextResponse.redirect(`${appUrl()}${path}`);

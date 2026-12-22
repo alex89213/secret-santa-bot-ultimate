@@ -1,7 +1,8 @@
 /**
- * Description:  Random numbers that can be repeated from a seed, so the server and the browser draw
- *               the same decorations.
- * Author:       Alex
+ * Description: Random numbers that can be repeated from a seed, so the server and the browser draw
+ *              the same decorations.
+ * Author:      Alex
+ * @packageDocumentation
  */
 /** Returns a repeatable random number function, each call giving a number from 0 up to 1. */
 export function seededRandom(seed: number): () => number {

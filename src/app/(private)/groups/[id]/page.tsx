@@ -4,7 +4,7 @@
  * Author:       Alex
  * Dependencies: next, zod, server/pages.ts, domain/types.ts, components/ui.tsx,
  *               components/group-admin.tsx
- * Usage:
+ * @packageDocumentation
  */
 import { notFound } from 'next/navigation';
 import { z } from 'zod';

@@ -4,6 +4,7 @@
  * Author:       Alex
  * Dependencies: vitest, components/lights.ts
  * Usage:        npm test
+ * @packageDocumentation
  */
 import { expect, it } from 'vitest';
 import { lightString } from '@/components/lights';

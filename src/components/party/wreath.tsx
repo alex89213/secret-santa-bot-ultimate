@@ -3,6 +3,7 @@
  * Author:       Alex
  * Dependencies: react, domain/types.ts, components/avatar.tsx, components/decor.tsx,
  *               components/random.ts, components/party/sound.ts
+ * @packageDocumentation
  */
 'use client';
 import { useEffect, useRef, useState } from 'react';

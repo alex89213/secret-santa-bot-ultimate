@@ -4,6 +4,7 @@
  * Author:       Alex
  * Dependencies: server-only, node:crypto, server/discord.ts, server/env.ts,
  *               server/notifications.ts, server/supabase.ts
+ * @packageDocumentation
  */
 import 'server-only';
 import { randomBytes } from 'node:crypto';
@@ -12,6 +13,7 @@ import { appUrl } from './env';
 import { answerText, questionText } from './notifications';
 import { AppError } from './supabase';
 type ExchangeName = { id: string; name: string };
+/** A question that was just saved, with the recipient to send it to. */
 export type NewQuestion = {
   id: string;
   question: string;
@@ -48,7 +50,15 @@ export async function answerButton(rest = new DiscordRest()) {
   const { interactions_endpoint_url: current } = await rest.application();
   return { on: current === interactionsUrl(), current, url: interactionsUrl() };
 }
-/** Points button presses in Discord at this site. */
+/**
+ * Points button presses in Discord at this site. Discord calls the address right away and refuses
+ * it when the check fails, so the site has to be live first.
+ *
+ * @param rest - The Discord client.
+ * @returns The button's new state.
+ * @throws {@link AppError} Thrown if the site has no public https address or Discord can't confirm
+ * it.
+ */
 export async function enableAnswerButton(rest = new DiscordRest()) {
   const url = interactionsUrl();
   if (!url.startsWith('https:'))

@@ -3,6 +3,7 @@
  * Author:       Alex
  * Dependencies: vitest, node:path, node:url
  * Usage:        npm test
+ * @packageDocumentation
  */
 import { defineConfig } from 'vitest/config';
 import { resolve } from 'node:path';

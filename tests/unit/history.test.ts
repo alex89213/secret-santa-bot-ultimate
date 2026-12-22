@@ -3,6 +3,7 @@
  * Author:       Alex
  * Dependencies: vitest, domain/history.ts, components/snowflakes.ts
  * Usage:        npm test
+ * @packageDocumentation
  */
 import { describe, expect, it } from 'vitest';
 import { checkPastYear, strands } from '@/domain/history';

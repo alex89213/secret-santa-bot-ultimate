@@ -5,6 +5,7 @@
  * Dependencies: vitest, next, app/api/command/route.ts, app/auth/callback/route.ts,
  *               app/auth/bot/route.ts, app/auth/bot/callback/route.ts
  * Usage:        npm test
+ * @packageDocumentation
  */
 import { it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';

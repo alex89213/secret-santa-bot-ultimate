@@ -3,6 +3,7 @@
  * Author:       Alex
  * Dependencies: vitest, scripts/vercel-env.mjs
  * Usage:        npm test
+ * @packageDocumentation
  */
 import { expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript script without type declarations

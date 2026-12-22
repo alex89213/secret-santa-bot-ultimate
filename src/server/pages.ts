@@ -1,9 +1,9 @@
 /**
  * Description:  Helpers server pages use to get the signed-in user and read private data.
  * Author:       Alex
- * Dependencies: server-only, react, next, server/supabase.ts, server/service.ts,
- *               server/env.ts, domain/types.ts
- * Usage:
+ * Dependencies: server-only, react, next, server/supabase.ts, server/service.ts, server/env.ts,
+ *               domain/types.ts
+ * @packageDocumentation
  */
 import 'server-only';
 import { cache } from 'react';
@@ -44,7 +44,14 @@ export const pageContext = cache(async () => {
 export async function openTags(): Promise<Set<string>> {
   return new Set((await cookies()).get(TAGS_COOKIE)?.value.split('.'));
 }
-/** Reads a private resource and shows a 404 for anything the person can't see. */
+/**
+ * Reads private data for a page and shows a 404 for anything the person can't see, so a page never
+ * says whether it exists.
+ *
+ * @param name - The read operation, without the `ssbu_` prefix.
+ * @param payload - The operation's input.
+ * @returns The operation's result.
+ */
 export async function resource<T>(name: string, payload: unknown = {}): Promise<T> {
   const user = await pageUser();
   try {

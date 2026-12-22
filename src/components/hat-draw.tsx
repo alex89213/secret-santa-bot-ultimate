@@ -2,6 +2,7 @@
  * Description:  Shows people hopping into an upside-down Santa hat while names are being drawn.
  * Author:       Alex
  * Dependencies: domain/types.ts, components/avatar.tsx, components/decor.tsx
+ * @packageDocumentation
  */
 import type { Face } from '@/domain/types';
 import { Avatar } from './avatar';

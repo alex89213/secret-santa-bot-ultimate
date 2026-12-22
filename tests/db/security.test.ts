@@ -4,6 +4,7 @@
  * Author:       Alex
  * Dependencies: vitest, pg, node:crypto, domain/draw.ts
  * Usage:        npm run test:db
+ * @packageDocumentation
  */
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 import { Pool } from 'pg';

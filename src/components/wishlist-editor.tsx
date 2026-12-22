@@ -3,7 +3,7 @@
  * Author:       Alex
  * Dependencies: react, lucide-react, domain/types.ts, components/api.ts, components/feedback.tsx,
  *               components/confirm.tsx, components/use-slide.ts
- * Usage:
+ * @packageDocumentation
  */
 'use client';
 import { useState } from 'react';

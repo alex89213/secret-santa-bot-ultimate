@@ -5,7 +5,7 @@
  * Dependencies: next, zod, server/pages.ts, domain/types.ts, domain/event.ts, components/ui.tsx,
  *               components/gift-day.tsx, components/match-board.tsx, components/own-wishes.tsx,
  *               components/exchange-admin.tsx
- * Usage:
+ * @packageDocumentation
  */
 import { notFound } from 'next/navigation';
 import { z } from 'zod';

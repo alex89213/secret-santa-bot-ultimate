@@ -3,6 +3,7 @@
  * Author:       Alex
  * Dependencies: @playwright/test, node:fs
  * Usage:        npm run test:e2e
+ * @packageDocumentation
  */
 import { defineConfig, devices } from '@playwright/test';
 import { existsSync } from 'node:fs';

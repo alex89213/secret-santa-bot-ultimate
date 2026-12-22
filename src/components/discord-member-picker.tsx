@@ -4,7 +4,7 @@
  * Author:       Alex
  * Dependencies: react, next, domain/types.ts, components/api.ts, components/feedback.tsx,
  *               components/avatar.tsx, components/use-discord-members.ts
- * Usage:
+ * @packageDocumentation
  */
 'use client';
 import { useState } from 'react';

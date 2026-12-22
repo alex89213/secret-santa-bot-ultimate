@@ -3,13 +3,14 @@
  *               saving each result under the delivery's lease.
  * Author:       Alex
  * Dependencies: server-only, server/supabase.ts, server/discord.ts, server/env.ts
- * Usage:
+ * @packageDocumentation
  */
 import 'server-only';
 import { privilegedClient, AppError } from './supabase';
 import { DiscordRest, DiscordError } from './discord';
 import { appUrl } from './env';
 import { formatMoney } from '@/domain/money';
+/** One DM to send, claimed from the queue. Holds a match, so it must stay on the server. */
 type Job = {
   delivery: { id: string; lease_id: string; channel_id: string | null; attempts: number };
   exchange: { id: string; name: string; budget: number | null; currency: string };
@@ -20,6 +21,7 @@ type Job = {
 function dmTitle(name: string) {
   return name.replace(/[@*_`~<>|\\\r\n]/g, '').slice(0, 100);
 }
+/** Writes the DM that tells a giver their match. The mention shows the recipient's current name. */
 export function notificationText(
   job: Pick<Job, 'exchange' | 'recipient_discord_id'>,
   origin: string,
@@ -82,8 +84,15 @@ export function answerText(
   ].join('\n');
 }
 /**
- * Sends waiting DMs until none are left, the limit is reached or time runs short. A rate limit ends
- * the batch, unless `wait` is set and the cooldown is short enough to sit out.
+ * Sends waiting DMs until none are left, the limit is reached or time runs short. Each DM is
+ * claimed first, so two runs at once never send the same one.
+ *
+ * @param exchangeId - Sends only this exchange's DMs, or every exchange's when left out.
+ * @param options - The most DMs to send, and whether to wait out short rate limits instead of
+ * stopping.
+ * @returns How many DMs were tried.
+ * @throws {@link AppError} Thrown if a DM can't be claimed or its result can't be saved. A DM
+ * without a saved result has to be reviewed before it's retried.
  */
 export async function processDeliveries(
   exchangeId?: string,

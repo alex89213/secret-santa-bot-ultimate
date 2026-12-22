@@ -3,12 +3,12 @@
  *               top.
  * Author:       Alex
  * Dependencies: tailwindcss
- * Usage:
  */
 
 @import 'tailwindcss';
 
-/* red marks titles, the recipient, links and main buttons, gold marks pending states */
+/* red marks titles, the recipient, links and main buttons, gold marks pending states. components use
+   these tokens and never raw colors */
 :root {
   color-scheme: dark;
   --bg: #0f1f1a;
@@ -46,6 +46,9 @@
   --paper-line: #c9b993;
   --spring: cubic-bezier(0.3, 1.5, 0.5, 1);
 }
+
+/* animations always play, the site doesn't follow the device's reduced motion setting. they show what
+   just happened, and only the snow, lights and stockings move on their own */
 
 /* ---------- Base ---------- */
 * {

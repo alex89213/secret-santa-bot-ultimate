@@ -1,10 +1,9 @@
 /**
- * Description:  Snowflake designs for the falling snow. Each new flake picks a design by weighted
- *               random using each design's chance. To add a design, add an entry with its own
- *               chance, size range and draw function.
- * Author:       Alex
- * Dependencies:
- * Usage:
+ * Description: Snowflake designs for the falling snow. Each new flake picks a design by weighted
+ *              random using each design's chance. To add a design, add an entry with its own
+ *              chance, size range and draw function.
+ * Author:      Alex
+ * @packageDocumentation
  */
 export type SnowColors = { snow: string; edge: string };
 export type SnowflakeDesign = {
@@ -15,6 +14,7 @@ export type SnowflakeDesign = {
   size: [number, number];
   draw: (ctx: CanvasRenderingContext2D, radius: number, colors: SnowColors) => void;
 };
+/** Strokes the current path twice, so the flake keeps a dark edge on light backgrounds. */
 function strokeFlake(ctx: CanvasRenderingContext2D, colors: SnowColors) {
   ctx.lineCap = 'round';
   ctx.strokeStyle = colors.edge;
@@ -24,6 +24,7 @@ function strokeFlake(ctx: CanvasRenderingContext2D, colors: SnowColors) {
   ctx.lineWidth = 1.3;
   ctx.stroke();
 }
+/** Every flake design. Add one by adding an entry. */
 export const SNOWFLAKES: SnowflakeDesign[] = [
   {
     id: 'dot',

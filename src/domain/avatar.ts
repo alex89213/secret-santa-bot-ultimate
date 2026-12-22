@@ -1,7 +1,8 @@
 /**
- * Description:  Rules for Discord avatar paths, such as `avatars/USER/HASH`, and the image address
- *               for one.
- * Author:       Alex
+ * Description: Rules for Discord avatar paths, such as `avatars/USER/HASH`, and the image address
+ *              for one.
+ * Author:      Alex
+ * @packageDocumentation
  */
 /** Matches a person's own avatar or their avatar in one server. The database checks the same rule. */
 export const AVATAR_PATH =

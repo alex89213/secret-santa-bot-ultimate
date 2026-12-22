@@ -1,9 +1,9 @@
 /**
  * Description:  Sign-in page with the corner artwork and falling snow.
  * Author:       Alex
- * Dependencies: next, server/env.ts, components/decor.tsx, components/random.ts,
+ * Dependencies: server/env.ts, components/decor.tsx, components/random.ts,
  *               components/light-string.tsx, components/snowfall.tsx
- * Usage:
+ * @packageDocumentation
  */
 import { configured } from '@/server/env';
 import { CornerArt } from '@/components/decor';

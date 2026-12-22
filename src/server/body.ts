@@ -2,6 +2,7 @@
  * Description:  Reads request bodies with a size limit.
  * Author:       Alex
  * Dependencies: server-only, server/supabase.ts
+ * @packageDocumentation
  */
 import 'server-only';
 import { AppError } from './supabase';
@@ -9,7 +10,9 @@ const LIMIT = 64 * 1024;
 /**
  * Reads a request's body as text.
  *
- * @throws AppError Thrown with status 413 when the body is larger than 64 KB.
+ * @param request - The request to read.
+ * @returns The whole body.
+ * @throws {@link AppError} Thrown with status 413 when the body is larger than 64 KB.
  */
 export async function readBody(request: Request): Promise<string> {
   const tooLarge = () => new AppError('Request is too large.', 413);

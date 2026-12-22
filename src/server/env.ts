@@ -2,14 +2,22 @@
  * Description:  Reads the server settings from environment variables.
  * Author:       Alex
  * Dependencies: server-only
- * Usage:
+ * @packageDocumentation
  */
 import 'server-only';
+/**
+ * Gets a required setting.
+ *
+ * @param name - The environment variable's name.
+ * @returns Its value.
+ * @throws {@link Error} Thrown if it's missing or blank.
+ */
 export function env(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`Missing server configuration: ${name}`);
   return value;
 }
+/** Checks if the settings needed for signing in are there. */
 export function configured() {
   return !!(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
@@ -22,6 +30,9 @@ export const ADD_SERVER_COOKIE = 'ssbu-add-server';
 /**
  * Gets the site's public origin. On Vercel, APP_URL is optional and falls back to the project's
  * production address, and a localhost APP_URL copied from .env.local is ignored.
+ *
+ * @returns The origin, with no trailing slash.
+ * @throws {@link Error} Thrown in production if the address isn't https.
  */
 export function appUrl() {
   const onVercel = process.env.VERCEL === '1';

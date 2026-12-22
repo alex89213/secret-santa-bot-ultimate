@@ -2,6 +2,7 @@
  * Description:  Open questions from the person's Secret Santa, each with a place to answer.
  * Author:       Alex
  * Dependencies: react, next, domain/types.ts, components/api.ts, components/feedback.tsx
+ * @packageDocumentation
  */
 'use client';
 import { useState } from 'react';
@@ -9,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import type { SantaQuestion } from '@/domain/types';
 import { api, useAction } from './api';
 import { Feedback } from './feedback';
+/** Shows the questions waiting for the signed-in person. Nothing here says who asked. */
 export function SantaQuestions({ questions }: { questions: SantaQuestion[] }) {
   const [sent, setSent] = useState(false);
   if (!questions.length)
@@ -29,6 +31,7 @@ export function SantaQuestions({ questions }: { questions: SantaQuestion[] }) {
     </section>
   );
 }
+/** Shows one question with a box for the answer. A question can only be answered once. */
 function Question({ question: q, onSent }: { question: SantaQuestion; onSent: () => void }) {
   const router = useRouter(),
     action = useAction(),

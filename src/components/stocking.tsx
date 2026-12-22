@@ -2,6 +2,7 @@
  * Description:  A stocking without its loop, shared by the lights and the shelf on Home.
  * Author:       Alex
  * Dependencies: components/lights.ts
+ * @packageDocumentation
  */
 import type { Stocking } from './lights';
 /** Outline on a grid about 47 wide and 54 tall. */

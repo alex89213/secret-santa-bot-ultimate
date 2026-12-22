@@ -3,6 +3,7 @@
  *               first wish.
  * Author:       Alex
  * Dependencies: react, next, domain/types.ts, components/api.ts, components/feedback.tsx
+ * @packageDocumentation
  */
 'use client';
 import { useRef } from 'react';
@@ -11,6 +12,7 @@ import { useRouter } from 'next/navigation';
 import type { Exchange, WishlistItem } from '@/domain/types';
 import { api, useAction } from './api';
 import { Feedback } from './feedback';
+/** Shows the signed-in person's own wishlist, or a quick way to add a first wish. */
 export function OwnWishes({
   items,
   status,

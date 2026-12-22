@@ -5,6 +5,7 @@
  * Dependencies: next, zod, server/body.ts, server/supabase.ts, server/env.ts, server/validation.ts,
  *               server/service.ts, domain/draw.ts, domain/privacy.ts, server/discord.ts
  * Usage:        POST /api/command with { operation, payload }
+ * @packageDocumentation
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { ZodError } from 'zod';
@@ -17,6 +18,10 @@ import { DrawError } from '@/domain/draw';
 import { AccessError } from '@/domain/privacy';
 import { DiscordError } from '@/server/discord';
 export const maxDuration = 60;
+/**
+ * Runs one browser command. Errors send back only messages written for people, never the request or
+ * anything from the database.
+ */
 export async function POST(request: NextRequest) {
   try {
     if (request.headers.get('origin') !== appUrl())

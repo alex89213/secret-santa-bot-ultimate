@@ -3,7 +3,7 @@
  *               inside client components.
  * Author:       Alex
  * Dependencies: react
- * Usage:
+ * @packageDocumentation
  */
 import { useRef } from 'react';
 /** Shows a button that opens a confirmation dialog and runs `onConfirm` only when confirmed. */

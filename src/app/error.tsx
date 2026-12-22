@@ -2,7 +2,7 @@
  * Description:  Error page shown when a page fails to load.
  * Author:       Alex
  * Dependencies: components/light-string.tsx
- * Usage:
+ * @packageDocumentation
  */
 'use client';
 import { LightString } from '@/components/light-string';

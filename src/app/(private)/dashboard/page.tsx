@@ -6,7 +6,7 @@
  *               components/avatar.tsx, components/decor.tsx, components/gift-day.tsx,
  *               components/match-board.tsx, components/own-wishes.tsx,
  *               components/stocking-shelf.tsx
- * Usage:
+ * @packageDocumentation
  */
 import Link from 'next/link';
 import { openTags, pageContext, resource } from '@/server/pages';
@@ -201,6 +201,7 @@ function HatCard({ data }: { data: ExchangeDetail }) {
     </section>
   );
 }
+/** Shows the exchange's rules in three steps until names are drawn. */
 function HowItWorks({ data }: { data: ExchangeDetail }) {
   const { exchange: e } = data;
   return (

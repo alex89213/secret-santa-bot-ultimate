@@ -3,6 +3,7 @@
  *               name first.
  * Author:       Alex
  * Dependencies: react, next, domain/types.ts, components/api.ts, components/feedback.tsx
+ * @packageDocumentation
  */
 'use client';
 import { useRef, useState } from 'react';
@@ -46,6 +47,10 @@ export function DeleteServer({ group }: { group: GroupDetail['group'] }) {
     />
   );
 }
+/**
+ * Shows a delete button whose dialog only goes ahead once the exact name is typed. The database
+ * checks the name again.
+ */
 function DeleteByName({
   heading,
   hint,

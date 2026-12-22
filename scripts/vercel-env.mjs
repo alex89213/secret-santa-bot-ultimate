@@ -1,7 +1,8 @@
 /**
- * Description:  Checks the production settings in a file and sends them to the linked Vercel project.
- *               Values go to Vercel through stdin, so they never show up in the terminal or shell
- *               history. Creates the file with a generated cron secret on the first run.
+ * @file
+ * Description:  Checks the production settings in a file and sends them to the linked Vercel
+ *               project. Values go to Vercel through stdin, so they never show up in the terminal
+ *               or shell history. Creates the file with a generated cron secret on the first run.
  * Author:       Alex
  * Dependencies: node:child_process, node:crypto, node:fs, node:url, Vercel CLI (through npx)
  * Usage:        npm run vercel:env -- [file] [--dry-run]   (file defaults to .env.production.local)
@@ -111,6 +112,7 @@ function createTemplate(file) {
   writeFileSync(file, lines.join('\n') + '\n', { flag: 'wx' });
 }
 
+/** Creates the settings file when it's missing, or checks it and sends every value. */
 function main() {
   const args = process.argv.slice(2);
   const dryRun = args.includes('--dry-run');

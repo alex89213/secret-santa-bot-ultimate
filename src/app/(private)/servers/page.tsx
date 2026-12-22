@@ -4,6 +4,7 @@
  * Author:       Alex
  * Dependencies: next, server/pages.ts, server/questions.ts, components/ui.tsx,
  *               components/answer-button.tsx
+ * @packageDocumentation
  */
 import Link from 'next/link';
 import { pageContext } from '@/server/pages';

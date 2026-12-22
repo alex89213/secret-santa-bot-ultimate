@@ -2,6 +2,7 @@
  * Description:  Burst of paper strips, dots and snowflakes that falls over the party page.
  * Author:       Alex
  * Dependencies: react, components/snowflakes.ts
+ * @packageDocumentation
  */
 'use client';
 import { useEffect, useRef } from 'react';

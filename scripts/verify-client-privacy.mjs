@@ -1,4 +1,5 @@
 /**
+ * @file
  * Description:  Checks the built browser files for server secrets and privileged database code.
  * Author:       Alex
  * Dependencies: node:fs, node:path
@@ -15,6 +16,7 @@ const secrets = ['SUPABASE_SERVICE_ROLE_KEY', 'DISCORD_BOT_TOKEN', 'CRON_SECRET'
   .map((name) => process.env[name])
   .filter(Boolean);
 let count = 0;
+/** Checks every file in a folder and its subfolders. */
 function visit(path) {
   for (const entry of readdirSync(path, { withFileTypes: true })) {
     const file = join(path, entry.name);

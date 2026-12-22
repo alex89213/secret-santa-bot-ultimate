@@ -3,6 +3,7 @@
  * Author:       Alex
  * Dependencies: vitest, domain/event.ts
  * Usage:        npm test
+ * @packageDocumentation
  */
 import { expect, it } from 'vitest';
 import { clockTime, countdown, deadline, today, whenAndWhere } from '@/domain/event';

@@ -3,6 +3,7 @@
  * Author:       Alex
  * Dependencies: vitest, server/env.ts
  * Usage:        npm test
+ * @packageDocumentation
  */
 import { afterEach, expect, it, vi } from 'vitest';
 import { appUrl } from '@/server/env';

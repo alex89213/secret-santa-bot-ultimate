@@ -1,18 +1,23 @@
 /**
- * Description:  Flat holiday artwork (tree, Santa hat, holly, ornament, candy cane) drawn on a
- *               48x48 grid with at most three palette colors each. Colors come from globals.css.
- * Author:       Alex
- * Dependencies:
- * Usage:
+ * Description: Flat holiday artwork (tree, Santa hat, holly, ornament, candy cane) drawn on a 48x48
+ *              grid with at most three palette colors each. Colors come from globals.css.
+ * Author:      Alex
+ * @packageDocumentation
  */
 type Art = { className?: string };
+/**
+ * Shared attributes for every drawing. Each one uses a 48 by 48 grid, flat colors and at most three
+ * palette colors. Any tilt is applied where the drawing is placed, never inside it.
+ */
 const svg = (className?: string) => ({
   className,
   viewBox: '0 0 48 48',
   'aria-hidden': true as const,
   focusable: 'false' as const,
 });
+/** A leaf shape that starts at 0,0 and points right. */
 const ALMOND = 'M0 0Q11 -8 22 0Q11 8 0 0Z';
+/** Draws the evergreen tree used as the logo. The favicon in app/icon.svg is the same drawing. */
 export function TreeArt({ className }: Art) {
   return (
     <svg {...svg(className)}>
@@ -27,6 +32,7 @@ export function TreeArt({ className }: Art) {
     </svg>
   );
 }
+/** Draws a Santa hat. */
 export function HatArt({ className }: Art) {
   return (
     <svg {...svg(className)}>

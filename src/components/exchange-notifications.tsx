@@ -4,7 +4,7 @@
  * Author:       Alex
  * Dependencies: react, domain/types.ts, components/api.ts, components/feedback.tsx,
  *               components/confirm.tsx, components/avatar.tsx
- * Usage:
+ * @packageDocumentation
  */
 'use client';
 import { useEffect, useState } from 'react';
@@ -13,6 +13,7 @@ import { api, useAction } from './api';
 import { Feedback } from './feedback';
 import { ConfirmButton } from './confirm';
 import { Person } from './avatar';
+/** Counts the page's saved deliveries by status, before the first live update. */
 function progress(data: ExchangeDetail): DeliveryProgress {
   const count = (s: Delivery['status']) => data.deliveries.filter((d) => d.status === s).length;
   return {

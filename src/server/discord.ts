@@ -2,11 +2,15 @@
  * Description:  Small Discord REST client for reading servers and their members and sending DMs.
  * Author:       Alex
  * Dependencies: server-only, server/env.ts, domain/avatar.ts
- * Usage:
+ * @packageDocumentation
  */
 import 'server-only';
 import { env } from './env';
 import { AVATAR_PATH } from '@/domain/avatar';
+/**
+ * A failed Discord request. `uncertain` means a message may have been sent even though no answer
+ * came back, so sending it again could duplicate it.
+ */
 export class DiscordError extends Error {
   constructor(
     public status: number,
@@ -73,14 +77,24 @@ export async function waitOutLimits<T>(request: () => Promise<T>, deadline: numb
     }
   }
 }
+/**
+ * Talks to Discord as the bot. The bot only uses these requests, so nothing has to stay running.
+ */
 export class DiscordRest {
   constructor(
     private token = env('DISCORD_BOT_TOKEN'),
     private transport: typeof fetch = fetch,
   ) {}
   /**
-   * Sends a request to the Discord API. Set `idempotent` for a POST that is safe to repeat, such as
-   * opening a DM channel, so a lost response isn't reported as a possibly sent message.
+   * Sends a request to the Discord API.
+   *
+   * @param path - The path after `/api/v10`.
+   * @param init - The request's settings.
+   * @param idempotent - Set for a POST that is safe to repeat, such as opening a DM channel, so a
+   * lost response isn't reported as a possibly sent message.
+   * @returns The answer, or undefined when Discord sends none.
+   * @throws {@link DiscordError} Thrown for any answer that isn't a success, or no answer in 12
+   * seconds.
    */
   async request<T>(path: string, init: RequestInit = {}, idempotent = false): Promise<T> {
     const unsafe = init.method === 'POST' && !idempotent;
@@ -128,12 +142,21 @@ export class DiscordRest {
   guild(id: string) {
     return this.request<{ id: string; name: string }>(`/guilds/${id}`);
   }
+  /** Takes the bot out of a server. */
   leaveGuild(id: string) {
     return this.request<void>(`/users/@me/guilds/${id}`, { method: 'DELETE' });
   }
   member(guild: string, id: string) {
     return this.request<DiscordMember>(`/guilds/${guild}/members/${id}`);
   }
+  /**
+   * Gets up to 100 people in a server, without bots. Needs the Server Members Intent.
+   *
+   * @param guild - The server's id.
+   * @param query - Text to search names for. Discord gives only one page of search results.
+   * @param after - The id to continue from.
+   * @returns The people, and the id to continue from when there are more.
+   */
   async members(guild: string, query = '', after?: string) {
     const params = new URLSearchParams({ limit: '100' });
     if (query) params.set('query', query);
@@ -152,6 +175,7 @@ export class DiscordRest {
       next: !query && raw.length === 100 ? raw.at(-1)!.user.id : null,
     };
   }
+  /** Opens the DM channel with a person, or gets the one that's already open. */
   channel(recipientId: string) {
     return this.request<{ id: string }>(
       '/users/@me/channels',
@@ -159,6 +183,10 @@ export class DiscordRest {
       true,
     );
   }
+  /**
+   * Sends a message that can't ping anyone. Discord drops a second message with the same `nonce`
+   * for a few minutes, so a repeated request doesn't send twice.
+   */
   message(channelId: string, content: string, nonce: string, components?: unknown[]) {
     return this.request<{ id: string }>(`/channels/${channelId}/messages`, {
       method: 'POST',

@@ -4,7 +4,7 @@
  * Author:       Alex
  * Dependencies: react, domain/types.ts, domain/draw.ts, components/api.ts, components/feedback.tsx,
  *               components/garland.tsx
- * Usage:
+ * @packageDocumentation
  */
 'use client';
 import { useRef, useState, useEffect } from 'react';

@@ -1,9 +1,10 @@
 /**
- * Description:  Fields for when and where gifts are opened, and the admin section that edits them on
- *               an existing exchange.
+ * Description:  Fields for when and where gifts are opened, and the admin section that edits them
+ *               on an existing exchange.
  * Author:       Alex
  * Dependencies: react, next, domain/types.ts, domain/event.ts, components/api.ts,
  *               components/feedback.tsx
+ * @packageDocumentation
  */
 'use client';
 import { useState } from 'react';
@@ -21,6 +22,7 @@ export function eventValues(values: Record<string, FormDataEntryValue>) {
     place: String(values.place ?? ''),
   };
 }
+/** Shows the optional date, time and place inputs. The time stays off until there's a date. */
 export function EventFields({ event }: { event?: ExchangeEvent }) {
   const [date, setDate] = useState(event?.opens_on ?? '');
   return (
@@ -56,6 +58,9 @@ export function EventFields({ event }: { event?: ExchangeEvent }) {
     </>
   );
 }
+/**
+ * Shows when and where gifts are opened, and lets an admin change it. This never affects the draw.
+ */
 export function EventEditor({ exchange: e }: { exchange: Exchange }) {
   const router = useRouter(),
     action = useAction(),

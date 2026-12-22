@@ -2,6 +2,7 @@
  * Description:  Wrapped gift box that drops in, shakes, and opens to show who the gift is from.
  * Author:       Alex
  * Dependencies: domain/types.ts, components/avatar.tsx, components/decor.tsx
+ * @packageDocumentation
  */
 import type { Face } from '@/domain/types';
 import { Avatar } from '../avatar';

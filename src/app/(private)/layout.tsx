@@ -2,7 +2,7 @@
  * Description:  Layout for signed-in pages that wraps them in the top bar and falling snow.
  * Author:       Alex
  * Dependencies: components/random.ts, components/shell.tsx, server/pages.ts
- * Usage:
+ * @packageDocumentation
  */
 import { newSeed } from '@/components/random';
 import { Shell } from '@/components/shell';

@@ -1,10 +1,11 @@
 /**
- * Description:  Records who gave to whom in a past year. Asks about one person at a time and moves on
- *               to whoever they gave to, so a whole circle is one tap per person. Used only inside
- *               client components.
+ * Description:  Records who gave to whom in a past year. Asks about one person at a time and moves
+ *               on to whoever they gave to, so a whole circle is one tap per person. Used only
+ *               inside client components.
  * Author:       Alex
  * Dependencies: react, domain/types.ts, domain/history.ts, components/avatar.tsx,
  *               components/garland.tsx
+ * @packageDocumentation
  */
 import { useRef, useState } from 'react';
 import type { Face } from '@/domain/types';
@@ -13,7 +14,12 @@ import { Person } from './avatar';
 import { Garland } from './garland';
 /** Above this many choices, a search box shows up. */
 const SEARCH_FROM = 12;
+/** Who each person gave to, by member id. Undefined when it isn't known. */
 export type Gives = Record<string, string | undefined>;
+/**
+ * Asks who gave to whom, one person at a time. Each answer moves on to whoever just received, so a
+ * full circle takes one tap per person.
+ */
 export function MatchBuilder({
   people,
   gives,

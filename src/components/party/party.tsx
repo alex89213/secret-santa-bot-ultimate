@@ -5,6 +5,7 @@
  * Dependencies: react, next, lucide-react, domain/types.ts, domain/draw.ts, components/api.ts,
  *               components/avatar.tsx, components/feedback.tsx, components/garland.tsx,
  *               components/motion.ts, components/party
+ * @packageDocumentation
  */
 'use client';
 import { useEffect, useRef, useState } from 'react';
@@ -23,6 +24,7 @@ import { cheer, land } from './sound';
 import { Wreath, type Guest } from './wreath';
 /** More people than this don't fit on the wreath, so a random few take the places. */
 const PLACES = 24;
+/** Returns a shuffled copy, with every order equally likely. */
 function shuffled<T>(items: T[]): T[] {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i--) {
@@ -32,6 +34,11 @@ function shuffled<T>(items: T[]): T[] {
   return result;
 }
 type Step = 'intro' | 'wreath' | 'box' | 'end';
+/**
+ * Runs the party page: spin the wreath to pick a person, then open their box to see who their gift
+ * is from. The server sends one giver at a time, only when a box is opened. This device remembers
+ * who has had a turn, so a reload picks up where it left off.
+ */
 export function Party({
   exchange,
   people,

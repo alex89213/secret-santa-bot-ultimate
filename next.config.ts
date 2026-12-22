@@ -3,7 +3,7 @@
  *               and security headers.
  * Author:       Alex
  * Dependencies: next
- * Usage:
+ * @packageDocumentation
  */
 import type { NextConfig } from 'next';
 const config: NextConfig = {

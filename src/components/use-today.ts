@@ -2,6 +2,7 @@
  * Description:  React hook that gives the date on the person's own device.
  * Author:       Alex
  * Dependencies: react, domain/event.ts
+ * @packageDocumentation
  */
 'use client';
 import { useSyncExternalStore } from 'react';

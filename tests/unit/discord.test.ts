@@ -3,6 +3,7 @@
  * Author:       Alex
  * Dependencies: vitest, server/discord.ts, server/notifications.ts
  * Usage:        npm test
+ * @packageDocumentation
  */
 import { expect, it, vi } from 'vitest';
 import { DiscordRest, DiscordError, memberAvatar, memberName } from '@/server/discord';

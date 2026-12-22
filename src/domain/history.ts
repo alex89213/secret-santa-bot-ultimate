@@ -1,15 +1,22 @@
 /**
- * Description:  Checks a past year's known matches as they are entered, says whether the year is
- *               complete, partial or has a problem, and lines the matches up into strands.
- * Author:       Alex
- * Dependencies:
- * Usage:
+ * Description: Checks a past year's known matches as they are entered, says whether the year is
+ *              complete, partial or has a problem, and lines the matches up into strands.
+ * Author:      Alex
+ * @packageDocumentation
  */
+/** What's known about a past year. Partial years still count when avoiding repeats. */
 export type PastYearCheck =
   | { state: 'complete'; message: string }
   | { state: 'partial'; message: string; known: number }
   | { state: 'error'; message: string; repeatedRecipients: string[] };
-/** Checks a past year's people and known matches. IDs are member record ids. */
+/**
+ * Checks a past year's people and known matches while they're being entered.
+ *
+ * @param people - Everyone who took part, by member id.
+ * @param gives - Who each person gave to, by member id.
+ * @returns Complete when the matches form one circle through everyone, partial when some are
+ * missing or they form separate circles, or an error that has to be fixed before saving.
+ */
 export function checkPastYear(
   people: { id: string; name: string }[],
   gives: Record<string, string | undefined>,

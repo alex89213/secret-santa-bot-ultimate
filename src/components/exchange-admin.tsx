@@ -3,13 +3,12 @@
  *               locking in, checking matches and sending them.
  * Author:       Alex
  * Dependencies: react, next, domain/types.ts, components/api.ts, components/feedback.tsx,
- *               components/confirm.tsx, components/delete.tsx,
- *               components/chain-inspector.tsx, components/event-editor.tsx,
- *               components/exchange-notifications.tsx,
+ *               components/confirm.tsx, components/delete.tsx, components/chain-inspector.tsx,
+ *               components/event-editor.tsx, components/exchange-notifications.tsx,
  *               components/past-year-editor.tsx, components/wishlist-reminder.tsx,
  *               components/avatar.tsx, components/hat-draw.tsx, components/motion.ts,
  *               domain/draw.ts
- * Usage:
+ * @packageDocumentation
  */
 'use client';
 import { useState, useTransition } from 'react';
@@ -31,6 +30,7 @@ import { PastYearEditor } from './past-year-editor';
 import { WishlistReminder } from './wishlist-reminder';
 const STEPS = ['Pick people', 'Draw names', 'Lock in matches', 'Send matches'];
 const repeatText = (n: number) => (n === 1 ? '1 match repeats' : `${n} matches repeat`);
+/** Gets how many of the steps are finished, which is also the index of the current one. */
 function currentStep(data: ExchangeDetail) {
   const { exchange: e } = data;
   if (e.status !== 'draft') {
@@ -40,6 +40,10 @@ function currentStep(data: ExchangeDetail) {
   if (data.candidate_available) return 2;
   return data.participants.length >= 2 ? 1 : 0;
 }
+/**
+ * Shows everything an admin can do with an exchange, or the past year tools for a past year. Admins
+ * get a summary of the draw here, never the matches.
+ */
 export function ExchangeAdmin({
   data,
   members,
@@ -106,6 +110,10 @@ export function ExchangeAdmin({
     </section>
   );
 }
+/**
+ * Draws names, redraws, and locks in the draw. Locking in sends the time of the draw on screen, so
+ * it fails if someone redrew in the meantime.
+ */
 function DrawCard({ data }: { data: ExchangeDetail }) {
   const router = useRouter(),
     action = useAction();
@@ -205,6 +213,7 @@ function DrawCard({ data }: { data: ExchangeDetail }) {
     </section>
   );
 }
+/** Picks who takes part. Saving a different group clears the current draw. */
 function PeoplePicker({ data, members }: { data: ExchangeDetail; members: Member[] }) {
   const router = useRouter(),
     action = useAction();
@@ -270,6 +279,7 @@ function PeoplePicker({ data, members }: { data: ExchangeDetail; members: Member
     </section>
   );
 }
+/** Marks an exchange as done, once its matches are locked in. */
 function Lifecycle({ exchange: e }: { exchange: Exchange }) {
   const router = useRouter(),
     action = useAction();
@@ -294,6 +304,10 @@ function Lifecycle({ exchange: e }: { exchange: Exchange }) {
     </div>
   );
 }
+/**
+ * Edits or deletes a past year. Its matches are only loaded after the admin confirms, since editing
+ * shows all of them.
+ */
 function PastYearAdmin({
   data,
   members,

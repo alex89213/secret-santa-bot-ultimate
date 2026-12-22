@@ -3,11 +3,12 @@
  *               success state.
  * Author:       Alex
  * Dependencies: react, server/validation.ts
- * Usage:
+ * @packageDocumentation
  */
 'use client';
 import { useState } from 'react';
 import type { Operation } from '@/server/validation';
+/** An error from the server, with the seconds to wait in `retryAfter` when a rate limit was hit. */
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -17,6 +18,15 @@ export class ApiError extends Error {
     super(message);
   }
 }
+/**
+ * Sends one command to `/api/command` and returns its data.
+ *
+ * @param operation - The name of the command.
+ * @param payload - The command's input, checked again on the server.
+ * @param signal - Cancels the request.
+ * @returns The command's result.
+ * @throws {@link ApiError} Thrown when the server refuses the command.
+ */
 export async function api<T = unknown>(
   operation: Operation,
   payload: unknown = {},
@@ -38,6 +48,10 @@ export async function api<T = unknown>(
     );
   return body.data as T;
 }
+/**
+ * Tracks one action at a time for a form or button: whether it's running, and the message to show
+ * after it. `run` returns the action's result, or undefined when it failed.
+ */
 export function useAction() {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
@@ -59,6 +73,7 @@ export function useAction() {
   /** `tell` shows a message that depends on the result. */
   return { busy, error, success, run, tell: setSuccess };
 }
+/** Gets a form's named fields as an object. */
 export function formValues(form: HTMLFormElement) {
   return Object.fromEntries(new FormData(form));
 }

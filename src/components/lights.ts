@@ -3,10 +3,14 @@
  *               always gives the same layout.
  * Author:       Alex
  * Dependencies: components/random.ts
+ * @packageDocumentation
  */
 import { seededRandom } from './random';
 export const BULB_COLORS = ['berry', 'gold', 'pine', 'cream'] as const;
-/** Each design is a body color, a color for the heel and toe, and a knitted pattern. */
+/**
+ * Each design is a body color, a color for the heel and toe, and a knitted pattern. Add a stocking
+ * by adding an entry.
+ */
 export const STOCKINGS = [
   { body: 'berry', patch: 'cream', knit: 'plain' },
   { body: 'pine', patch: 'gold', knit: 'dots' },

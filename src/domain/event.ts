@@ -3,6 +3,7 @@
  *               YYYY-MM-DD text with no time zone, since everyone meets at the same place.
  * Author:       Alex
  * Dependencies: domain/types.ts
+ * @packageDocumentation
  */
 import type { Exchange } from './types';
 export type ExchangeEvent = Pick<Exchange, 'opens_on' | 'opens_at' | 'place'>;

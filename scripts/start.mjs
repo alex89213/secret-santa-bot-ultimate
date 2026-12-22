@@ -1,4 +1,5 @@
 /**
+ * @file
  * Description:  Starts the standalone production server after copying its static files next to it.
  * Author:       Alex
  * Dependencies: node:fs, node:child_process

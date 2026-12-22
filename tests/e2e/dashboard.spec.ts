@@ -3,6 +3,7 @@
  * Author:       Alex
  * Dependencies: @playwright/test, @supabase/supabase-js, pg, node:crypto, node:fs
  * Usage:        npm run test:e2e
+ * @packageDocumentation
  */
 import { test, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';

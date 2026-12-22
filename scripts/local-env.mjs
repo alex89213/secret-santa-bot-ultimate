@@ -1,4 +1,5 @@
 /**
+ * @file
  * Description:  Creates .env.local for the local Supabase stack with a generated cron secret. Never
  *               overwrites an existing file.
  * Author:       Alex

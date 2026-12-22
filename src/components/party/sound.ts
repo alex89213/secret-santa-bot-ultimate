@@ -1,6 +1,7 @@
 /**
- * Description:  Bell sounds for the party page, made in the browser so there are no audio files.
- * Author:       Alex
+ * Description: Bell sounds for the party page, made in the browser so there are no audio files.
+ * Author:      Alex
+ * @packageDocumentation
  */
 let context: AudioContext | null = null;
 /** Plays one bell note. Browsers only allow sound after a click, so failures are ignored. */

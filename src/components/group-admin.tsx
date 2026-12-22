@@ -5,7 +5,7 @@
  *               components/feedback.tsx, components/avatar.tsx, components/delete.tsx,
  *               components/discord-member-picker.tsx, components/event-editor.tsx,
  *               components/past-year-editor.tsx
- * Usage:
+ * @packageDocumentation
  */
 'use client';
 import { useState } from 'react';
@@ -26,6 +26,7 @@ const TABS = [
   { id: 'history', label: 'History' },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
+/** Shows a server's tabs for its admins, plus removing the server for the owner. */
 export function GroupAdmin({
   data,
   owner,
@@ -66,6 +67,7 @@ export function GroupAdmin({
     </>
   );
 }
+/** Lists the server's exchanges, or shows the form for a new one. */
 function Exchanges({ data }: { data: GroupDetail }) {
   const router = useRouter(),
     save = useAction(),
@@ -205,6 +207,9 @@ function Exchanges({ data }: { data: GroupDetail }) {
     </>
   );
 }
+/**
+ * Lists the server's people and adds more from Discord. Only the owner can change who is an admin.
+ */
 function People({ data, owner }: { data: GroupDetail; owner: boolean }) {
   const router = useRouter(),
     save = useAction();
@@ -311,6 +316,7 @@ function People({ data, owner }: { data: GroupDetail; owner: boolean }) {
     </div>
   );
 }
+/** Lists past years, or shows the form for adding one. */
 function History({ data }: { data: GroupDetail }) {
   const [adding, setAdding] = useState(false);
   const past = data.exchanges.filter((e) => e.historical);

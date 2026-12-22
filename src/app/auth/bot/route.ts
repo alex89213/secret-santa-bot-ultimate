@@ -2,12 +2,17 @@
  * Description:  Starts "Add to Discord" by sending the owner to Discord's server picker.
  * Author:       Alex
  * Dependencies: next, node:crypto, server/supabase.ts, server/discord.ts, server/env.ts
+ * @packageDocumentation
  */
 import { NextResponse } from 'next/server';
 import { randomBytes } from 'node:crypto';
 import { actor, operation, AppError } from '@/server/supabase';
 import { DiscordRest } from '@/server/discord';
 import { appUrl, ADD_SERVER_COOKIE } from '@/server/env';
+/**
+ * Sends the owner to Discord to pick a server for the bot. A random `state` is kept in a cookie and
+ * checked when Discord sends them back.
+ */
 export async function GET() {
   try {
     const user = await actor();

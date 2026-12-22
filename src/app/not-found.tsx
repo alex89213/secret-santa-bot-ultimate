@@ -2,7 +2,7 @@
  * Description:  Page shown for missing pages and for pages the person can't access.
  * Author:       Alex
  * Dependencies: next, components/random.ts, components/light-string.tsx
- * Usage:
+ * @packageDocumentation
  */
 import Link from 'next/link';
 import { LightString } from '@/components/light-string';

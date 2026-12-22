@@ -2,10 +2,11 @@
  * Description:  Zod schemas for every command the browser can send.
  * Author:       Alex
  * Dependencies: zod
- * Usage:
+ * @packageDocumentation
  */
 import { z } from 'zod';
 import { CURRENCIES } from '@/domain/money';
+/** Matches a Discord id, which is too long for a number. */
 export const snowflake = z.string().regex(/^[1-9][0-9]{16,19}$/, 'Enter a valid Discord user ID.');
 const uuid = z.uuid(),
   name = z.string().trim().min(1),
@@ -51,6 +52,13 @@ const wishlistInput = z.object({
   ]),
   price: nullableMoney,
 });
+/**
+ * The input for every command the browser may send. A command that isn't listed here is refused, so
+ * database functions meant only for the server can't be reached.
+ *
+ * To add a command, add its schema here, its handler in server/service.ts, and its
+ * `ssbu_<operation>(actor, payload)` function in a new migration.
+ */
 export const inputs = {
   context: z.object({}),
   group: z.object({ group_id }),
@@ -116,6 +124,13 @@ export const inputs = {
 export type Operation = keyof typeof inputs;
 export type Input<K extends Operation> = z.infer<(typeof inputs)[K]>;
 export type Command = { [K in Operation]: { operation: K; payload: Input<K> } }[Operation];
+/**
+ * Checks a request body against the listed commands.
+ *
+ * @param value - The parsed json from the browser.
+ * @returns The command with its cleaned input.
+ * @throws {@link z.ZodError} Thrown if the command is unknown or its input is invalid.
+ */
 export function parseCommand(value: unknown): Command {
   const envelope = z
     .object({

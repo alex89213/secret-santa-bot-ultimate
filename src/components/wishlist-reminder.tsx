@@ -1,10 +1,10 @@
 /**
- * Description:  "Wishlists" card for admins. Shows who in an exchange hasn't added anything to their
- *               wishlist and sends them a reminder DM, at most once an hour.
+ * Description:  "Wishlists" card for admins. Shows who in an exchange hasn't added anything to
+ *               their wishlist and sends them a reminder DM, at most once an hour.
  * Author:       Alex
  * Dependencies: react, next, domain/types.ts, components/api.ts, components/feedback.tsx,
  *               components/confirm.tsx, components/avatar.tsx
- * Usage:
+ * @packageDocumentation
  */
 'use client';
 import { useState } from 'react';

@@ -5,6 +5,7 @@
  * Dependencies: vitest, next, node:crypto, app/api/discord/route.ts, server/questions.ts,
  *               server/discord.ts
  * Usage:        npm test
+ * @packageDocumentation
  */
 import { beforeEach, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';

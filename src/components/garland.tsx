@@ -3,6 +3,7 @@
  *               enter past years and to check a draw. Used only inside client components.
  * Author:       Alex
  * Dependencies: domain/types.ts, components/avatar.tsx
+ * @packageDocumentation
  */
 import type { Face } from '@/domain/types';
 import { Avatar } from './avatar';

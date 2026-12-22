@@ -2,10 +2,15 @@
  * Description:  React hook that slides list items to their new places after the order changes.
  * Author:       Alex
  * Dependencies: react
+ * @packageDocumentation
  */
 'use client';
 import { useLayoutEffect, useRef } from 'react';
-/** Put the returned ref on a list whose items each have a unique `data-slide` attribute. */
+/**
+ * Slides list items to their new places when their order changes.
+ *
+ * @returns A ref for the list, whose items each need a unique `data-slide` attribute.
+ */
 export function useSlide<T extends HTMLElement>() {
   const list = useRef<T>(null),
     tops = useRef(new Map<string, number>());

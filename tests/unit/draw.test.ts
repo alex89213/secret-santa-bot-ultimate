@@ -3,6 +3,7 @@
  * Author:       Alex
  * Dependencies: vitest, domain/draw.ts
  * Usage:        npm test
+ * @packageDocumentation
  */
 import { describe, it, expect } from 'vitest';
 import { generateDraw, validateDraw, restrictedHistory, type HistoryPair } from '@/domain/draw';

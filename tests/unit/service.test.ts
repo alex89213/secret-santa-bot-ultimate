@@ -3,6 +3,7 @@
  * Author:       Alex
  * Dependencies: vitest, @supabase/supabase-js, server/service.ts
  * Usage:        npm test
+ * @packageDocumentation
  */
 import { it, expect, vi, beforeEach } from 'vitest';
 import type { User } from '@supabase/supabase-js';

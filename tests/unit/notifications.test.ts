@@ -3,6 +3,7 @@
  * Author:       Alex
  * Dependencies: vitest, server/notifications.ts, server/discord.ts
  * Usage:        npm test
+ * @packageDocumentation
  */
 import { it, expect, vi, beforeEach } from 'vitest';
 const rpc = vi.hoisted(() => vi.fn());

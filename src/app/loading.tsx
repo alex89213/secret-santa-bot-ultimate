@@ -1,8 +1,7 @@
 /**
- * Description:  Loading message shown while a page loads.
- * Author:       Alex
- * Dependencies:
- * Usage:
+ * Description: Loading message shown while a page loads.
+ * Author:      Alex
+ * @packageDocumentation
  */
 export default function Loading() {
   return (

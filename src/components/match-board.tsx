@@ -6,6 +6,7 @@
  * Dependencies: react, domain/types.ts, domain/event.ts, components/api.ts,
  *               components/feedback.tsx, components/gift-tag.tsx, components/letter.tsx,
  *               components/use-today.ts
+ * @packageDocumentation
  */
 'use client';
 import { useState } from 'react';
@@ -16,6 +17,10 @@ import { Feedback } from './feedback';
 import { GiftTag } from './gift-tag';
 import { Letter } from './letter';
 import { useToday } from './use-today';
+/**
+ * Shows a giver's match: the gift tag, the letter and a to-do list. While the tag is face down,
+ * nothing here says who the recipient is. What the giver picks is never shown to anyone else.
+ */
 export function MatchBoard({
   data,
   recipient,

@@ -5,6 +5,7 @@
  * Dependencies: next, zod, server/body.ts, server/interactions.ts, server/questions.ts,
  *               server/supabase.ts, server/notifications.ts
  * Usage:        Set as the application's Interactions Endpoint URL, which the Servers page does
+ * @packageDocumentation
  */
 import { after, NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -41,6 +42,10 @@ const reply = (type: number, data?: unknown) => NextResponse.json({ type, data }
 /** Replies with a message only the person who pressed the button can see. */
 const note = (content: string) => reply(MESSAGE, { content, flags: 64 });
 const CLOSED = 'That question isn’t open anymore.';
+/**
+ * Answers Discord's check of this address, opens the answer pop-up, and saves the answer. A
+ * question that belongs to someone else gets the same reply as one that doesn't exist.
+ */
 export async function POST(request: NextRequest) {
   let body: string;
   try {

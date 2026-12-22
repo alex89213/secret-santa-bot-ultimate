@@ -2,6 +2,7 @@
  * Description:  Calendar page with the days left until gifts are opened, and where.
  * Author:       Alex
  * Dependencies: react, domain/event.ts, components/use-today.ts
+ * @packageDocumentation
  */
 'use client';
 import { calendarPage, countdown, whenAndWhere, type ExchangeEvent } from '@/domain/event';
