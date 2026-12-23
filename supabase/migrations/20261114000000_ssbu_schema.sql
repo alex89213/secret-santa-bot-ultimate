@@ -129,10 +129,10 @@ create index ssbu_history_group_idx on public.ssbu_historical_assignments(group_
 create index ssbu_history_giver_idx on public.ssbu_historical_assignments(giver, group_id);
 create index ssbu_history_recipient_idx on public.ssbu_historical_assignments(recipient, group_id);
 
--- wishlists belong to a Discord account and are shared across every group
+-- wishlists belong to a person's place in a server, so each server has its own
 create table public.ssbu_wishlist_items (
   id uuid primary key default gen_random_uuid(),
-  discord_id text not null check (discord_id ~ '^[1-9][0-9]{16,19}$'),
+  member_id uuid not null references public.ssbu_group_members(id) on delete cascade,
   title text not null check (length(title) between 1 and 120),
   description text not null default '' check (length(description) <= 2000),
   url text check (length(url) <= 2048 and url ~ '^https?://'),
@@ -141,7 +141,7 @@ create table public.ssbu_wishlist_items (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-create index ssbu_wishlist_position_idx on public.ssbu_wishlist_items(discord_id, position);
+create index ssbu_wishlist_position_idx on public.ssbu_wishlist_items(member_id, position);
 
 -- what a giver has done so far, visible to nobody else
 create table public.ssbu_gift_plans (
@@ -258,18 +258,18 @@ language sql stable security definer set search_path = '' as $$
     where group_id = gid and discord_id = ssbu_private.discord_id(uid) and active and role = 'admin')
 $$;
 
--- people can read their own wishlist and the wishlist of whoever they are giving to
-create function ssbu_private.can_read_wishlist(did text, uid uuid) returns boolean
+-- people can read their own wishlists and the wishlist of whoever they are giving to
+create function ssbu_private.can_read_wishlist(mid uuid, uid uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select (did = ssbu_private.discord_id(uid) and (ssbu_private.is_owner(uid)
-      or exists (select 1 from public.ssbu_group_members where discord_id = did and active)))
+  select exists (
+      select 1 from public.ssbu_group_members m
+      where m.id = mid and m.discord_id = ssbu_private.discord_id(uid) and m.active)
     or exists (
       select 1 from public.ssbu_assignments a
       join public.ssbu_exchanges e on e.id = a.exchange_id
       join public.ssbu_group_members g on g.id = a.giver
-      join public.ssbu_group_members r on r.id = a.recipient
-      where g.discord_id = ssbu_private.discord_id(uid) and g.active and r.discord_id = did
-        and e.status in ('finalized', 'completed') and ssbu_private.is_member(e.group_id, uid))
+      where a.recipient = mid and g.discord_id = ssbu_private.discord_id(uid) and g.active
+        and e.status in ('finalized', 'completed'))
 $$;
 
 create function ssbu_private.require_actor(actor uuid) returns text
@@ -324,17 +324,16 @@ begin
   return gid;
 end $$;
 
--- wishlists are open to the owner and anyone active in at least one group
-create function ssbu_private.require_wishlist_owner(actor uuid) returns text
+-- finds the actor's place in a server. the owner needs one too, since a wishlist is only for people
+-- who can be drawn
+create function ssbu_private.require_wishlist_owner(gid uuid, actor uuid) returns uuid
 language plpgsql stable set search_path = '' as $$
-declare did text;
+declare did text; mid uuid;
 begin
-  did := ssbu_private.require_actor(actor);
-  if not ssbu_private.is_owner(actor)
-     and not exists (select 1 from public.ssbu_group_members where discord_id = did and active) then
-    raise exception 'Group membership required' using errcode = '42501';
-  end if;
-  return did;
+  did := ssbu_private.require_member(gid, actor);
+  select id into mid from public.ssbu_group_members where group_id = gid and discord_id = did and active;
+  if mid is null then raise exception 'You''re not in this server''s people list' using errcode = '42501'; end if;
+  return mid;
 end $$;
 
 -- finds the match where the actor is the giver, once matches are locked in
@@ -363,10 +362,10 @@ language sql stable set search_path = '' as $$
   select coalesce(m.avatar, (select p.avatar from public.ssbu_profiles p where p.discord_id = m.discord_id))
 $$;
 
-create function ssbu_private.wishlist_items(did text) returns jsonb
+create function ssbu_private.wishlist_items(mid uuid) returns jsonb
 language sql stable set search_path = '' as $$
-  select coalesce(jsonb_agg(to_jsonb(w) - 'discord_id' order by w.position, w.created_at, w.id), '[]'::jsonb)
-  from public.ssbu_wishlist_items w where w.discord_id = did
+  select coalesce(jsonb_agg(to_jsonb(w) - 'member_id' order by w.position, w.created_at, w.id), '[]'::jsonb)
+  from public.ssbu_wishlist_items w where w.member_id = mid
 $$;
 
 -- ordering key for a past year placed right after `after_id`, or first when it is null
@@ -521,7 +520,7 @@ language sql stable set search_path = '' as $$
   select m.* from public.ssbu_exchange_participants p
   join public.ssbu_group_members m on m.id = p.member_id
   where p.exchange_id = eid and m.active and m.discord_id is not null
-    and not exists (select 1 from public.ssbu_wishlist_items w where w.discord_id = m.discord_id)
+    and not exists (select 1 from public.ssbu_wishlist_items w where w.member_id = m.id)
 $$;
 
 -- ---------------------------------------------------------------------------------------------
@@ -574,7 +573,7 @@ create policy ssbu_assignments_own on public.ssbu_assignments for select to auth
 );
 -- past-year matches and draft candidates have no select policy, even for admins
 create policy ssbu_wishlists_recipient on public.ssbu_wishlist_items for select to authenticated
-  using (ssbu_private.can_read_wishlist(discord_id, (select auth.uid())));
+  using (ssbu_private.can_read_wishlist(member_id, (select auth.uid())));
 create policy ssbu_reports_admin on public.ssbu_draw_reports for select to authenticated
   using (exists (select 1 from public.ssbu_exchanges e
     where e.id = exchange_id and ssbu_private.is_admin(e.group_id, (select auth.uid()))));
@@ -587,7 +586,8 @@ create policy ssbu_notifications_admin on public.ssbu_notification_deliveries fo
 -- every function checks the actor itself and is callable only by the service role
 -- ---------------------------------------------------------------------------------------------
 
--- saves the cosmetic display name and avatar and returns the actor's groups and exchanges
+-- saves the cosmetic display name and avatar and returns the actor's groups and exchanges.
+-- own_member_id is null for an owner who isn't in the server
 create function public.ssbu_context(actor uuid, payload jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare did text; name text; pic text := payload->>'avatar';
@@ -605,6 +605,8 @@ begin
     'groups', coalesce((
       select jsonb_agg(jsonb_build_object(
         'id', g.id, 'name', g.name, 'guild_id', g.guild_id, 'admin', ssbu_private.is_admin(g.id, actor),
+        'own_member_id', (select m.id from public.ssbu_group_members m
+                          where m.group_id = g.id and m.discord_id = did and m.active),
         'member_count', (select count(*) from public.ssbu_group_members m where m.group_id = g.id and m.active),
         'exchanges', coalesce((select jsonb_agg(to_jsonb(x) order by x.sequence desc)
                                from public.ssbu_exchanges x where x.group_id = g.id), '[]'::jsonb))
@@ -674,61 +676,62 @@ end $$;
 create function public.ssbu_wishlist(actor uuid, payload jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
-  return ssbu_private.wishlist_items(ssbu_private.require_wishlist_owner(actor));
+  return ssbu_private.wishlist_items(
+    ssbu_private.require_wishlist_owner((payload->>'group_id')::uuid, actor));
 end $$;
 
 -- updates an item when payload has an id, otherwise adds a new item at the end of the list
 create function public.ssbu_wishlist_save(actor uuid, payload jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare did text; changed int;
+declare mid uuid; changed int;
 begin
-  did := ssbu_private.require_wishlist_owner(actor);
+  mid := ssbu_private.require_wishlist_owner((payload->>'group_id')::uuid, actor);
   if payload ? 'id' then
     update public.ssbu_wishlist_items set title = payload->>'title', description = coalesce(payload->>'description', ''),
       url = nullif(payload->>'url', ''), price = (payload->>'price')::numeric, updated_at = now()
-      where id = (payload->>'id')::uuid and discord_id = did;
+      where id = (payload->>'id')::uuid and member_id = mid;
     get diagnostics changed = row_count;
     if changed <> 1 then raise exception 'Wishlist item not found' using errcode = '42501'; end if;
   else
-    -- lock the person's profile so two adds can't take the same position
-    perform 1 from public.ssbu_profiles where discord_id = did for update;
-    if (select count(*) from public.ssbu_wishlist_items where discord_id = did) >= 100 then
+    -- lock the person's place in the server so two adds can't take the same position
+    perform 1 from public.ssbu_group_members where id = mid for update;
+    if (select count(*) from public.ssbu_wishlist_items where member_id = mid) >= 100 then
       raise exception 'Wishlist limit reached';
     end if;
-    insert into public.ssbu_wishlist_items(discord_id, title, description, url, price, position)
-      values (did, payload->>'title', coalesce(payload->>'description', ''), nullif(payload->>'url', ''),
+    insert into public.ssbu_wishlist_items(member_id, title, description, url, price, position)
+      values (mid, payload->>'title', coalesce(payload->>'description', ''), nullif(payload->>'url', ''),
         (payload->>'price')::numeric,
-        coalesce((select max(position) from public.ssbu_wishlist_items where discord_id = did), 0) + 1);
+        coalesce((select max(position) from public.ssbu_wishlist_items where member_id = mid), 0) + 1);
   end if;
-  return ssbu_private.wishlist_items(did);
+  return ssbu_private.wishlist_items(mid);
 end $$;
 
 create function public.ssbu_wishlist_delete(actor uuid, payload jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare did text;
+declare mid uuid;
 begin
-  did := ssbu_private.require_wishlist_owner(actor);
-  delete from public.ssbu_wishlist_items where id = (payload->>'id')::uuid and discord_id = did;
-  return ssbu_private.wishlist_items(did);
+  mid := ssbu_private.require_wishlist_owner((payload->>'group_id')::uuid, actor);
+  delete from public.ssbu_wishlist_items where id = (payload->>'id')::uuid and member_id = mid;
+  return ssbu_private.wishlist_items(mid);
 end $$;
 
 -- `ids` must list every one of the person's items exactly once, in the new order
 create function public.ssbu_wishlist_reorder(actor uuid, payload jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare did text; n int;
+declare mid uuid; n int;
 begin
-  did := ssbu_private.require_wishlist_owner(actor);
+  mid := ssbu_private.require_wishlist_owner((payload->>'group_id')::uuid, actor);
   n := jsonb_array_length(payload->'ids');
-  if n <> (select count(*) from public.ssbu_wishlist_items where discord_id = did)
+  if n <> (select count(*) from public.ssbu_wishlist_items where member_id = mid)
      or n <> (select count(distinct value) from jsonb_array_elements_text(payload->'ids'))
      or exists (select 1 from jsonb_array_elements_text(payload->'ids') ids(id)
-                where not exists (select 1 from public.ssbu_wishlist_items w where w.id = ids.id::uuid and w.discord_id = did)) then
+                where not exists (select 1 from public.ssbu_wishlist_items w where w.id = ids.id::uuid and w.member_id = mid)) then
     raise exception 'The wishlist changed. Refresh and try again';
   end if;
   update public.ssbu_wishlist_items w set position = o.place, updated_at = now()
     from jsonb_array_elements_text(payload->'ids') with ordinality o(id, place)
-    where w.id = o.id::uuid and w.discord_id = did;
-  return ssbu_private.wishlist_items(did);
+    where w.id = o.id::uuid and w.member_id = mid;
+  return ssbu_private.wishlist_items(mid);
 end $$;
 
 create function public.ssbu_group(actor uuid, payload jsonb default '{}') returns jsonb
@@ -762,7 +765,7 @@ begin
     join public.ssbu_group_members m on m.id = p.member_id
     where p.exchange_id = eid and m.discord_id = did and m.active;
   select jsonb_build_object('id', r.id, 'display_name', r.display_name, 'avatar', ssbu_private.member_avatar(r),
-      'wishlist', ssbu_private.wishlist_items(r.discord_id))
+      'wishlist', ssbu_private.wishlist_items(r.id))
     into recipient
     from public.ssbu_assignments a join public.ssbu_group_members r on r.id = a.recipient
     where a.exchange_id = eid and a.giver = ownmid and e.status in ('finalized', 'completed');
@@ -797,8 +800,7 @@ declare a public.ssbu_assignments; wish uuid := (payload->>'wish_id')::uuid;
 begin
   a := ssbu_private.own_match((payload->>'exchange_id')::uuid, actor);
   if wish is not null and not exists (
-      select 1 from public.ssbu_wishlist_items w join public.ssbu_group_members r on r.discord_id = w.discord_id
-      where w.id = wish and r.id = a.recipient) then
+      select 1 from public.ssbu_wishlist_items w where w.id = wish and w.member_id = a.recipient) then
     raise exception 'That wish isn''t on the list anymore. Refresh the page';
   end if;
   insert into public.ssbu_gift_plans(exchange_id, giver, wish_id, picked, wrapped)
@@ -1354,7 +1356,7 @@ begin
           'id', m.id,
           'display_name', m.display_name,
           'avatar', ssbu_private.member_avatar(m),
-          'has_wishes', exists (select 1 from public.ssbu_wishlist_items w where w.discord_id = m.discord_id))
+          'has_wishes', exists (select 1 from public.ssbu_wishlist_items w where w.member_id = m.id))
         order by lower(m.display_name))
       from public.ssbu_exchange_participants p
       join public.ssbu_group_members m on m.id = p.member_id
@@ -1389,7 +1391,8 @@ begin
     into people
     from ssbu_private.empty_wishlists(eid) m join claimed c on c.key = ssbu_private.reminder_key(eid, m.id);
   if people is null then raise exception 'A reminder was sent less than an hour ago. Try again later'; end if;
-  return jsonb_build_object('exchange', jsonb_build_object('id', e.id, 'name', e.name), 'people', people);
+  return jsonb_build_object('people', people,
+    'exchange', jsonb_build_object('id', e.id, 'name', e.name, 'group_id', gid));
 end $$;
 
 -- lets people the round never got to be reminded again right away
@@ -1411,7 +1414,7 @@ end $$;
 revoke all on all functions in schema ssbu_private from public, anon, authenticated;
 grant execute on function ssbu_private.discord_id(uuid), ssbu_private.is_owner(uuid),
   ssbu_private.is_member(uuid, uuid), ssbu_private.is_admin(uuid, uuid),
-  ssbu_private.can_read_wishlist(text, uuid) to authenticated, service_role;
+  ssbu_private.can_read_wishlist(uuid, uuid) to authenticated, service_role;
 
 -- new functions are executable by everyone by default, so lock each one down to the server
 do $$
