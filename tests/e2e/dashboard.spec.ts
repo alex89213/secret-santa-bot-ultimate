@@ -557,6 +557,10 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await page.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole('heading', { name: 'Winter Exchange 2026' })).toBeVisible();
+  // everyone in the exchange should be standing on the mountain
+  const mountain = page.locator('.mountain');
+  await expect(mountain.getByRole('listitem')).toHaveCount(4);
+  await expect(page.getByRole('button', { name: /^Show all/ })).toBeHidden();
   await expect(page.getByText(/days until gifts$/)).toBeVisible();
   // the tag turned over earlier should still be face up
   await expect(page.getByRole('button', { name: /^You’re giving to/ })).toBeVisible();

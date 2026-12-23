@@ -1,0 +1,224 @@
+/**
+ * Description:  Lays out a random snowy mountain with a spot for each person. It keeps going
+ *               downhill, so it fits any number of them. The same seed always gives the same
+ *               mountain.
+ * Author:       Alex
+ * Dependencies: components/random.ts
+ * @packageDocumentation
+ */
+import { seededRandom } from './random';
+type Point = { x: number; y: number };
+/** Where something stands on the ground, and how big it is. */
+type Spot = Point & { size: number };
+/** Half the width something takes, then the room above and below the ground, at full size. */
+const ROOM = {
+  tree: [17, 58, 4],
+  cabin: [44, 62, 6],
+  pond: [52, 16, 18],
+} as const;
+export type Sight = Spot & { kind: keyof typeof ROOM };
+/** Room one snowman takes at full size. The name below it is always the same size. */
+const SNOWMAN = { half: 51, height: 150, name: 42 };
+/** How far apart the corners on the mountain's sides are. */
+const STEP = 62;
+/** How many places each person picks from. More places pack tighter but take longer. */
+const IDEAS = 22;
+/**
+ * Scatters people from the summit down, then fills the gaps with trees, cabins and ponds.
+ *
+ * @param seed - Picks the mountain. Use something that stays the same for an exchange.
+ * @param people - How many people to place, with no upper limit.
+ * @param width - Room for the people, in pixels. The mountain itself gets wider than that.
+ * @param size - Size of the snowmen on the lower slopes, where 1 is full size.
+ * @returns A spot for each person from the summit down, everything around them and the height.
+ */
+export function buildMountain({
+  seed,
+  people,
+  width,
+  size = 1,
+}: {
+  seed: number;
+  people: number;
+  width: number;
+  size?: number;
+}) {
+  const random = seededRandom(seed);
+  const between = (min: number, max: number) => min + random() * (max - min);
+  const middle = width / 2,
+    summit = size * 0.78,
+    top = SNOWMAN.height * summit + 8,
+    slope = Math.max(300, Math.min(width * 0.62, 460));
+  // people get bigger on the way down, up to full size
+  const sizeAt = (y: number) => summit + (size - summit) * Math.min(1, (y - top) / slope);
+
+  const bumps = seededRandom(seed + 1),
+    sides: { left: number[]; right: number[] } = { left: [], right: [] };
+  /** Gets where a side of the mountain is at a height. */
+  const edge = (side: 'left' | 'right', y: number) => {
+    const at = Math.max(0, (y - top) / STEP),
+      i = Math.floor(at);
+    while (sides.left.length < i + 2) {
+      const n = sides.left.length,
+        half = width * 0.53 * Math.max(0.03, (n * STEP) / slope) ** 0.7;
+      const bumpy = () => half * (n ? 1 + (bumps() - 0.5) * 0.1 : 1);
+      sides.left.push(middle - bumpy());
+      sides.right.push(middle + bumpy());
+    }
+    const corners = sides[side];
+    return corners[i] + (corners[i + 1] - corners[i]) * (at - i);
+  };
+
+  const clash = (a: Spot, b: Spot) => {
+    const [upper, lower] = a.y < b.y ? [a, b] : [b, a];
+    return (
+      Math.abs(a.x - b.x) < SNOWMAN.half * (a.size + b.size) &&
+      lower.y - upper.y < SNOWMAN.height * lower.size + SNOWMAN.name
+    );
+  };
+  const spots: Spot[] = people > 0 ? [{ x: middle, y: top, size: summit }] : [];
+  while (spots.length < people) {
+    // look for gaps in the last few rows, everything higher up is full
+    const start = Math.max(top + 70, Math.max(...spots.map((s) => s.y)) - 330 * size);
+    const near = spots.filter((s) => s.y > start - 220 * size);
+    let best: Spot | null = null,
+      bestScore = Infinity;
+    for (let idea = 0; idea < IDEAS; idea++) {
+      const x = between(SNOWMAN.half * size, width - SNOWMAN.half * size);
+      const put = (y: number): Spot => ({ x, y, size: sizeAt(y) });
+      const works = (s: Spot) =>
+        s.x > edge('left', s.y) + 30 * s.size &&
+        s.x < edge('right', s.y) - 30 * s.size &&
+        near.every((other) => !clash(other, s));
+      // slide downhill until there's room, then a little more so nobody lines up
+      let y = start;
+      while (!works(put(y))) y += 9;
+      const spot = put(y + between(0, 34) * size),
+        score = spot.y + between(0, 50);
+      if (score < bestScore && works(spot)) [best, bestScore] = [spot, score];
+    }
+    if (best) spots.push(best);
+  }
+  spots.sort((a, b) => a.y - b.y);
+  const height = Math.ceil(Math.max(top + slope, ...spots.map((s) => s.y + SNOWMAN.name)) + 60);
+
+  const sights: Sight[] = [];
+  const free = (s: Sight) => {
+    const [half, above, below] = ROOM[s.kind].map((n) => n * s.size);
+    return (
+      s.x - half > edge('left', s.y) &&
+      s.x + half < edge('right', s.y) &&
+      spots.every(
+        (p) =>
+          Math.abs(p.x - s.x) > 50 * p.size + half ||
+          s.y + below < p.y - SNOWMAN.height * p.size ||
+          s.y - above > p.y + SNOWMAN.name,
+      ) &&
+      sights.every((o) => {
+        const [otherHalf, otherAbove, otherBelow] = ROOM[o.kind].map((n) => n * o.size);
+        return (
+          Math.abs(o.x - s.x) > half + otherHalf + 4 ||
+          s.y + below < o.y - otherAbove ||
+          s.y - above > o.y + otherBelow
+        );
+      })
+    );
+  };
+  const scatter = (kind: Sight['kind'], count: number, from: number, beside = 0) => {
+    // give up after a while, a packed mountain may not have room for all of them
+    for (let tries = count * 40; tries > 0 && count > 0; tries--) {
+      const y = between(from, height - 44);
+      const x = between(-beside, width + beside);
+      const sight = { kind, x, y, size: sizeAt(y) * between(0.8, 1.15) };
+      if (!free(sight)) continue;
+      sights.push(sight);
+      count--;
+    }
+  };
+  const area = (width * height) / 100_000;
+  // the big ones go first, while there's still room
+  scatter('cabin', Math.ceil(area / 6), top + slope * 0.6);
+  scatter('pond', Math.ceil(area / 7), top + slope * 0.6);
+  scatter('tree', Math.ceil(area * 3.4), top + 50);
+  // wide screens show more of the mountain than the part with people on it
+  if (width > 900) scatter('tree', Math.ceil(area * 1.6), top + 50, width * 0.4);
+  sights.sort((a, b) => a.y - b.y);
+
+  // rolling hills down the slope, each one in front of the last
+  const hills: Point[][] = [];
+  for (let y = top + slope * 0.72; y < height - 60; y += between(170, 270)) {
+    const [tall, small] = [between(14, 34), between(6, 14)],
+      [long, short] = [between(0.9, 1.6), between(2.2, 3.4)],
+      [shift, wobble] = [between(0, 6.3), between(0, 6.3)];
+    hills.push(
+      Array.from({ length: 61 }, (_, i) => {
+        const t = -1 + i / 20;
+        return {
+          x: t * width,
+          y:
+            y +
+            tall * Math.sin(t * 6.28 * long + shift) +
+            small * Math.sin(t * 6.28 * short + wobble),
+        };
+      }),
+    );
+  }
+
+  const down = Array.from(
+    { length: Math.ceil((height - 24 - top) / STEP) },
+    (_, i) => top + i * STEP,
+  );
+  const left = down.map((y) => ({ x: edge('left', y), y })),
+    right = down.map((y) => ({ x: edge('right', y), y }));
+  // ends in a snowdrift that tapers off at both sides
+  const from = right.at(-1)!.x,
+    to = left.at(-1)!.x,
+    bend = between(0, 6.3);
+  const drift = Array.from({ length: 41 }, (_, i) => {
+    const t = i / 40,
+      swell = Math.sin(Math.PI * t);
+    return {
+      x: from + (to - from) * t,
+      // starts level with the last corner of the side it meets
+      y:
+        down.at(-1)! +
+        (height - 26 - down.at(-1)!) * Math.min(1, swell * 3) +
+        18 * swell ** 0.5 +
+        5 * swell * Math.sin(t * 17 + bend),
+    };
+  });
+  // bright snow on the peak, with a jagged lower edge, and one side of the peak in the shade
+  const line = top + 104,
+    [start, end] = [edge('left', line), edge('right', line)];
+  const jagged = [
+    [1, 0],
+    [0.86, 16],
+    [0.72, -8],
+    [0.56, 32],
+    [0.42, -10],
+    [0.26, 24],
+    [0.14, -14],
+    [0, 0],
+  ].map(([t, drop]) => ({ x: start + (end - start) * t, y: line + drop }));
+  const peak = (side: Point[]) => side.filter((p) => p.y < line);
+  return {
+    spots,
+    sights,
+    hills,
+    outline: [...[...left].reverse(), ...right, ...drift],
+    cap: [...peak(left).reverse(), ...peak(right), ...jagged],
+    shade: [
+      { x: middle + 6, y: top },
+      { x: middle + 26, y: top + 90 },
+      { x: middle - 12, y: top + 170 },
+      { x: middle + 40, y: top + 260 },
+      { x: end + 20, y: top + 150 },
+      ...peak(right).reverse(),
+    ],
+    height,
+    /** Checks if a name this wide under a snowman stays on the snow. */
+    onSnow: (spot: Spot, nameWidth: number) =>
+      spot.x - nameWidth / 2 > edge('left', spot.y + 6) &&
+      spot.x + nameWidth / 2 < edge('right', spot.y + 6),
+  };
+}

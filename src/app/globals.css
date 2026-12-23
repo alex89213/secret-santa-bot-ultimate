@@ -44,6 +44,13 @@
   --ink-red: #a92f28;
   --paper: #e6d9bf;
   --paper-line: #c9b993;
+  --drift: #d3e0e0;
+  --drift-shaded: #adc4c7;
+  --drift-bright: #f4f8f7;
+  --drift-white: #ffffff;
+  --drift-line: #86a3a3;
+  --drift-shadow: #4f7178;
+  --ice: #7fb0bf;
   --spring: cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 
@@ -362,6 +369,8 @@ p {
 .app-main {
   position: relative;
   flex: 1;
+  /* the mountain on Home is wider than the page */
+  overflow-x: clip;
 }
 .page {
   position: relative;
@@ -1875,53 +1884,290 @@ textarea {
   }
 }
 
-/* ---------- Stocking shelf ---------- */
-.shelf {
-  --row: 160px;
-  list-style: none;
-  margin: 12px 0 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-  grid-auto-rows: var(--row);
-  background: repeating-linear-gradient(var(--trunk) 0 12px, transparent 12px var(--row));
-}
-.shelf li {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 2px;
+/* ---------- Snowy mountain ---------- */
+.whos-in {
+  container: whos-in / inline-size;
   min-width: 0;
-  padding: 0 4px;
-  text-align: center;
 }
-.shelf-stocking {
+.mountain {
   position: relative;
-  width: 60px;
-  height: 112px;
+  height: var(--phone-height);
+  margin-top: 12px;
 }
-.shelf-stocking .avatar {
-  --avatar: 38px;
+/* fades out the end of a tall mountain until it's opened */
+.mountain::after {
+  content: '';
+  display: none;
   position: absolute;
-  top: 15px;
-  left: 1px;
-}
-.shelf-stocking svg {
-  position: absolute;
-  left: 0;
+  left: 50%;
   bottom: 0;
-  width: 58px;
+  width: 100vw;
+  height: 150px;
+  transform: translateX(-50%);
+  background: linear-gradient(transparent, var(--bg));
 }
-.shelf .name {
+.mountain svg {
+  overflow: visible;
+}
+.scenery,
+.drawings {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.scenery {
+  width: 100%;
+}
+.scenery:not(.on-phone) {
+  display: none;
+}
+.mountain .stop-light {
+  stop-color: var(--drift);
+}
+.mountain .stop-shaded {
+  stop-color: var(--drift-shaded);
+}
+.mountain .stop-bright {
+  stop-color: var(--drift-bright);
+}
+.snowcap {
+  fill: var(--drift-bright);
+}
+.shade {
+  fill: var(--drift-shadow);
+  opacity: 0.22;
+}
+.ridge {
+  fill: none;
+  stroke: var(--drift-white);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+.snow {
+  fill: var(--drift-white);
+}
+.outlined {
+  stroke: var(--drift-line);
+  stroke-width: 1.6;
+}
+.snow-shade {
+  fill: var(--drift-shaded);
+  opacity: 0.6;
+}
+.shadow {
+  fill: var(--drift-shadow);
+  opacity: 0.36;
+}
+.twig {
+  fill: none;
+  stroke: var(--trunk);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.mountain .button {
+  fill: var(--ink);
+}
+.scarf {
+  fill: var(--scarf);
+}
+.scarf-end {
+  fill: color-mix(in srgb, var(--scarf) 78%, var(--ink));
+}
+.scarf-red {
+  --scarf: var(--berry);
+}
+.scarf-green {
+  --scarf: var(--pine);
+}
+.scarf-gold {
+  --scarf: var(--gold);
+}
+.hat-fold {
+  fill: none;
+  stroke: var(--ink-red);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.log {
+  fill: color-mix(in srgb, var(--trunk) 75%, var(--ink));
+}
+.log-line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--trunk) 75%, var(--ink));
+  stroke-width: 1.8;
+}
+.door {
+  fill: var(--ink-red);
+}
+.ice {
+  fill: var(--ice);
+}
+.ice-shine {
+  stroke: var(--drift-white);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.mountain ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+/* each person carries a spot for every layout, and stands on it with their feet */
+.mountain li {
+  --size: var(--phone-size);
+  position: absolute;
+  left: var(--phone-x);
+  top: var(--phone-y);
+  width: calc(102px * var(--size));
+  transform: translateX(-50%);
+  text-align: center;
+  color: var(--ink);
+}
+.snowman {
+  position: relative;
+  display: block;
+  height: calc(146px * var(--size));
+  margin-top: calc(-139px * var(--size));
+}
+.snowman svg {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: calc(104px * var(--size));
+  height: 100%;
+  transform: translateX(-50%);
+}
+.snowman .avatar {
+  --avatar: calc(46px * var(--size));
+  position: absolute;
+  top: calc(30px * var(--size));
+  left: calc(50% - var(--avatar) / 2);
+}
+.mountain .name {
   max-width: 100%;
-  font-size: 13.5px;
-  font-weight: 500;
-  line-height: 1.2;
+  padding: 0 2px;
+  border-radius: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
   overflow-wrap: anywhere;
-  display: -webkit-box;
+  display: -webkit-inline-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
+}
+/* the summit is the smallest spot, but nobody else's name is beside it */
+.mountain li:first-child .name {
+  max-width: calc(100% + 20px);
+  margin: 0 -10px;
+}
+.mountain-snow {
+  --snow: var(--drift-white);
+  --snow-edge: var(--drift-line);
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 100vw;
+  height: min(100%, 900px);
+  transform: translateX(-50%);
+  pointer-events: none;
+  mask: linear-gradient(transparent, black 60px 75%, transparent);
+}
+.app-main .mountain-snow .snowfall {
+  opacity: 0.9;
+}
+.show-more {
+  display: none;
+  margin: 14px auto 0;
+}
+@container whos-in (max-width: 599.98px) {
+  .tagged-phone .name {
+    background: var(--paper);
+  }
+  .long-phone + .show-more {
+    display: flex;
+  }
+  .long-phone:not(.open) {
+    height: var(--phone-cut);
+    /* cut the bottom only, the sides go past the page */
+    overflow-y: clip;
+  }
+  .long-phone:not(.open)::after {
+    display: block;
+  }
+}
+/* the smallest phones are narrower than the layout, so everyone shrinks to keep their distance */
+@container whos-in (max-width: 329.98px) {
+  .mountain li {
+    --size: calc(var(--phone-size) * 0.84);
+  }
+  .mountain .name {
+    font-size: 11.5px;
+  }
+}
+@container whos-in (min-width: 600px) {
+  .mountain .name {
+    padding: 0 4px;
+    font-size: 14px;
+  }
+}
+@container whos-in (min-width: 600px) and (max-width: 959.98px) {
+  .mountain {
+    height: var(--tablet-height);
+  }
+  .mountain li {
+    --size: var(--tablet-size);
+    left: var(--tablet-x);
+    top: var(--tablet-y);
+  }
+  .scenery.on-phone {
+    display: none;
+  }
+  .scenery.on-tablet {
+    display: block;
+  }
+  .tagged-tablet .name {
+    background: var(--paper);
+  }
+  .long-tablet + .show-more {
+    display: flex;
+  }
+  .long-tablet:not(.open) {
+    height: var(--tablet-cut);
+    overflow-y: clip;
+  }
+  .long-tablet:not(.open)::after {
+    display: block;
+  }
+}
+@container whos-in (min-width: 960px) {
+  .mountain {
+    height: var(--desktop-height);
+  }
+  .mountain li {
+    --size: var(--desktop-size);
+    left: var(--desktop-x);
+    top: var(--desktop-y);
+  }
+  .scenery.on-phone {
+    display: none;
+  }
+  .scenery.on-desktop {
+    display: block;
+  }
+  .tagged-desktop .name {
+    background: var(--paper);
+  }
+  .long-desktop + .show-more {
+    display: flex;
+  }
+  .long-desktop:not(.open) {
+    height: var(--desktop-cut);
+    overflow-y: clip;
+  }
+  .long-desktop:not(.open)::after {
+    display: block;
+  }
 }
 
 /* ---------- Questions for the person ---------- */
@@ -2644,9 +2890,6 @@ textarea {
   }
   .choose > :only-child {
     justify-self: end;
-  }
-  .shelf {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .topbar-inner {
     gap: 0 12px;

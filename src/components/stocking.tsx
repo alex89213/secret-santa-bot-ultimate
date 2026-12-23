@@ -1,5 +1,5 @@
 /**
- * Description:  A stocking without its loop, shared by the lights and the shelf on Home.
+ * Description:  A stocking without its loop, used by the lights.
  * Author:       Alex
  * Dependencies: components/lights.ts
  * @packageDocumentation

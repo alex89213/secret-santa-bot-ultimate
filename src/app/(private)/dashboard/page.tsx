@@ -5,7 +5,7 @@
  * Dependencies: next, server/pages.ts, domain/types.ts, domain/event.ts, components/ui.tsx,
  *               components/avatar.tsx, components/decor.tsx, components/gift-day.tsx,
  *               components/match-board.tsx, components/own-wishes.tsx,
- *               components/stocking-shelf.tsx
+ *               components/random.ts, components/snowy-mountain.tsx
  * @packageDocumentation
  */
 import Link from 'next/link';
@@ -27,7 +27,8 @@ import { OpenHatArt } from '@/components/decor';
 import { GiftDay } from '@/components/gift-day';
 import { MatchBoard } from '@/components/match-board';
 import { OwnWishes } from '@/components/own-wishes';
-import { StockingShelf } from '@/components/stocking-shelf';
+import { seedFromId } from '@/components/random';
+import { SnowyMountain } from '@/components/snowy-mountain';
 /** Puts exchanges with a match first, then ones the person is in, then the soonest date. */
 function byImportance(a: ExchangeDetail, b: ExchangeDetail) {
   const rank = (d: ExchangeDetail) => (d.recipient ? 0 : d.own_member_id ? 1 : 2);
@@ -118,7 +119,9 @@ export default async function Home() {
               </div>
             </div>
           )}
-          {main.participants.length > 0 && <StockingShelf people={main.participants} />}
+          {main.participants.length > 0 && (
+            <SnowyMountain people={main.participants} seed={seedFromId(main.exchange.id)} />
+          )}
           {others.length > 0 && (
             <section className="stack">
               <h2 className="section-title">Your other exchanges</h2>

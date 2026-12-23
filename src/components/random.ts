@@ -16,3 +16,5 @@ export function seededRandom(seed: number): () => number {
 }
 /** Picks a new seed. Call it on the server, so the browser draws what it was sent. */
 export const newSeed = () => Math.floor(Math.random() * 2 ** 31);
+/** Gets a seed from an id, so one exchange always looks the same. */
+export const seedFromId = (id: string) => Number.parseInt(id.replaceAll('-', '').slice(0, 8), 16);
