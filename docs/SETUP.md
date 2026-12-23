@@ -83,7 +83,7 @@ npx supabase db push --remote
 
 - `login` opens the browser to connect the command line to the Supabase account.
 - `link` ties this folder to the project. Enter the database password from step 1 if it asks.
-- `db push` shows the file that sets up the database and asks before running it.
+- `db push` shows the files that set up the database and asks before running them.
 
 ## 3. Create the Discord bot
 
