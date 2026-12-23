@@ -414,23 +414,32 @@ function PastYearAdmin({
           onDone={() => setMatches(null)}
         />
       ) : (
-        <div className="row">
-          <ConfirmButton
-            label="Edit this year"
-            title="Show who gave to whom?"
-            body={<p>Editing shows every match saved for {data.exchange.name}.</p>}
-            confirmLabel="Show and edit"
-            disabled={action.busy}
-            onConfirm={async () => {
-              const saved = await action.run(
-                () => api<Pair[]>('history_matches', { exchange_id: data.exchange.id }),
-                '',
-              );
-              if (saved) setMatches(saved);
-            }}
-          />
+        <section className="card">
+          <h2 className="section-title">Who gave to whom</h2>
+          <p className="muted">
+            {data.exchange.history_complete
+              ? 'Every match from this year is saved.'
+              : 'Some matches from this year are missing.'}{' '}
+            Draws use past matches to avoid repeats.
+          </p>
+          <div className="row">
+            <ConfirmButton
+              label="Edit this year"
+              title="Show who gave to whom?"
+              body={<p>Editing shows every match saved for {data.exchange.name}.</p>}
+              confirmLabel="Show and edit"
+              disabled={action.busy}
+              onConfirm={async () => {
+                const saved = await action.run(
+                  () => api<Pair[]>('history_matches', { exchange_id: data.exchange.id }),
+                  '',
+                );
+                if (saved) setMatches(saved);
+              }}
+            />
+          </div>
           <Feedback {...action} />
-        </div>
+        </section>
       )}
       <DeleteExchange exchange={data.exchange} />
     </section>

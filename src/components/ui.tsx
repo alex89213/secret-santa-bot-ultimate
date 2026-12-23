@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 import Link from 'next/link';
-import type { Exchange, ExchangeDetail, ServerFace, WishlistItem } from '@/domain/types';
+import type { Exchange, ExchangeDetail, ServerFace } from '@/domain/types';
 import { formatMoney } from '@/domain/money';
 import { ServerIcon } from './avatar';
 /** Shows a page's title, with an optional path above it and details below. */
@@ -61,7 +61,7 @@ export function ServerName({ server, meta }: { server: ServerFace; meta: string 
   return (
     <span className="with-icon">
       <ServerIcon server={server} />
-      <span>
+      <span className="two-lines">
         <span className="name">{server.name}</span> <span className="meta">{meta}</span>
       </span>
     </span>
@@ -86,24 +86,24 @@ export function Status({ exchange }: { exchange: Exchange }) {
 export function budgetText(e: Pick<Exchange, 'budget' | 'currency'>) {
   return e.budget !== null ? `${formatMoney(e.budget, e.currency)} budget` : null;
 }
-/** Writes an exchange's repeat rule as a short sentence. */
+/** Writes an exchange's repeat rule in a few words. */
 export const repeatRule = (e: Exchange) =>
   e.mode === 'strict'
-    ? 'Never repeat past matches'
+    ? 'never repeat past matches'
     : e.mode === 'recent'
-      ? `Avoid matches from the last ${e.recent_count === 1 ? 'exchange' : `${e.recent_count} exchanges`}`
-      : 'Allow repeats if needed';
-/** Writes an exchange's budget, repeat rule and number of people on one line. */
+      ? `avoid matches from the last ${e.recent_count === 1 ? 'exchange' : `${e.recent_count} exchanges`}`
+      : 'repeats allowed if needed';
+/** Writes how many people are in an exchange, its budget and its repeat rule on one line. */
 export const exchangeMeta = ({
   exchange: e,
   participants,
 }: Pick<ExchangeDetail, 'exchange' | 'participants'>) =>
   [
-    ...(e.historical ? ['Past year'] : [budgetText(e), repeatRule(e)]),
     plural(participants.length, 'person', 'people'),
+    ...(e.historical ? [] : [budgetText(e), repeatRule(e)]),
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
 /** Shows a message where a list would be. */
 export function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
@@ -127,48 +127,14 @@ export function ExchangeList({
       {exchanges.map((e) => (
         <li key={e.id}>
           <Link className="row-link" href={`/exchanges/${e.id}${manage ? '/manage' : ''}`}>
-            <span>
+            <span className="two-lines">
               <span className="name">{e.name}</span>
-              {budgetText(e) && <span className="meta"> · {budgetText(e)}</span>}
+              {budgetText(e) && <span className="meta">{budgetText(e)}</span>}
             </span>
             <Status exchange={e} />
           </Link>
         </li>
       ))}
     </ul>
-  );
-}
-/** Shows a wishlist as a numbered list, most wanted first. */
-export function WishlistList({
-  items,
-  compact = false,
-  currency,
-}: {
-  items: WishlistItem[];
-  compact?: boolean;
-  /** Shows prices in this currency, such as the exchange's currency when a giver views them. */
-  currency?: string;
-}) {
-  if (!items.length) return <p className="muted">No wishes yet.</p>;
-  return (
-    <ol className="wish">
-      {items.map((item) => (
-        <li key={item.id}>
-          <span className="title">{item.title}</span>
-          <span />
-          {!compact && (item.description || item.url || item.price !== null) && (
-            <div className="details">
-              {item.description && <p className="preserve">{item.description}</p>}
-              {item.price !== null && <span>About {formatMoney(item.price, currency)}</span>}
-              {item.url && (
-                <a href={item.url} target="_blank" rel="noopener noreferrer">
-                  View item
-                </a>
-              )}
-            </div>
-          )}
-        </li>
-      ))}
-    </ol>
   );
 }

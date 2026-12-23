@@ -24,7 +24,7 @@ export function DiscordMemberPicker({ groupId, members }: { groupId: string; mem
   const active = new Set(members.filter((m) => m.active).map((m) => m.discord_id));
   return (
     <section className="card" aria-label="Add people from Discord">
-      <div className="row between">
+      <div className="row between together">
         <h2 className="section-title">Add people from Discord</h2>
         <button
           className="btn quiet small"
@@ -57,11 +57,10 @@ export function DiscordMemberPicker({ groupId, members }: { groupId: string; mem
         </button>
       </form>
       <p role="status" className="meta">
-        {picker.busy
-          ? 'Loading people from Discord…'
-          : picker.updated
-            ? `${picker.members.length} people in the server`
-            : 'Loading people from Discord…'}
+        {!picker.busy && picker.updated
+          ? `${picker.members.length} people in the server`
+          : // the message further down says what went wrong
+            !picker.error && 'Loading people from Discord…'}
       </p>
       {picker.members.length > 0 ? (
         <div className="checklist">

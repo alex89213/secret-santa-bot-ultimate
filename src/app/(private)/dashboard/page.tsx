@@ -3,7 +3,8 @@
  *               switching to any others.
  * Author:       Alex
  * Dependencies: next, server/pages.ts, domain/types.ts, domain/current.ts, domain/event.ts,
- *               components/ui.tsx, app/(private)/exchange-view.tsx
+ *               components/ui.tsx, components/decor.tsx, components/own-wishes.tsx,
+ *               app/(private)/exchange-view.tsx
  * @packageDocumentation
  */
 import Link from 'next/link';
@@ -11,15 +12,9 @@ import { pageContext, resource } from '@/server/pages';
 import type { SantaQuestion, WishlistItem } from '@/domain/types';
 import { currentExchanges, isRunning } from '@/domain/current';
 import { today } from '@/domain/event';
-import {
-  PageHeading,
-  Empty,
-  ExchangeList,
-  ServerName,
-  WishlistList,
-  plural,
-  wishCount,
-} from '@/components/ui';
+import { PageHeading, ExchangeList, ServerName, plural, wishCount } from '@/components/ui';
+import { OpenHatArt } from '@/components/decor';
+import { OwnWishes } from '@/components/own-wishes';
 import { ExchangeView } from '../exchange-view';
 export default async function Home() {
   const ctx = await pageContext();
@@ -36,13 +31,20 @@ export default async function Home() {
     .flatMap((g) => g.exchanges)
     .filter((e) => e.joined && !e.historical && e.status === 'completed')
     .sort((a, b) => b.sequence - a.sequence);
-  const [questions, lists] = await Promise.all([
+  const [questions, wishes] = await Promise.all([
     resource<SantaQuestion[]>('questions'),
-    // only the page without an exchange lists wishes
-    main
+    // only the page without an exchange lists wishes, and only when there's a single list
+    main || joined.length !== 1
       ? []
-      : Promise.all(joined.map((g) => resource<WishlistItem[]>('wishlist', { group_id: g.id }))),
+      : resource<WishlistItem[]>('wishlist', { group_id: joined[0].id }),
   ]);
+  const own = ctx.groups.filter((g) => g.admin);
+  const manages = own.length
+    ? {
+        href: own.length === 1 ? `/servers/${own[0].id}` : '/servers',
+        label: 'Start an exchange',
+      }
+    : ctx.owner && { href: '/servers', label: 'Add a server' };
   return (
     <>
       {ctx.setup_available && (
@@ -67,60 +69,60 @@ export default async function Home() {
       ) : (
         <>
           <PageHeading title="Your exchanges" />
-          <Empty title="No exchanges right now">
-            {ctx.groups.length
-              ? 'When an admin starts an exchange that includes you, it shows up here.'
-              : 'Ask your server’s admin to add your Discord account.'}
-          </Empty>
-          <div className="grid-2">
-            <section className="stack">
-              <div className="row between">
-                <h2 className="section-title">Servers</h2>
-                {ctx.owner && (
-                  <Link className="btn link" href="/servers">
-                    Add a server
-                  </Link>
-                )}
+          <div className="board waiting">
+            <section className="card hat-card">
+              <div className="hat-ring quiet" aria-hidden="true">
+                <OpenHatArt />
               </div>
-              {ctx.groups.length ? (
-                <ul className="plain-list">
-                  {ctx.groups.map((g) => (
-                    <li key={g.id}>
-                      <Link className="row-link" href={`/servers/${g.id}`}>
-                        <ServerName server={g} meta={plural(g.member_count, 'member')} />
-                        {g.admin && <span className="pill">Admin</span>}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="muted">You’re not in any servers yet.</p>
+              <h2>{ctx.groups.length ? 'The hat is empty' : 'You’re not in a server yet'}</h2>
+              <p className="muted">
+                {ctx.groups.length
+                  ? 'When an admin starts an exchange that includes you, it shows up here.'
+                  : 'Ask your server’s admin to add your Discord account. Your exchanges show up here after that.'}
+              </p>
+              {manages && (
+                <Link className="btn primary" href={manages.href}>
+                  {manages.label}
+                </Link>
               )}
             </section>
-            {joined.length === 1 && (
-              <section className="stack">
-                <div className="row between">
-                  <h2 className="section-title">My wishlist</h2>
-                  <Link className="btn link" href="/wishlist">
-                    {lists[0].length ? 'Edit' : 'Add wishes'}
-                  </Link>
-                </div>
-                <WishlistList items={lists[0].slice(0, 5)} compact />
-              </section>
-            )}
-            {joined.length > 1 && (
-              <section className="stack">
-                <h2 className="section-title">My wishlists</h2>
-                <ul className="plain-list">
-                  {joined.map((group) => (
-                    <li key={group.id}>
-                      <Link className="row-link" href={`/wishlist/${group.id}`}>
-                        <ServerName server={group} meta={wishCount(group.wish_count)} />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+            {ctx.groups.length > 0 && (
+              <div className="board-side">
+                {joined.length === 1 && (
+                  <OwnWishes
+                    groupId={joined[0].id}
+                    items={wishes}
+                    status={finished.length ? 'completed' : 'draft'}
+                  />
+                )}
+                {joined.length > 1 && (
+                  <section className="card">
+                    <h2 className="section-title">Your wishlists</h2>
+                    <ul className="plain-list">
+                      {joined.map((group) => (
+                        <li key={group.id}>
+                          <Link className="row-link" href={`/wishlist/${group.id}`}>
+                            <ServerName server={group} meta={wishCount(group.wish_count)} />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+                <section className="card">
+                  <h2 className="section-title">Your servers</h2>
+                  <ul className="plain-list">
+                    {ctx.groups.map((g) => (
+                      <li key={g.id}>
+                        <Link className="row-link" href={`/servers/${g.id}`}>
+                          <ServerName server={g} meta={plural(g.member_count, 'member')} />
+                          {g.admin && <span className="pill">Admin</span>}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              </div>
             )}
           </div>
         </>

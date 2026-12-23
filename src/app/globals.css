@@ -410,7 +410,7 @@ p {
   margin-left: 8px;
 }
 .page-head h1 {
-  font: 700 clamp(28px, 4vw, 36px) / 1.1 var(--font-display);
+  font: 700 clamp(32px, 5vw, 46px) / 1.1 var(--font-display);
   color: var(--red);
 }
 .section-title {
@@ -428,6 +428,10 @@ p {
   gap: 12px;
   align-content: start;
   min-width: 0;
+}
+/* keeps a short button beside its heading on phones */
+.row.together {
+  flex-wrap: nowrap;
 }
 /* the empty space kept for a message shouldn't add a gap */
 .card > [aria-live]:empty,
@@ -489,8 +493,7 @@ a.card:hover {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.with-icon .name,
-.with-icon .name + .meta {
+.two-lines > * {
   display: block;
 }
 .person {
@@ -566,46 +569,6 @@ a.card:hover {
 .pill.partial {
   background: color-mix(in srgb, var(--gold) 20%, transparent);
   color: var(--gold);
-}
-.wish {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  counter-reset: wish;
-}
-.wish > li {
-  counter-increment: wish;
-  display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) auto;
-  gap: 4px 12px;
-  align-items: baseline;
-  padding: 12px 0;
-  border-top: 1px solid var(--line);
-}
-.wish > li:last-child {
-  border-bottom: 1px solid var(--line);
-}
-.wish > li::before {
-  content: counter(wish);
-  color: var(--red);
-  font: 700 16px/1 var(--font-display);
-  font-variant-numeric: tabular-nums;
-}
-.wish .title {
-  font-weight: 600;
-}
-.wish .details {
-  grid-column: 2 / -1;
-  display: grid;
-  gap: 4px;
-  font-size: 14px;
-  color: var(--muted);
-}
-.wish .details a {
-  color: var(--red);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  width: fit-content;
 }
 .empty {
   display: grid;
@@ -751,6 +714,19 @@ textarea {
 textarea {
   resize: vertical;
 }
+/* draws the arrow, since each browser's own one sits against the edge */
+select {
+  appearance: none;
+  padding-right: 34px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(-45deg, transparent 50%, var(--muted) 50%);
+  background-position:
+    right 18px center,
+    right 13px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
 .inline-fields {
   display: flex;
   gap: 8px;
@@ -857,7 +833,7 @@ textarea {
 /* ---------- Server page tabs ---------- */
 .subtabs {
   display: flex;
-  gap: 6px;
+  gap: 24px;
   flex-wrap: wrap;
   border-bottom: 1px solid var(--line);
 }
@@ -865,7 +841,8 @@ textarea {
   background: none;
   border: 0;
   border-bottom: 2px solid transparent;
-  padding: 8px 12px;
+  /* the line under a tab is as wide as its name, like in the top bar */
+  padding: 8px 0;
   color: var(--muted);
   font-weight: 600;
   font-size: 14px;
@@ -1114,7 +1091,21 @@ textarea {
   border-top: 1px solid var(--line);
   padding-top: 24px;
 }
+/* stands back until it's opened, where the button to confirm is solid */
+.danger-zone > .btn.danger {
+  background: none;
+  border-color: var(--danger);
+}
+.danger-zone > .btn.danger:hover {
+  background: var(--danger);
+}
 
+.status-failed {
+  color: var(--gold);
+}
+.status-pending {
+  color: var(--muted);
+}
 .status-sent {
   color: var(--good);
   animation: pop 0.45s var(--spring);
@@ -1313,9 +1304,6 @@ textarea {
   align-items: center;
   gap: 16px 32px;
 }
-.page-top .page-head h1 {
-  font-size: clamp(32px, 5vw, 46px);
-}
 .gift-day {
   display: flex;
   align-items: center;
@@ -1483,6 +1471,8 @@ textarea {
 }
 .mini-wishes li::before {
   content: counter(mini);
+  /* the numbers aren't equally wide, so the text after them wouldn't line up */
+  min-width: 1.1ch;
   color: var(--red);
   font: 700 16px/1.45 var(--font-display);
 }
@@ -1516,6 +1506,9 @@ textarea {
   text-align: center;
   padding: 36px 24px;
 }
+.board.waiting > :only-child {
+  grid-column: 1 / -1;
+}
 .hat-card h2 {
   font: 700 26px/1.2 var(--font-display);
 }
@@ -1533,6 +1526,10 @@ textarea {
   bottom: 0;
   left: calc(50% - 88px);
   width: 176px;
+}
+/* no pictures are floating above it */
+.hat-ring.quiet {
+  height: 176px;
 }
 .hat-ring .avatar {
   position: absolute;
@@ -1941,6 +1938,19 @@ textarea {
     margin-top: 20px;
     background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px 44px);
     mask: linear-gradient(#000, transparent 85%);
+  }
+  /* the page's letter is as long as the notes beside it, with blank lines like Home's */
+  .wishlist-page > .letter {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+  }
+  .wishlist-page > .letter::after {
+    content: '';
+    flex: 1;
+    margin-top: 28px;
+    background: repeating-linear-gradient(var(--paper-line) 0 1px, transparent 1px 52px);
+    mask: linear-gradient(#000, transparent 90%);
   }
   .show-all {
     display: none;
@@ -2435,6 +2445,9 @@ textarea {
     box-shadow 0.12s,
     background-color 0.15s;
 }
+.spin.last {
+  font-size: clamp(17px, 5.6cqw, 36px);
+}
 .spin:active {
   translate: 0 1.1cqw;
   box-shadow:
@@ -2906,9 +2919,24 @@ textarea {
 }
 
 .loading {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
   padding: 110px 20px;
-  text-align: center;
   color: var(--muted);
+}
+.loading svg {
+  width: 56px;
+  transform-origin: 50% 92%;
+  animation: tree-sway 1.4s ease-in-out infinite alternate;
+}
+@keyframes tree-sway {
+  from {
+    rotate: -7deg;
+  }
+  to {
+    rotate: 7deg;
+  }
 }
 
 /* ---------- Narrow screens ---------- */
@@ -2978,5 +3006,18 @@ textarea {
   }
   .steps li span::before {
     content: none;
+  }
+  /* the label goes under the name, which leaves room for the buttons on one line */
+  .person-row > .row:first-child {
+    display: grid;
+    gap: 2px;
+    justify-items: start;
+  }
+  .person-row .pill {
+    margin-left: 38px;
+  }
+  .person-row > .row:last-child {
+    flex-wrap: nowrap;
+    gap: 0;
   }
 }

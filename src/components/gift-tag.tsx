@@ -24,11 +24,14 @@ function remember(id: string, open: boolean) {
 export function GiftTag({
   exchangeId,
   person,
+  done,
   open,
   onTurn,
 }: {
   exchangeId: string;
   person: Face;
+  /** Set once the exchange is over, so the tag looks back. */
+  done: boolean;
   open: boolean;
   onTurn: (open: boolean) => void;
 }) {
@@ -48,7 +51,7 @@ export function GiftTag({
         <span className="tag-side tag-front" aria-hidden={!open}>
           <Avatar person={person} size="large" />
           <span>
-            <small>You’re giving to</small>
+            <small>{done ? 'You gave to' : 'You’re giving to'}</small>
             <b>{person.display_name}</b>
           </span>
           {open && <span className="sr-only">Turn the tag over to hide it</span>}

@@ -217,7 +217,11 @@ export function Party({
               sound={sound}
               onLand={() => void landed()}
             >
-              <button ref={main} className="spin" onClick={spin}>
+              <button
+                ref={main}
+                className={`spin ${onWreath.length === 1 ? 'last' : ''}`}
+                onClick={spin}
+              >
                 {onWreath.length === 1 ? 'Last one' : 'Spin'}
               </button>
             </Wreath>

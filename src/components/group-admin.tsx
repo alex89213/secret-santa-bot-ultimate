@@ -66,11 +66,15 @@ export function GroupAdmin({
         aria-labelledby={`tab-${tab}`}
         className="stack loose"
       >
-        {tab === 'exchanges' && <Exchanges data={data} />}
+        {tab === 'exchanges' && (
+          <>
+            <Exchanges data={data} />
+            {owner && <DeleteServer group={data.group} />}
+          </>
+        )}
         {tab === 'people' && <People data={data} owner={owner} />}
         {tab === 'history' && <History data={data} />}
       </div>
-      {owner && <DeleteServer group={data.group} />}
     </>
   );
 }
@@ -179,7 +183,7 @@ function People({ data, owner }: { data: GroupDetail; owner: boolean }) {
         </h2>
         <ul className="plain-list">
           {current.map((m) => (
-            <li key={m.id}>
+            <li key={m.id} className="person-row">
               <span className="row">
                 <Person person={m} />
                 {m.role === 'admin' && <span className="pill">Admin</span>}

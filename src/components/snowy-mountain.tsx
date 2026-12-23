@@ -27,16 +27,19 @@ const HAT_TILTS = [-8, 6, -10] as const;
 const round = (n: number) => Number(n.toFixed(1));
 const path = (points: { x: number; y: number }[]) =>
   `M${points.map((p) => `${round(p.x)} ${round(p.y)}`).join('L')}`;
-/** Picks any color that isn't too pale to see on snow. */
+/** Picks any color that shows up on snow, but none as bright as neon next to the hats. */
 const scarfColor = (random: () => number) =>
-  `hsl(${Math.round(random() * 360)} ${Math.round(50 + random() * 40)}% ${Math.round(32 + random() * 26)}%)`;
+  `hsl(${Math.round(random() * 360)} ${Math.round(42 + random() * 24)}% ${Math.round(34 + random() * 14)}%)`;
 /** Shows everyone in an exchange on a mountain. The same seed always gives the same one. */
 export function SnowyMountain({
   people,
   seed,
+  over = false,
 }: {
   people: (Face & { id: string })[];
   seed: number;
+  /** Set for an exchange that has already happened. */
+  over?: boolean;
 }) {
   const id = useId().replace(/[^\w-]/g, '');
   const random = seededRandom(seed);
@@ -63,7 +66,7 @@ export function SnowyMountain({
   return (
     <section className="whos-in" style={heights as CSSProperties}>
       <h2 className="section-title">
-        Who’s in <span className="meta">· {people.length}</span>
+        {over ? 'Who was in' : 'Who’s in'} <span className="meta">· {people.length}</span>
       </h2>
       <ShowMore
         className={['mountain', ...layouts.map((l) => (l.long ? `long-${l.name}` : ''))].join(' ')}

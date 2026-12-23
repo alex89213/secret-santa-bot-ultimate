@@ -2,12 +2,13 @@
  * Description:  Sending matches. Queues one DM per person and keeps sending batches while the page
  *               is open.
  * Author:       Alex
- * Dependencies: react, domain/types.ts, components/api.ts, components/feedback.tsx,
+ * Dependencies: react, next, domain/types.ts, components/api.ts, components/feedback.tsx,
  *               components/confirm.tsx
  * @packageDocumentation
  */
 'use client';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import type { ExchangeDetail, DeliveryProgress, Delivery } from '@/domain/types';
 import { api, useAction } from './api';
 import { Feedback } from './feedback';
@@ -138,6 +139,11 @@ export function SendMatches({
         </p>
       )}
       <div className="row">
+        {complete && data.exchange.status === 'finalized' && (
+          <Link className="btn primary" href={`/party/${data.exchange.id}`}>
+            Go to the party
+          </Link>
+        )}
         {!complete && (
           <ConfirmButton
             className="btn primary"

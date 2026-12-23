@@ -57,18 +57,14 @@ export async function ExchangeView({ id, ctx }: { id: string; ctx: Context }) {
           crumbs={[{ href: `/servers/${e.group_id}`, label: data.group_name }]}
           meta={
             <>
-              {exchangeMeta(data)}
+              {exchangeMeta(data)}. {e.history_complete ? 'Every' : 'Not every'} match is on record.
               {manage}
             </>
           }
         >
           <Status exchange={e} />
         </PageHeading>
-        <Empty title="No match here">
-          {e.history_complete
-            ? 'This is a complete record of a past year.'
-            : 'This is a partial record of a past year.'}
-        </Empty>
+        <SnowyMountain people={data.participants} seed={newSeed()} over />
       </>
     );
   return (
@@ -126,7 +122,7 @@ export async function ExchangeView({ id, ctx }: { id: string; ctx: Context }) {
       )}
       {data.participants.length > 0 && (
         <KeepFirst key={`people-${e.id}`}>
-          <SnowyMountain people={data.participants} seed={newSeed()} />
+          <SnowyMountain people={data.participants} seed={newSeed()} over={done} />
         </KeepFirst>
       )}
     </>

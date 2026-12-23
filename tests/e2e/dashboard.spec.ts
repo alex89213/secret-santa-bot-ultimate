@@ -596,7 +596,7 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await expect(page.getByText('Repeat rule')).toHaveCount(0);
   await page.getByLabel('Budget amount').fill('45');
   await page.getByRole('button', { name: 'Save settings' }).click();
-  await expect(page.getByText(/^\$45 budget/)).toBeVisible();
+  await expect(page.getByText('4 people, $45 budget', { exact: false })).toBeVisible();
   await page.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole('heading', { name: 'Winter Exchange 2026' })).toBeVisible();
@@ -688,6 +688,18 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await expect(page.getByRole('link', { name: 'Servers', exact: true })).toHaveCount(0);
   await pool.query('select public.ssbu_claim_owner($1)', [uid]);
   await setRole('admin');
+  // a done exchange should look back, and leave Home without a main exchange
+  const setStatus = (status: string) =>
+    pool.query('update public.ssbu_exchanges set status=$2 where id=$1', [exchangeId, status]);
+  await setStatus('completed');
+  await page.goto(`/exchanges/${exchangeId}`);
+  await expect(page.getByRole('button', { name: /^You gave to/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Who was in/ })).toBeVisible();
+  await page.goto('/dashboard');
+  await expect(page.getByRole('heading', { name: 'The hat is empty' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Finished exchanges' })).toBeVisible();
+  expect(await noSideScroll(page)).toBe(true);
+  await setStatus('finalized');
   // removing someone after matches are locked in should warn first, then close the gap
   await page.goto(`/servers/${groupId}?tab=people`);
   await page

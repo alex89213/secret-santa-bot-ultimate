@@ -1,11 +1,12 @@
 /**
  * Description:  Servers page listing the person's servers, where the owner adds one.
  * Author:       Alex
- * Dependencies: next, server/pages.ts, components/ui.tsx
+ * Dependencies: next, server/pages.ts, domain/types.ts, components/ui.tsx
  * @packageDocumentation
  */
 import Link from 'next/link';
 import { pageContext } from '@/server/pages';
+import type { Group } from '@/domain/types';
 import { PageHeading, Empty, ServerName, plural } from '@/components/ui';
 /** What to say when "Add to Discord" or removing a server comes back without fully working. */
 const NOTICES: Record<string, string> = {
@@ -15,6 +16,11 @@ const NOTICES: Record<string, string> = {
   unavailable: 'Couldn’t reach Discord. Check DISCORD_BOT_TOKEN, then try again.',
   'still-there': 'The server is off this site, but the bot couldn’t leave it. Kick it in Discord.',
 };
+/** Writes how many exchanges a server has had on this site. */
+function exchangeCount(group: Group) {
+  const count = group.exchanges.filter((e) => !e.historical).length;
+  return count ? plural(count, 'exchange') : 'no exchanges yet';
+}
 export default async function Servers({
   searchParams,
 }: {
@@ -39,7 +45,7 @@ export default async function Servers({
                   <Link className="row-link" href={`/servers/${g.id}`}>
                     <ServerName
                       server={g}
-                      meta={`${plural(g.member_count, 'member')}, ${plural(g.exchanges.filter((e) => !e.historical).length, 'exchange')}`}
+                      meta={`${plural(g.member_count, 'member')}, ${exchangeCount(g)}`}
                     />
                     {g.admin && <span className="pill">Admin</span>}
                   </Link>
