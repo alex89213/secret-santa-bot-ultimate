@@ -561,6 +561,13 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   const mountain = page.locator('.mountain');
   await expect(mountain.getByRole('listitem')).toHaveCount(4);
   await expect(page.getByRole('button', { name: /^Show all/ })).toBeHidden();
+  // a name should only show while its snowman is pointed at
+  const person = mountain.getByRole('listitem').last();
+  await expect(person.locator('.name')).toHaveCSS('opacity', '0');
+  await person.locator('.snowman').hover();
+  await expect(person.locator('.name')).toHaveCSS('opacity', '1');
+  await page.getByRole('heading', { name: 'Winter Exchange 2026' }).hover();
+  await expect(person.locator('.name')).toHaveCSS('opacity', '0');
   await expect(page.getByText(/days until gifts$/)).toBeVisible();
   // the tag turned over earlier should still be face up
   await expect(page.getByRole('button', { name: /^You’re giving to/ })).toBeVisible();

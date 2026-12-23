@@ -17,8 +17,8 @@ const ROOM = {
   pond: [52, 16, 18],
 } as const;
 export type Sight = Spot & { kind: keyof typeof ROOM };
-/** Room one snowman takes at full size. The name below it is always the same size. */
-const SNOWMAN = { half: 51, height: 150, name: 42 };
+/** Room one snowman takes at full size, and the gap below its feet at any size. */
+const SNOWMAN = { half: 51, height: 150, gap: 14 };
 /** How far apart the corners on the mountain's sides are. */
 const STEP = 62;
 /** How many places each person picks from. More places pack tighter but take longer. */
@@ -73,7 +73,7 @@ export function buildMountain({
     const [upper, lower] = a.y < b.y ? [a, b] : [b, a];
     return (
       Math.abs(a.x - b.x) < SNOWMAN.half * (a.size + b.size) &&
-      lower.y - upper.y < SNOWMAN.height * lower.size + SNOWMAN.name
+      lower.y - upper.y < SNOWMAN.height * lower.size + SNOWMAN.gap
     );
   };
   const spots: Spot[] = people > 0 ? [{ x: middle, y: top, size: summit }] : [];
@@ -100,7 +100,7 @@ export function buildMountain({
     if (best) spots.push(best);
   }
   spots.sort((a, b) => a.y - b.y);
-  const height = Math.ceil(Math.max(top + slope, ...spots.map((s) => s.y + SNOWMAN.name)) + 60);
+  const height = Math.ceil(Math.max(top + slope, ...spots.map((s) => s.y + SNOWMAN.gap)) + 60);
 
   const sights: Sight[] = [];
   const free = (s: Sight) => {
@@ -112,7 +112,7 @@ export function buildMountain({
         (p) =>
           Math.abs(p.x - s.x) > 50 * p.size + half ||
           s.y + below < p.y - SNOWMAN.height * p.size ||
-          s.y - above > p.y + SNOWMAN.name,
+          s.y - above > p.y + SNOWMAN.gap,
       ) &&
       sights.every((o) => {
         const [otherHalf, otherAbove, otherBelow] = ROOM[o.kind].map((n) => n * o.size);
@@ -168,8 +168,17 @@ export function buildMountain({
     { length: Math.ceil((height - 24 - top) / STEP) },
     (_, i) => top + i * STEP,
   );
-  const left = down.map((y) => ({ x: edge('left', y), y })),
-    right = down.map((y) => ({ x: edge('right', y), y }));
+  // the top curves over into the first corner of each side
+  const side = (name: 'left' | 'right') => {
+    const corner = edge(name, top + STEP);
+    const curve = Array.from({ length: 12 }, (_, i) => ({
+      x: middle + ((corner - middle) * i) / 12,
+      y: top + STEP * (i / 12) ** 1.6,
+    }));
+    return [...curve, ...down.slice(1).map((y) => ({ x: edge(name, y), y }))];
+  };
+  const left = side('left'),
+    right = side('right');
   // ends in a snowdrift that tapers off at both sides
   const from = right.at(-1)!.x,
     to = left.at(-1)!.x,
@@ -216,9 +225,5 @@ export function buildMountain({
       ...peak(right).reverse(),
     ],
     height,
-    /** Checks if a name this wide under a snowman stays on the snow. */
-    onSnow: (spot: Spot, nameWidth: number) =>
-      spot.x - nameWidth / 2 > edge('left', spot.y + 6) &&
-      spot.x + nameWidth / 2 < edge('right', spot.y + 6),
   };
 }

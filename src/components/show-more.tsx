@@ -8,7 +8,8 @@
 import { useState, type ReactNode } from 'react';
 /**
  * Shows its content up to a set height until it's opened. The styles for `className` decide that
- * height and when the button is needed, using the `open` class.
+ * height and when the button is needed, using the `open` class. Tabbing to something that's cut off
+ * opens it too.
  */
 export function ShowMore({
   className,
@@ -23,7 +24,15 @@ export function ShowMore({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <div className={`${className} ${open ? 'open' : ''}`}>{children}</div>
+      <div
+        className={`${className} ${open ? 'open' : ''}`}
+        onFocus={(e) => {
+          const cut = e.currentTarget.getBoundingClientRect().bottom;
+          if (e.target.getBoundingClientRect().bottom > cut) setOpen(true);
+        }}
+      >
+        {children}
+      </div>
       <button
         type="button"
         className="btn secondary show-more"

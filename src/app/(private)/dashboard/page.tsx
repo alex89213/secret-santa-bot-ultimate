@@ -5,7 +5,7 @@
  * Dependencies: next, server/pages.ts, domain/types.ts, domain/event.ts, components/ui.tsx,
  *               components/avatar.tsx, components/decor.tsx, components/gift-day.tsx,
  *               components/match-board.tsx, components/own-wishes.tsx,
- *               components/random.ts, components/snowy-mountain.tsx
+ *               components/keep-first.tsx, components/random.ts, components/snowy-mountain.tsx
  * @packageDocumentation
  */
 import Link from 'next/link';
@@ -25,9 +25,10 @@ import {
 import { Avatar } from '@/components/avatar';
 import { OpenHatArt } from '@/components/decor';
 import { GiftDay } from '@/components/gift-day';
+import { KeepFirst } from '@/components/keep-first';
 import { MatchBoard } from '@/components/match-board';
 import { OwnWishes } from '@/components/own-wishes';
-import { seedFromId } from '@/components/random';
+import { newSeed } from '@/components/random';
 import { SnowyMountain } from '@/components/snowy-mountain';
 /** Puts exchanges with a match first, then ones the person is in, then the soonest date. */
 function byImportance(a: ExchangeDetail, b: ExchangeDetail) {
@@ -120,7 +121,9 @@ export default async function Home() {
             </div>
           )}
           {main.participants.length > 0 && (
-            <SnowyMountain people={main.participants} seed={seedFromId(main.exchange.id)} />
+            <KeepFirst key={main.exchange.id}>
+              <SnowyMountain people={main.participants} seed={newSeed()} />
+            </KeepFirst>
           )}
           {others.length > 0 && (
             <section className="stack">

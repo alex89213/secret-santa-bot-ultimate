@@ -1973,15 +1973,6 @@ textarea {
 .scarf-end {
   fill: color-mix(in srgb, var(--scarf) 78%, var(--ink));
 }
-.scarf-red {
-  --scarf: var(--berry);
-}
-.scarf-green {
-  --scarf: var(--pine);
-}
-.scarf-gold {
-  --scarf: var(--gold);
-}
 .hat-fold {
   fill: none;
   stroke: var(--ink-red);
@@ -2015,13 +2006,15 @@ textarea {
 /* each person carries a spot for every layout, and stands on it with their feet */
 .mountain li {
   --size: var(--phone-size);
+  --x: var(--phone-x);
+  /* centers the name, except near the sides where it moves inward to stay on the page */
+  --shift: calc(-1 * (min(2 * var(--x), 50%) + max(0%, 2 * var(--x) - 150%)));
   position: absolute;
-  left: var(--phone-x);
+  left: var(--x);
   top: var(--phone-y);
   width: calc(102px * var(--size));
   transform: translateX(-50%);
   text-align: center;
-  color: var(--ink);
 }
 .snowman {
   position: relative;
@@ -2044,22 +2037,48 @@ textarea {
   left: calc(50% - var(--avatar) / 2);
 }
 .mountain .name {
-  max-width: 100%;
-  padding: 0 2px;
-  border-radius: 4px;
-  font-size: 12.5px;
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  width: max-content;
+  max-width: 180px;
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg) 68%, transparent);
+  backdrop-filter: blur(8px);
+  font-size: 14px;
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.3;
   overflow-wrap: anywhere;
-  display: -webkit-inline-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+  opacity: 0;
+  transform: translate(var(--shift), -6px);
+  transition:
+    opacity 0.15s,
+    transform 0.25s var(--spring);
+  pointer-events: none;
 }
-/* the summit is the smallest spot, but nobody else's name is beside it */
-.mountain li:first-child .name {
-  max-width: calc(100% + 20px);
-  margin: 0 -10px;
+.mountain li:hover,
+.mountain li:focus {
+  z-index: 1;
+}
+.mountain li:focus-visible {
+  outline: none;
+}
+.mountain li:focus-visible .snowman {
+  outline: 2px solid var(--red);
+  border-radius: 8px;
+}
+.mountain li:hover .name,
+.mountain li:focus-visible .name {
+  opacity: 1;
+  transform: translate(var(--shift), 0);
+}
+/* a tap leaves the snowman focused. a mouse click does too, but there the name follows the pointer */
+@media (hover: none) {
+  .mountain li:focus .name {
+    opacity: 1;
+    transform: translate(var(--shift), 0);
+  }
 }
 .mountain-snow {
   --snow: var(--drift-white);
@@ -2081,9 +2100,6 @@ textarea {
   margin: 14px auto 0;
 }
 @container whos-in (max-width: 599.98px) {
-  .tagged-phone .name {
-    background: var(--paper);
-  }
   .long-phone + .show-more {
     display: flex;
   }
@@ -2101,15 +2117,6 @@ textarea {
   .mountain li {
     --size: calc(var(--phone-size) * 0.84);
   }
-  .mountain .name {
-    font-size: 11.5px;
-  }
-}
-@container whos-in (min-width: 600px) {
-  .mountain .name {
-    padding: 0 4px;
-    font-size: 14px;
-  }
 }
 @container whos-in (min-width: 600px) and (max-width: 959.98px) {
   .mountain {
@@ -2117,7 +2124,7 @@ textarea {
   }
   .mountain li {
     --size: var(--tablet-size);
-    left: var(--tablet-x);
+    --x: var(--tablet-x);
     top: var(--tablet-y);
   }
   .scenery.on-phone {
@@ -2125,9 +2132,6 @@ textarea {
   }
   .scenery.on-tablet {
     display: block;
-  }
-  .tagged-tablet .name {
-    background: var(--paper);
   }
   .long-tablet + .show-more {
     display: flex;
@@ -2146,7 +2150,7 @@ textarea {
   }
   .mountain li {
     --size: var(--desktop-size);
-    left: var(--desktop-x);
+    --x: var(--desktop-x);
     top: var(--desktop-y);
   }
   .scenery.on-phone {
@@ -2154,9 +2158,6 @@ textarea {
   }
   .scenery.on-desktop {
     display: block;
-  }
-  .tagged-desktop .name {
-    background: var(--paper);
   }
   .long-desktop + .show-more {
     display: flex;

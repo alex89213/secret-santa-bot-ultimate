@@ -1,6 +1,6 @@
 /**
  * Description:  Everyone in an exchange as snowmen on a snowy mountain, each with their own picture
- *               for a face.
+ *               for a face and a name that shows up when they're pointed at.
  * Author:       Alex
  * Dependencies: react, domain/types.ts, components/avatar.tsx, components/mountain.ts,
  *               components/random.ts, components/show-more.tsx, components/snowfall.tsx
@@ -23,11 +23,13 @@ const LAYOUTS = [
   { name: 'tablet', width: 600, size: 0.85, crowded: 0.72, cut: 720 },
   { name: 'desktop', width: 960, size: 0.95, crowded: 0.8, cut: 700 },
 ] as const;
-const SCARVES = ['red', 'green', 'gold'] as const;
 const HAT_TILTS = [-8, 6, -10] as const;
 const round = (n: number) => Number(n.toFixed(1));
 const path = (points: { x: number; y: number }[]) =>
   `M${points.map((p) => `${round(p.x)} ${round(p.y)}`).join('L')}`;
+/** Picks any color that isn't too pale to see on snow. */
+const scarfColor = (random: () => number) =>
+  `hsl(${Math.round(random() * 360)} ${Math.round(50 + random() * 40)}% ${Math.round(32 + random() * 26)}%)`;
 /** Shows everyone in an exchange on a mountain. The same seed always gives the same one. */
 export function SnowyMountain({
   people,
@@ -40,9 +42,8 @@ export function SnowyMountain({
   const random = seededRandom(seed);
   // mix everyone up, so the summit isn't always the first name on the list
   const mixed = people
-    .map((person) => ({ person, order: random() }))
-    .sort((a, b) => a.order - b.order)
-    .map(({ person }) => person);
+    .map((person) => ({ person, order: random(), scarf: scarfColor(random) }))
+    .sort((a, b) => a.order - b.order);
   const layouts = LAYOUTS.map((layout) => {
     const mountain = buildMountain({
       seed,
@@ -72,42 +73,33 @@ export function SnowyMountain({
         {layouts.map(({ name, width, mountain }) => (
           <Scenery key={name} name={name} width={width} mountain={mountain} id={id} />
         ))}
-        {/* falls in front of the mountain but behind everyone, so it never covers a name */}
+        {/* falls in front of the mountain but behind everyone, so it never covers a face */}
         <div className="mountain-snow">
           <Snowfall density={16000} />
         </div>
         <ul>
-          {mixed.map((person, i) => {
+          {mixed.map(({ person, scarf }, i) => {
             const spots = layouts.map(({ name, width, mountain }) => {
               const spot = mountain.spots[i];
               return {
-                name,
-                style: {
-                  [`--${name}-x`]: `${round((spot.x / width) * 100)}%`,
-                  [`--${name}-y`]: `${round(spot.y)}px`,
-                  [`--${name}-size`]: spot.size.toFixed(3),
-                },
-                // the summit is too narrow for a name, and so are some spots near the sides
-                tagged: i === 0 || !mountain.onSnow(spot, person.display_name.length * 8 + 12),
+                [`--${name}-x`]: `${round((spot.x / width) * 100)}%`,
+                [`--${name}-y`]: `${round(spot.y)}px`,
+                [`--${name}-size`]: spot.size.toFixed(3),
               };
             });
             return (
               <li
                 key={person.id}
-                className={spots.map((s) => (s.tagged ? `tagged-${s.name}` : '')).join(' ')}
-                style={Object.assign({}, ...spots.map((s) => s.style)) as CSSProperties}
+                // lets the name show for a tap or the tab key too
+                tabIndex={0}
+                style={Object.assign({ '--scarf': scarf }, ...spots) as CSSProperties}
               >
                 <span className="snowman">
                   <svg viewBox="-52 0 104 146" aria-hidden="true" focusable="false">
                     <use href={`#${id}-body`} />
                   </svg>
                   <Avatar person={person} />
-                  <svg
-                    viewBox="-52 0 104 146"
-                    aria-hidden="true"
-                    focusable="false"
-                    className={`scarf-${SCARVES[i % SCARVES.length]}`}
-                  >
+                  <svg viewBox="-52 0 104 146" aria-hidden="true" focusable="false">
                     <use href={`#${id}-scarf`} />
                     <use
                       href={`#${id}-hat`}
