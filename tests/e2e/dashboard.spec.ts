@@ -462,11 +462,26 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await page.getByLabel('What is it?').fill('Cozy forest-green scarf');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Cozy forest-green scarf', { exact: true })).toBeVisible();
-  await page.getByLabel('What else?').fill('Board game');
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByLabel('What else?').fill('Socks');
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
   const wishes = page.locator('.letter-wishes .title');
+  const more = page.getByLabel('What else?');
+  let finishSaving = () => {};
+  const held = new Promise<void>((resolve) => (finishSaving = resolve));
+  await page.route(
+    '**/api/command',
+    async (route) => {
+      await held;
+      await route.fallback();
+    },
+    { times: 1 },
+  );
+  await more.fill('Board game');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  // a wish typed while the last one saves should stay in the box
+  await more.fill('Socks');
+  finishSaving();
+  await expect(wishes).toHaveText(['Cozy forest-green scarf', 'Board game']);
+  await expect(more).toHaveValue('Socks');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(wishes).toHaveText(['Cozy forest-green scarf', 'Board game', 'Socks']);
   // the arrow keys should keep moving the same wish
   await page.getByRole('button', { name: /^Move Cozy forest-green scarf/ }).focus();
@@ -475,7 +490,8 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await expect(page.getByRole('button', { name: /^Move Cozy forest-green scarf/ })).toBeFocused();
   // dragging the dots should do the same, and the order should be saved
   const from = (await page.getByRole('button', { name: /^Move Socks/ }).boundingBox())!;
-  const to = (await page.getByRole('button', { name: /^Move Board game/ }).boundingBox())!;
+  // aim for the top of the list, since the wishes may still be sliding from the last move
+  const to = (await page.locator('.letter-wishes').boundingBox())!;
   await page.mouse.move(from.x + 20, from.y + 20);
   await page.mouse.down();
   await page.mouse.move(to.x + 20, to.y, { steps: 12 });

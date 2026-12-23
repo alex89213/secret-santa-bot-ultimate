@@ -199,7 +199,10 @@ export function WishlistEditor({
           className="add-wish"
           onSubmit={async (ev) => {
             ev.preventDefault();
-            const title = more.current!.value;
+            const box = more.current!,
+              title = box.value;
+            // clear the box right away, so the next wish can be typed while this one saves
+            box.value = '';
             const next = await action.run(
               () =>
                 api<WishlistItem[]>('wishlist_save', {
@@ -210,7 +213,7 @@ export function WishlistEditor({
                 }),
               '',
             );
-            if (accept(next)) more.current!.value = '';
+            if (!accept(next) && !box.value) box.value = title;
           }}
         >
           <label htmlFor="more-wishes">
