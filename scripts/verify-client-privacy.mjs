@@ -31,6 +31,7 @@ function visit(path) {
     if (
       content.includes('ssbu_claim_delivery') ||
       content.includes('ssbu_finish_delivery') ||
+      content.includes('ssbu_claim_wishlist_news') ||
       content.includes('SUPABASE_SERVICE_ROLE_KEY')
     )
       throw new Error('A privileged server module was found in a public build asset.');

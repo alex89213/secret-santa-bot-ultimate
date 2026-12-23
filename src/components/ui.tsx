@@ -2,22 +2,24 @@
  * Description:  Shared page pieces: headings, status pills, exchange lists, wishlists and text
  *               helpers.
  * Author:       Alex
- * Dependencies: next, domain/types.ts
+ * Dependencies: next, domain/types.ts, domain/money.ts, components/avatar.tsx
  * @packageDocumentation
  */
 import Link from 'next/link';
-import type { Exchange, ExchangeDetail, WishlistItem } from '@/domain/types';
+import type { Exchange, ExchangeDetail, ServerFace, WishlistItem } from '@/domain/types';
 import { formatMoney } from '@/domain/money';
-/** Shows a page's title, with an optional link above it and details below. */
+import { ServerIcon } from './avatar';
+/** Shows a page's title, with an optional path above it and details below. */
 export function PageHeading({
   title,
-  eyebrow,
+  crumbs,
   meta,
   aside,
   children,
 }: {
   title: string;
-  eyebrow?: { href?: string; label: string };
+  /** The pages above this one, outermost first. */
+  crumbs?: { href: string; label: string }[];
   meta?: React.ReactNode;
   /** Sits across from the title, or under it on phones. */
   aside?: React.ReactNode;
@@ -25,10 +27,14 @@ export function PageHeading({
 }) {
   const head = (
     <header className="page-head">
-      {eyebrow && (
-        <span className="eyebrow">
-          {eyebrow.href ? <Link href={eyebrow.href}>{eyebrow.label}</Link> : eyebrow.label}
-        </span>
+      {crumbs && (
+        <nav className="crumbs" aria-label="Breadcrumbs">
+          {crumbs.map(({ href, label }) => (
+            <Link key={href} href={href}>
+              {label}
+            </Link>
+          ))}
+        </nav>
       )}
       <div className="row">
         <h1>{title}</h1>
@@ -48,6 +54,19 @@ export function PageHeading({
 /** Writes a count with its noun, such as "1 member" or "2 members". */
 export const plural = (n: number, noun: string, many = `${noun}s`) =>
   `${n} ${n === 1 ? noun : many}`;
+/** Writes how many wishes are on a list, such as "2 wishes" or "Empty". */
+export const wishCount = (n: number) => (n ? plural(n, 'wish', 'wishes') : 'Empty');
+/** Shows a server's icon and name in a list, with details under it. */
+export function ServerName({ server, meta }: { server: ServerFace; meta: string }) {
+  return (
+    <span className="with-icon">
+      <ServerIcon server={server} />
+      <span>
+        <span className="name">{server.name}</span> <span className="meta">{meta}</span>
+      </span>
+    </span>
+  );
+}
 /** Gets the status label and color for an exchange or past year. */
 function statusLabel(e: Exchange): { label: string; tone: string } {
   if (e.historical)

@@ -23,7 +23,7 @@ export function DeleteExchange({ exchange }: { exchange: Exchange }) {
       warning={`This deletes the ${what}, its people list, its matches and its DM records. Its matches will no longer count when avoiding repeats. DMs already sent stay in Discord.`}
       onDelete={async (confirm_name) => {
         await api('exchange_delete', { exchange_id: exchange.id, confirm_name });
-        return `/groups/${exchange.group_id}`;
+        return `/servers/${exchange.group_id}`;
       }}
     />
   );

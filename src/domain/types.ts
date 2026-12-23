@@ -17,6 +17,8 @@ export type Member = {
   active: boolean;
   /** Part of imported history only: no access, never in new draws, never messaged. */
   past_only: boolean;
+  /** Names of the locked-in exchanges the person is in, which only admins get. */
+  locked_in: string[];
 };
 /** Just enough of a person to show their picture and name. */
 export type Face = Pick<Member, 'display_name' | 'avatar'>;
@@ -40,15 +42,19 @@ export type Exchange = {
   opens_at: string | null;
   place: string | null;
 };
-export type Group = {
+/** Just enough of a server to show its icon and name. */
+export type ServerFace = { name: string; icon: string | null };
+export type Group = ServerFace & {
   id: string;
-  name: string;
   guild_id: string;
   admin: boolean;
   /** Null for the site's owner in a server they haven't been added to. */
   own_member_id: string | null;
   member_count: number;
-  exchanges: Exchange[];
+  /** How many wishes the person has here. */
+  wish_count: number;
+  /** `joined` is true when the person is in the exchange. */
+  exchanges: (Exchange & { joined: boolean })[];
 };
 export type Context = {
   user: { id: string; discord_id: string } & Face;
@@ -69,7 +75,7 @@ export type WishlistItem = {
   updated_at: string;
 };
 export type GroupDetail = {
-  group: Group;
+  group: ServerFace & { id: string; guild_id: string };
   admin: boolean;
   members: Member[];
   exchanges: Exchange[];
@@ -92,13 +98,6 @@ export type DeliveryProgress = {
   failed: number;
   next_attempt_at: string | null;
 };
-/** A giver's own progress, never shown to anyone else. */
-export type GiftPlan = {
-  /** The wish they're getting, or null for a gift that isn't on the list. */
-  wish_id: string | null;
-  picked: boolean;
-  wrapped: boolean;
-};
 /** A question from a giver, who is the only one to see it here. */
 export type AskedQuestion = { id: string; question: string; answer: string | null };
 /** An open question for the signed-in person, with nothing that says who asked. */
@@ -108,11 +107,11 @@ export const QUESTION_LIMITS = { waiting: 3, total: 10 };
 export type ExchangeDetail = {
   exchange: Exchange;
   group_name: string;
+  group_icon: string | null;
   admin: boolean;
   own_member_id: string | null;
+  /** The wishlist is empty once the exchange is done, since it's private again. */
   recipient: ({ id: string; wishlist: WishlistItem[] } & Face) | null;
-  /** Null until the person has picked or wrapped something. */
-  plan: GiftPlan | null;
   questions: AskedQuestion[];
   participants: Pick<Member, 'id' | 'display_name' | 'avatar' | 'discord_id' | 'past_only'>[];
   validation: { report: Validation; optimal: boolean; created_at: string } | null;

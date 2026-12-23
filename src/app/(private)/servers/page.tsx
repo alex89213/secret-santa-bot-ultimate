@@ -6,7 +6,7 @@
  */
 import Link from 'next/link';
 import { pageContext } from '@/server/pages';
-import { PageHeading, Empty, plural } from '@/components/ui';
+import { PageHeading, Empty, ServerName, plural } from '@/components/ui';
 /** What to say when "Add to Discord" or removing a server comes back without fully working. */
 const NOTICES: Record<string, string> = {
   canceled: 'No server was added.',
@@ -36,15 +36,11 @@ export default async function Servers({
             <ul className="plain-list">
               {ctx.groups.map((g) => (
                 <li key={g.id}>
-                  <Link className="row-link" href={`/groups/${g.id}`}>
-                    <span>
-                      <span className="name">{g.name}</span>
-                      <span className="meta">
-                        {' '}
-                        · {plural(g.member_count, 'member')} ·{' '}
-                        {plural(g.exchanges.filter((e) => !e.historical).length, 'exchange')}
-                      </span>
-                    </span>
+                  <Link className="row-link" href={`/servers/${g.id}`}>
+                    <ServerName
+                      server={g}
+                      meta={`${plural(g.member_count, 'member')}, ${plural(g.exchanges.filter((e) => !e.historical).length, 'exchange')}`}
+                    />
                     {g.admin && <span className="pill">Admin</span>}
                   </Link>
                 </li>

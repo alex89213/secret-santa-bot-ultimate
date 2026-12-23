@@ -27,6 +27,10 @@ export function configured() {
 }
 /** Cookie with the random value that ties a returning "Add to Discord" visit to this browser. */
 export const ADD_SERVER_COOKIE = 'ssbu-add-server';
+/** Cookie with the page to open once signing in is done. */
+export const RETURN_COOKIE = 'ssbu-return';
+/** Header the proxy sets to the page's own address. */
+export const PATH_HEADER = 'x-ssbu-path';
 /**
  * Gets the site's public origin. On Vercel, APP_URL is optional and falls back to the project's
  * production address, and a localhost APP_URL copied from .env.local is ignored.

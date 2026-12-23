@@ -20,6 +20,9 @@ export const daysBetween = (from: string, to: string) =>
   Math.round((Date.parse(to) - Date.parse(from)) / DAY);
 /** Writes a date such as "December 25". */
 export const longDate = (date: string) => part(date, { month: 'long', day: 'numeric' });
+/** Writes a short date with its weekday, such as "Friday, Dec 25". */
+export const shortDate = (date: string) =>
+  part(date, { weekday: 'long', month: 'short', day: 'numeric' });
 /** Gets the two parts shown on the calendar page, such as "Dec" and "25". */
 export const calendarPage = (date: string) => ({
   month: part(date, { month: 'short' }),
@@ -50,11 +53,4 @@ export function countdown(date: string, now: string): string {
   if (days === 1) return 'Gifts open tomorrow';
   if (days === 0) return 'Gifts open today';
   return `Gifts opened ${longDate(date)}`;
-}
-/** Names the to-do list after the deadline, such as "Before Friday". */
-export function deadline(date: string | null, now: string): string {
-  const days = date ? daysBetween(now, date) : -1;
-  if (!date || days < 0) return 'Before gifts open';
-  if (days === 0) return 'Before gifts open today';
-  return `Before ${days < 7 ? part(date, { weekday: 'long' }) : longDate(date)}`;
 }

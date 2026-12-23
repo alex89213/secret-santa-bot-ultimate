@@ -1,22 +1,32 @@
 /**
  * Description:  Runs each validated browser command, calling the database and Discord as needed.
  * Author:       Alex
- * Dependencies: server-only, node:crypto, @supabase/supabase-js, server/supabase.ts, server/env.ts,
+ * Dependencies: server-only, node:crypto, next, @supabase/supabase-js, server/supabase.ts,
+ *               server/env.ts, server/wishlist-news.ts,
  *               domain/draw.ts, domain/privacy.ts, domain/types.ts, server/discord.ts,
  *               server/notifications.ts, server/questions.ts, server/validation.ts
  * @packageDocumentation
  */
 import 'server-only';
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { after } from 'next/server';
 import type { User } from '@supabase/supabase-js';
 import { operation, rpc, displayName, discordId, ownAvatar, AppError } from './supabase';
 import { appUrl } from './env';
 import { generateDraw, type HistoryPair, type Pair } from '@/domain/draw';
 import { inspectChain } from '@/domain/privacy';
 import type { Exchange, GroupDetail, DeliveryProgress } from '@/domain/types';
-import { DiscordRest, DiscordError, memberName, memberAvatar, waitOutLimits } from './discord';
+import {
+  DiscordRest,
+  DiscordError,
+  guildIcon,
+  memberName,
+  memberAvatar,
+  waitOutLimits,
+} from './discord';
 import { processDeliveries, reminderText } from './notifications';
 import { sendQuestion, tellSanta, type NewQuestion, type SavedAnswer } from './questions';
+import { sendWishlistNews } from './wishlist-news';
 import { snowflake, type Command, type Input, type Operation } from './validation';
 /** Compares two secrets in constant time, so the time taken says nothing about how much matched. */
 export function matchesSecret(input: string, expected: string) {
@@ -30,6 +40,18 @@ const forward =
   <K extends Operation>(name: K) =>
   (user: User, payload: Input<K>) =>
     operation(name, user.id, payload);
+/**
+ * Changes a wishlist, then tells the person's Santa once the answer is on its way. Nothing sent back
+ * says whether a Santa was told.
+ */
+const wishlistChange =
+  <K extends 'wishlist_save' | 'wishlist_delete' | 'wishlist_reorder'>(name: K) =>
+  async (user: User, payload: Input<K>) => {
+    const items = await operation(name, user.id, payload);
+    // a failed DM is tried again later, and the change itself is already saved
+    after(() => sendWishlistNews(user.id).catch(() => {}));
+    return items;
+  };
 const deliveryProgress = (user: User, exchangeId: string) =>
   rpc<DeliveryProgress>('ssbu_delivery_progress', { actor: user.id, eid: exchangeId });
 /** Gets the group and makes sure the person is one of its admins, before any Discord request. */
@@ -75,6 +97,7 @@ export async function addServer(user: User, guildId: string) {
   return operation<{ id: string; existing: boolean }>('activate_group', user.id, {
     guild_id: guild.id,
     name: guild.name.slice(0, 80),
+    icon: guildIcon(guild),
     ...(member
       ? { member_name: memberName(member), member_avatar: memberAvatar(member, guild.id) }
       : {}),
@@ -88,7 +111,6 @@ const handlers: Handlers = {
   exchange_create: forward('exchange_create'),
   exchange_settings: forward('exchange_settings'),
   exchange_event: forward('exchange_event'),
-  gift_plan_save: forward('gift_plan_save'),
   participants_set: forward('participants_set'),
   history_import: forward('history_import'),
   history_correct: forward('history_correct'),
@@ -96,9 +118,9 @@ const handlers: Handlers = {
   party_reveal: forward('party_reveal'),
   exchange_status: forward('exchange_status'),
   wishlist: forward('wishlist'),
-  wishlist_save: forward('wishlist_save'),
-  wishlist_delete: forward('wishlist_delete'),
-  wishlist_reorder: forward('wishlist_reorder'),
+  wishlist_save: wishlistChange('wishlist_save'),
+  wishlist_delete: wishlistChange('wishlist_delete'),
+  wishlist_reorder: wishlistChange('wishlist_reorder'),
   notifications_queue: forward('notifications_queue'),
   notifications_retry: forward('notifications_retry'),
   async group_delete(user, payload) {
@@ -129,7 +151,16 @@ const handlers: Handlers = {
   },
   async member_save(user, payload) {
     const group = await adminGroup(user, payload.group_id);
-    if (payload.active === false) return operation('member_save', user.id, payload);
+    if (payload.active === false) {
+      const { notify } = await operation<{ notify: string[] }>('member_save', user.id, payload);
+      // whoever had this person has a new match now, so tell them
+      let told = true;
+      for (const exchangeId of notify) {
+        const { processed, sent } = await processDeliveries(exchangeId);
+        if (!processed || sent < processed) told = false;
+      }
+      return { saved: true, rematched: notify.length > 0, told };
+    }
     // check with Discord that the person is in the server before adding or restoring them
     const member = await new DiscordRest().member(group.group.guild_id, payload.discord_id);
     if (member.user.bot) throw new AppError('Bots cannot participate.');

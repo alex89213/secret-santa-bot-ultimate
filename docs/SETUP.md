@@ -2,7 +2,7 @@
 
 How to put a Secret Santa site online with Vercel for the website, Supabase for the database and sign-in, and a Discord bot for the DMs. It takes about 30 minutes, and the free plans are enough.
 
-One site and one bot cover as many Discord servers as needed. This setup is done once. After that, each new server is one button on the **Servers** page, under **Manage**.
+One site and one bot cover as many Discord servers as needed. This setup is done once. After that, each new server is one button on the **Servers** page.
 
 - [Before starting](#before-starting)
 - [1. Create the Supabase project](#1-create-the-supabase-project)
@@ -165,7 +165,7 @@ Open the site and choose **Sign in with Discord**, using the account that owns t
 
 ![The sign-in page](images/sign-in.png)
 
-Open **Manage** and choose **Add to Discord**, then pick a server. The bot asks for no permissions. It only reads the member list and sends DMs.
+Open **Servers** and choose **Add to Discord**, then pick a server. The bot asks for no permissions. It only reads the member list and sends DMs.
 
 ![The Servers page, with the button for adding a server](images/servers.png)
 
@@ -175,7 +175,7 @@ Discord comes back to the new server's **People** tab. Check everyone who might 
 
 **Make admin** lets someone else run exchanges for that server. Admins can't add or remove servers, and they only see servers they've been added to.
 
-To add another server, go back to **Manage** and choose **Add to Discord** again. Each server has its own people, exchanges, history and wishlists. Someone in two servers keeps a separate list in each, so their two Santas don't buy the same gift.
+To add another server, go back to **Servers** and choose **Add to Discord** again. Each server has its own people, exchanges, history and wishlists. Someone in two servers keeps a separate list in each, so their two Santas don't buy the same gift.
 
 ## 8. Run an exchange
 
@@ -194,6 +194,8 @@ After that, everyone sees their match and that person's wishlist on **Home**. An
 ![The home page, with a match on a gift tag, their wishlist, and everyone as snowmen on a mountain](images/home.png)
 
 The **Wishlist** page is where everyone writes their own list and answers questions from their Secret Santa. The bot sends a DM with a link when there's a new question.
+
+Once matches are sent, changing a wishlist also DMs that person's Secret Santa. Changes made within ten minutes go in the same DM. If an admin removes someone after matches are locked in, whoever had them gets a DM with a new match.
 
 ![The wishlist page, with a list written as a letter to Santa and a question to answer](images/wishlist.png)
 

@@ -1153,7 +1153,7 @@ describe('database authorization and transactions', () => {
     const after = await cmd<{ exchange: object }>(owner, 'exchange', { exchange_id: eid });
     expect(after.exchange).toMatchObject({ budget: null, currency: 'EUR', status: 'finalized' });
   });
-  it('keeps a gift plan and questions between the giver and the recipient', async () => {
+  it('keeps questions between the giver and the recipient', async () => {
     const eid = await createExchange();
     const { pairs } = await candidate(eid);
     const at = (mid: string) => mids.indexOf(mid);
@@ -1171,34 +1171,16 @@ describe('database authorization and transactions', () => {
       });
     await expect(ask()).rejects.toThrow('match');
     await finalize(owner, eid);
-    // only a wish from the recipient's own list can be picked
-    const wish = async (uid: string) =>
-      (
-        await cmd<{ id: string }[]>(uid, 'wishlist_save', {
-          group_id: gids[0],
-          title: 'Socks',
-          description: '',
-          url: '',
-          price: null,
-        })
-      )[0].id;
-    const plan = { exchange_id: eid, picked: true, wrapped: false };
-    const wanted = await wish(receiver);
-    await expect(
-      cmd(santa, 'gift_plan_save', { ...plan, wish_id: await wish(stranger) }),
-    ).rejects.toThrow('on the list');
-    await cmd(santa, 'gift_plan_save', { ...plan, wish_id: wanted });
     const { id, discord_id } = await ask();
     expect(discord_id).toBe(dids[at(recipient)]);
     const seen = (uid: string) =>
-      cmd<{ plan: unknown; questions: unknown[] }>(uid, 'exchange', { exchange_id: eid });
+      cmd<{ questions: unknown[] }>(uid, 'exchange', { exchange_id: eid });
     expect(await seen(santa)).toMatchObject({
-      plan: { wish_id: wanted, picked: true, wrapped: false },
       questions: [{ id, question: 'What size?', answer: null }],
     });
     for (const uid of [receiver, stranger, owner])
-      expect(await seen(uid)).toMatchObject({ plan: null, questions: [] });
-    for (const table of ['ssbu_questions', 'ssbu_gift_plans'])
+      expect(await seen(uid)).toMatchObject({ questions: [] });
+    for (const table of ['ssbu_questions', 'ssbu_wishlist_news'])
       await expect(asUser(santa, `select * from public.${table}`)).rejects.toThrow(
         'permission denied',
       );
@@ -1219,9 +1201,6 @@ describe('database authorization and transactions', () => {
     // three can wait at a time, even when they're all sent at once
     const many = await Promise.allSettled([1, 2, 3, 4, 5].map((n) => ask(`Question ${n}`)));
     expect(many.filter((r) => r.status === 'fulfilled')).toHaveLength(3);
-    // a picked wish that gets deleted should leave the gift picked
-    await cmd(receiver, 'wishlist_delete', { group_id: gids[0], id: wanted });
-    expect((await seen(santa)).plan).toEqual({ wish_id: null, picked: true, wrapped: false });
     // finishing the exchange closes the open questions, and deleting it removes everything
     await cmd(owner, 'exchange_status', { exchange_id: eid, status: 'completed' });
     expect(await cmd(receiver, 'questions')).toEqual([]);
@@ -1234,5 +1213,227 @@ describe('database authorization and transactions', () => {
         ])
       ).rows[0].n,
     ).toBe(0);
+  });
+  it('tells only the Santa of someone whose match was sent about wishlist changes', async () => {
+    // changes left over from the other tests' exchanges would be claimed first
+    await db.query("update public.ssbu_notification_deliveries set status='failed'");
+    await db.query('delete from public.ssbu_wishlist_news');
+    const eid = await createExchange();
+    const { pairs } = await candidate(eid);
+    const { giver, recipient } = pairs.find(
+      (p) => ![p.giver, p.recipient].some((mid) => users[mids.indexOf(mid)] === owner),
+    )!;
+    const receiver = users[mids.indexOf(recipient)],
+      santa = users[mids.indexOf(giver)];
+    const save = async (title: string) =>
+      (
+        await cmd<{ id: string; title: string }[]>(receiver, 'wishlist_save', {
+          group_id: gids[0],
+          title,
+          description: '',
+          url: '',
+          price: null,
+        })
+      ).find((w) => w.title === title)!.id;
+    type News = {
+      giver: string;
+      lease_id: string;
+      version: number;
+      message_id: string | null;
+      before: { title: string }[];
+      now: { title: string }[];
+    };
+    const claim = async (uid: string | null = receiver) =>
+      (await db.query('select public.ssbu_claim_wishlist_news($1) r', [uid])).rows[0]
+        .r as News | null;
+    const finish = (n: News, lease = n.lease_id) =>
+      db
+        .query('select public.ssbu_finish_wishlist_news($1,$2,$3,$4) r', [
+          eid,
+          giver,
+          lease,
+          JSON.stringify({ version: n.version, channel_id: 'dm', message_id: 'm' }),
+        ])
+        .then((q) => q.rows[0].r);
+    await finalize(owner, eid);
+    // the match DM links to the current list, so nothing needs saying before it's sent
+    await save('Early');
+    expect(await claim()).toBeNull();
+    await cmd(owner, 'notifications_queue', { exchange_id: eid });
+    await db.query(
+      "update public.ssbu_notification_deliveries set status='sent' where exchange_id=$1",
+      [eid],
+    );
+    await save('First');
+    const second = await save('Second');
+    const titles = (list: { title: string }[]) => list.map((w) => w.title);
+    // two requests at once should only claim it once, and both changes go in the same DM
+    const claims = (await Promise.all([claim(), claim()])).filter((n) => n !== null);
+    expect(claims).toHaveLength(1);
+    const [news] = claims;
+    expect(news.giver).toBe(giver);
+    expect(titles(news.now).filter((t) => !titles(news.before).includes(t))).toEqual([
+      'First',
+      'Second',
+    ]);
+    // a change that arrives while the DM is being sent should still go out afterwards
+    await cmd(receiver, 'wishlist_delete', { group_id: gids[0], id: second });
+    expect(await finish(news, randomUUID())).toBe(false);
+    expect(await finish(news)).toBe(true);
+    const next = (await claim())!;
+    expect(next).toMatchObject({ version: 3, message_id: 'm', before: news.before });
+    await finish(next);
+    expect(await claim()).toBeNull();
+    expect(await claim(santa)).toBeNull();
+    // later changes get their own DM, compared to the list the last one described
+    await db.query(
+      "update public.ssbu_wishlist_news set started_at=now()-interval '11 minutes' where exchange_id=$1",
+      [eid],
+    );
+    await save('Later');
+    const later = (await claim(null))!;
+    expect(later.message_id).toBeNull();
+    expect(titles(later.before)).toContain('First');
+    await finish(later);
+    // nobody hears about changes once gifts were opened or the exchange is done
+    await db.query('update public.ssbu_exchanges set opens_on=current_date-2 where id=$1', [eid]);
+    await save('After the party');
+    expect(await claim()).toBeNull();
+    // a done exchange still says who the match was, but the list is private again
+    const wishes = async () =>
+      (
+        await cmd<{ recipient: { id: string; wishlist: unknown[] } }>(santa, 'exchange', {
+          exchange_id: eid,
+        })
+      ).recipient;
+    const readable = () =>
+      asUser(santa, 'select id from public.ssbu_wishlist_items where member_id=$1', [recipient]);
+    expect((await wishes()).wishlist.length).toBeGreaterThan(0);
+    const seen = (await readable()).length;
+    await cmd(owner, 'exchange_status', { exchange_id: eid, status: 'completed' });
+    expect(await wishes()).toMatchObject({ id: recipient, wishlist: [] });
+    expect(seen).toBeGreaterThan(0);
+    await removeExchange(owner, eid);
+  });
+  it('closes the gap when someone is removed after matches are locked in', async () => {
+    const eid = await createExchange();
+    await finalize(owner, (await candidate(eid), eid));
+    await cmd(owner, 'notifications_queue', { exchange_id: eid });
+    await db.query(
+      "update public.ssbu_notification_deliveries set status='sent' where exchange_id=$1",
+      [eid],
+    );
+    const matches = async () =>
+      (
+        await db.query(
+          'select giver, recipient from public.ssbu_assignments where exchange_id=$1',
+          [eid],
+        )
+      ).rows as Pair[];
+    const before = await matches();
+    const gone = mids[3],
+      santa = before.find((p) => p.recipient === gone)!.giver,
+      target = before.find((p) => p.giver === gone)!.recipient;
+    const person = { group_id: gids[0], discord_id: dids[3], display_name: 'Test 3' };
+    type Detail = { members: { id: string; locked_in: string[] }[] };
+    const lockedIn = async (uid: string) =>
+      (await cmd<Detail>(uid, 'group', { group_id: gids[0] })).members.find((m) => m.id === gone)!
+        .locked_in;
+    expect(await lockedIn(owner)).toContain('Test exchange');
+    expect(await lockedIn(users[2])).toEqual([]);
+    // nothing should change while one of the DMs is on its way
+    const sending = (status: string) =>
+      db.query(
+        "update public.ssbu_notification_deliveries set status=$3, lease_until=now()+interval '1 minute' where exchange_id=$1 and giver=$2",
+        [eid, santa, status],
+      );
+    await sending('sending');
+    await expect(cmd(owner, 'member_save', { ...person, active: false })).rejects.toThrow(
+      'being sent',
+    );
+    expect(await matches()).toHaveLength(5);
+    await sending('sent');
+    const { notify } = await cmd<{ notify: string[] }>(owner, 'member_save', {
+      ...person,
+      active: false,
+    });
+    expect(notify).toContain(eid);
+    const after = await matches();
+    expect(after).toHaveLength(4);
+    expect(after).toContainEqual({ giver: santa, recipient: target });
+    // everyone else should keep their match, and only the Santa gets a new DM
+    for (const pair of before)
+      if (![santa, gone].includes(pair.giver)) expect(after).toContainEqual(pair);
+    expect(
+      (
+        await db.query(
+          "select giver, status, changed from public.ssbu_notification_deliveries where exchange_id=$1 and status<>'sent'",
+          [eid],
+        )
+      ).rows,
+    ).toEqual([{ giver: santa, status: 'pending', changed: true }]);
+    const { validation, participants } = await cmd<{
+      validation: { report: { valid: boolean } };
+      participants: { id: string }[];
+    }>(owner, 'exchange', { exchange_id: eid });
+    expect(validation.report.valid).toBe(true);
+    expect(participants.map((p) => p.id)).not.toContain(gone);
+    await cmd(owner, 'member_save', { ...person, active: true });
+    expect(await matches()).toHaveLength(4);
+    await removeExchange(owner, eid);
+  });
+  it('refuses to leave one person alone in an exchange', async () => {
+    const { id } = await cmd<{ id: string }>(owner, 'exchange_create', {
+      group_id: gids[0],
+      name: 'Just two',
+      mode: 'minimize',
+      currency: 'USD',
+    });
+    await cmd(owner, 'participants_set', { exchange_id: id, members: [mids[2], mids[3]] });
+    await candidate(id);
+    await finalize(owner, id);
+    const person = { group_id: gids[0], discord_id: dids[3], display_name: 'Test 3' };
+    await expect(cmd(owner, 'member_save', { ...person, active: false })).rejects.toThrow(
+      'Just two would only have one person left',
+    );
+    await removeExchange(owner, id, 'Just two');
+  });
+  it('says which exchanges a person is in, and reads each server from Discord once in a while', async () => {
+    const eid = await createExchange();
+    await cmd(owner, 'participants_set', { exchange_id: eid, members: [mids[2], mids[3]] });
+    type Ctx = { groups: { id: string; exchanges: { id: string; joined: boolean }[] }[] };
+    const joined = async (uid: string) =>
+      (await cmd<Ctx>(uid, 'context', { display_name: 'Test' })).groups
+        .flatMap((g) => g.exchanges)
+        .find((e) => e.id === eid)!.joined;
+    expect(await joined(users[2])).toBe(true);
+    expect(await joined(users[4])).toBe(false);
+    await removeExchange(owner, eid);
+    type Stale = { id: string; people: string[] }[];
+    const claim = async () =>
+      (await db.query('select public.ssbu_claim_refresh() r')).rows[0].r as Stale;
+    const stale = (await claim()).find((g) => g.id === gids[0])!;
+    expect(stale.people).toContain(dids[2]);
+    expect(await claim()).toEqual([]);
+    const save = (icon: string) =>
+      db.query('select public.ssbu_save_refresh($1,$2,$3)', [
+        gids[0],
+        JSON.stringify({ name: 'Group 0', icon }),
+        JSON.stringify([
+          { discord_id: dids[2], display_name: 'New name', avatar: null },
+          { discord_id: '900000000000000999', display_name: 'Stranger', avatar: null },
+        ]),
+      ]);
+    await expect(save('https://evil.test/x.png')).rejects.toThrow('check constraint');
+    await save(`icons/80000000000000000/ab12`);
+    const names = (
+      await db.query('select display_name n from public.ssbu_group_members where group_id=$1', [
+        gids[0],
+      ])
+    ).rows.map((x) => x.n);
+    expect(names).toContain('New name');
+    expect(names).not.toContain('Stranger');
+    for (const fn of ['ssbu_claim_refresh()', 'ssbu_claim_wishlist_news(null)'])
+      await expect(asUser(users[2], `select public.${fn}`)).rejects.toThrow('permission denied');
   });
 });

@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
     // discord's guild_id is only a hint, so addServer checks that the bot is really in that server.
     // the code is left unused, since nothing here acts as the person on Discord
     const group = await addServer(await actor(), query.get('guild_id') ?? '');
-    return finish(`/groups/${group.id}${group.existing ? '' : '?tab=people'}`);
+    return finish(`/servers/${group.id}${group.existing ? '' : '?tab=people'}`);
   } catch (error) {
     if (error instanceof AppError && error.status === 401) return finish('/login');
     return finish('/servers?add=failed');

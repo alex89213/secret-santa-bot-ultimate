@@ -85,6 +85,25 @@ it('accepts only verified Discord callbacks and ignores client redirect targets'
   expect(response.headers.get('location')).toBe('http://localhost:3000/dashboard');
   expect(mocks.exchange).toHaveBeenCalledWith('test');
 });
+it('opens the page someone asked for before signing in, and never another site', async () => {
+  mocks.exchange.mockResolvedValue({ error: null });
+  mocks.getUser.mockResolvedValue({ data: { user: { identities: [{ provider: 'discord' }] } } });
+  const visit = async (cookie: string, query = 'code=test') => {
+    const request = new NextRequest(`http://localhost:3000/auth/callback?${query}`);
+    request.cookies.set('ssbu-return', cookie);
+    return (await callback(request)).headers.get('location');
+  };
+  expect(await visit('/exchanges/8d8d4baa-7801')).toBe(
+    'http://localhost:3000/exchanges/8d8d4baa-7801',
+  );
+  expect(await visit('/wishlist?server=8d8d4baa')).toBe(
+    'http://localhost:3000/wishlist?server=8d8d4baa',
+  );
+  for (const bad of ['//evil.test', 'https://evil.test', '/\\evil.test', '/auth/logout', '/api/x'])
+    expect(await visit(bad)).toBe('http://localhost:3000/dashboard');
+  // a failed sign-in should keep the page for the next try
+  expect(await visit('/wishlist/abc', '')).toContain('next=%2Fwishlist%2Fabc');
+});
 it('clears non-Discord callback sessions and rejects invalid authorization codes', async () => {
   mocks.exchange.mockResolvedValue({ error: null });
   mocks.getUser.mockResolvedValue({ data: { user: { identities: [{ provider: 'email' }] } } });
@@ -137,7 +156,7 @@ it('adds a server only for the browser that asked, then opens its people', async
   mocks.actor.mockResolvedValue({ id: 'user' });
   mocks.addServer.mockResolvedValueOnce({ id: 'g', existing: false });
   expect(await visit('guild_id=1&state=real', 'real')).toBe(
-    'http://localhost:3000/groups/g?tab=people',
+    'http://localhost:3000/servers/g?tab=people',
   );
   expect(mocks.addServer).toHaveBeenCalledWith({ id: 'user' }, '1');
   mocks.addServer.mockRejectedValueOnce(new Error('bot is not there'));

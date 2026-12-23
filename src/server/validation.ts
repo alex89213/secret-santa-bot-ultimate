@@ -95,12 +95,6 @@ export const inputs = {
   party_reveal: z.object({ exchange_id, member_id: uuid, acknowledge: z.literal(true) }),
   exchange_status: z.object({ exchange_id, status: z.literal('completed') }),
   exchange_delete: z.object({ exchange_id, confirm_name: z.string().min(1).max(100) }),
-  gift_plan_save: z.object({
-    exchange_id,
-    wish_id: uuid.nullable(),
-    picked: z.boolean(),
-    wrapped: z.boolean(),
-  }),
   question_ask: z.object({ exchange_id, question: name.max(200) }),
   question_answer: z.object({ question_id: uuid, answer: name.max(500) }),
   wishlist: z.object({ group_id }),

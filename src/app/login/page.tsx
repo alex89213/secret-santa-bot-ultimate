@@ -1,11 +1,12 @@
 /**
  * Description:  Sign-in page with the corner artwork and falling snow.
  * Author:       Alex
- * Dependencies: server/env.ts, components/decor.tsx, components/random.ts,
+ * Dependencies: server/env.ts, domain/return-path.ts, components/decor.tsx, components/random.ts,
  *               components/light-string.tsx, components/snowfall.tsx
  * @packageDocumentation
  */
 import { configured } from '@/server/env';
+import { returnPath } from '@/domain/return-path';
 import { CornerArt } from '@/components/decor';
 import { LightString } from '@/components/light-string';
 import { newSeed } from '@/components/random';
@@ -19,9 +20,10 @@ const ERRORS: Record<string, string> = {
 export default async function Login({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; next?: string }>;
 }) {
-  const { error } = await searchParams;
+  const { error, next } = await searchParams;
+  const back = returnPath(next);
   const ready = configured();
   return (
     <main id="main" className="standalone">
@@ -37,7 +39,10 @@ export default async function Login({
           </p>
         )}
         {ready ? (
-          <a className="btn primary big" href="/auth/login">
+          <a
+            className="btn primary big"
+            href={back ? `/auth/login?next=${encodeURIComponent(back)}` : '/auth/login'}
+          >
             Sign in with Discord
           </a>
         ) : (

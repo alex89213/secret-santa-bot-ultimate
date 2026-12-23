@@ -56,7 +56,7 @@ export function AskForm({
         </ul>
       )}
       {!running ? (
-        !questions.length && <p className="ask-note">This exchange is done.</p>
+        <p className="ask-note">{name}’s wishlist is private again.</p>
       ) : full || waiting >= QUESTION_LIMITS.waiting ? (
         <p className="ask-note">
           {full

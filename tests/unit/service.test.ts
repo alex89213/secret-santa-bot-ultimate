@@ -20,7 +20,11 @@ const mocks = vi.hoisted(() => ({
   sendQuestion: vi.fn(),
   tellSanta: vi.fn(),
   application: vi.fn(),
+  wishlistNews: vi.fn(),
+  after: vi.fn(),
 }));
+vi.mock('next/server', () => ({ after: mocks.after }));
+vi.mock('@/server/wishlist-news', () => ({ sendWishlistNews: mocks.wishlistNews }));
 vi.mock('@/server/supabase', () => ({
   operation: mocks.operation,
   rpc: mocks.rpc,
@@ -287,12 +291,13 @@ it('updates saved names and avatars that changed in Discord when the people list
 });
 it("adds a server under its Discord name with the owner's name in it", async () => {
   mocks.operation.mockResolvedValue({ id: 'g', existing: false });
-  mocks.guild.mockResolvedValue({ id: '800000000000000001', name: 'Fireside' });
+  mocks.guild.mockResolvedValue({ id: '800000000000000001', name: 'Fireside', icon: 'ab12' });
   mocks.member.mockResolvedValue({ user: { id: '1', username: 'user', global_name: 'Alex' } });
   expect(await addServer(user, '800000000000000001')).toEqual({ id: 'g', existing: false });
   expect(mocks.operation).toHaveBeenLastCalledWith('activate_group', 'user', {
     guild_id: '800000000000000001',
     name: 'Fireside',
+    icon: 'icons/800000000000000001/ab12',
     member_name: 'Alex',
     member_avatar: null,
   });
@@ -390,4 +395,34 @@ it('never sends the browser who asked a question or who it went to', async () =>
     }),
   ).toEqual({ answered: true });
   expect(mocks.tellSanta).toHaveBeenCalledOnce();
+});
+it('tells the Santa about a wishlist change only after answering, and says nothing about it', async () => {
+  mocks.operation.mockResolvedValue([{ id: 'wish' }]);
+  mocks.wishlistNews.mockRejectedValue(new Error('Discord is down'));
+  const changed = await execute(user, {
+    operation: 'wishlist_delete',
+    payload: { group_id: 'g', id: 'wish' },
+  });
+  expect(changed).toEqual([{ id: 'wish' }]);
+  expect(mocks.wishlistNews).not.toHaveBeenCalled();
+  await expect(mocks.after.mock.calls[0][0]()).resolves.toBeUndefined();
+  expect(mocks.wishlistNews).toHaveBeenCalledWith('user');
+});
+it('sends the new match when someone is removed, and says if it did not arrive', async () => {
+  const remove = {
+    operation: 'member_save',
+    payload: { group_id: 'g', discord_id: '1', display_name: 'Casey', active: false },
+  } as never;
+  mocks.operation.mockImplementation(async (name: string) =>
+    name === 'group' ? { admin: true, group: {} } : { saved: true, notify: ['x'] },
+  );
+  mocks.process.mockResolvedValueOnce({ processed: 1, sent: 1 });
+  expect(await execute(user, remove)).toEqual({ saved: true, rematched: true, told: true });
+  expect(mocks.process).toHaveBeenCalledWith('x');
+  mocks.process.mockResolvedValueOnce({ processed: 1, sent: 0 });
+  expect(await execute(user, remove)).toEqual({ saved: true, rematched: true, told: false });
+  mocks.operation.mockImplementation(async (name: string) =>
+    name === 'group' ? { admin: true, group: {} } : { saved: true, notify: [] },
+  );
+  expect(await execute(user, remove)).toEqual({ saved: true, rematched: false, told: true });
 });

@@ -6,7 +6,7 @@
  */
 import 'server-only';
 import { env } from './env';
-import { AVATAR_PATH } from '@/domain/avatar';
+import { AVATAR_PATH, ICON_PATH } from '@/domain/avatar';
 /**
  * A failed Discord request. `uncertain` means a message may have been sent even though no answer
  * came back, so sending it again could duplicate it.
@@ -37,6 +37,7 @@ export type DiscordMember = {
   nick?: string | null;
   avatar?: string | null;
 };
+export type Guild = { id: string; name: string; icon?: string | null };
 export type Application = {
   id: string;
   name: string;
@@ -58,6 +59,11 @@ export function memberAvatar(member: DiscordMember, guildId: string): string | n
     ? `guilds/${guildId}/users/${user.id}/avatars/${avatar}`
     : `avatars/${user.id}/${user.avatar}`;
   return AVATAR_PATH.test(path) ? path : null;
+}
+/** Gets the path of a server's icon, or null for a server without one. */
+export function guildIcon({ id, icon }: Guild): string | null {
+  const path = `icons/${id}/${icon}`;
+  return ICON_PATH.test(path) ? path : null;
 }
 /**
  * Runs a Discord request and waits out rate limits that end before `deadline`, a time in
@@ -130,7 +136,7 @@ export class DiscordRest {
     return this.request<Application>('/applications/@me');
   }
   guild(id: string) {
-    return this.request<{ id: string; name: string }>(`/guilds/${id}`);
+    return this.request<Guild>(`/guilds/${id}`);
   }
   /** Takes the bot out of a server. */
   leaveGuild(id: string) {
@@ -187,6 +193,13 @@ export class DiscordRest {
         enforce_nonce: true,
         ...(components ? { components } : {}),
       }),
+    });
+  }
+  /** Replaces the text of a message the bot sent. The person doesn't get another notification. */
+  edit(channelId: string, messageId: string, content: string) {
+    return this.request<{ id: string }>(`/channels/${channelId}/messages/${messageId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
     });
   }
 }

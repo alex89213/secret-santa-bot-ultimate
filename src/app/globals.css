@@ -389,13 +389,25 @@ p {
   display: grid;
   gap: 6px;
 }
-.page-head .eyebrow {
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
 }
-.page-head .eyebrow a:hover {
-  color: var(--text);
+.crumbs a {
+  padding: 4px 0;
   text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.crumbs a:hover {
+  color: var(--text);
+}
+.crumbs a:not(:last-child)::after {
+  content: '/';
+  display: inline-block;
+  margin-left: 8px;
 }
 .page-head h1 {
   font: 700 clamp(28px, 4vw, 36px) / 1.1 var(--font-display);
@@ -459,6 +471,27 @@ a.card:hover {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.avatar.server {
+  --avatar: 40px;
+  border-radius: 30%;
+}
+.avatar.server.small {
+  --avatar: 24px;
+}
+.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.with-icon > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.with-icon .name,
+.with-icon .name + .meta {
+  display: block;
 }
 .person {
   display: inline-flex;
@@ -828,7 +861,6 @@ textarea {
   flex-wrap: wrap;
   border-bottom: 1px solid var(--line);
 }
-.subtabs a,
 .subtabs button {
   background: none;
   border: 0;
@@ -838,7 +870,6 @@ textarea {
   font-weight: 600;
   font-size: 14px;
 }
-.subtabs a[aria-current='page'],
 .subtabs button[aria-selected='true'] {
   color: var(--text);
   border-bottom-color: var(--primary);
@@ -1323,6 +1354,71 @@ textarea {
   gap: 16px;
   box-shadow: inset 0 0 0 1px var(--gold);
 }
+/* gift tags for switching between exchanges or servers */
+.switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.switcher a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 1 300px;
+  min-height: 66px;
+  padding: 10px 18px 10px 38px;
+  background: var(--chip);
+  clip-path: polygon(16px 0, 100% 0, 100% 100%, 16px 100%, 0 calc(100% - 18px), 0 18px);
+  transition: background 0.15s;
+}
+.switcher a::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  width: 13px;
+  height: 13px;
+  border: 3px solid var(--gold);
+  border-radius: 50%;
+  background: var(--bg);
+}
+.switcher a:hover {
+  background: var(--line-strong);
+}
+.switcher a[aria-current] {
+  background: var(--cream);
+  color: var(--ink);
+}
+/* the shape would cut off an outline around it */
+.switcher a:focus-visible {
+  outline-offset: -4px;
+}
+.switcher a > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.switcher b,
+.switcher small {
+  display: block;
+  line-height: 1.35;
+}
+.switcher b {
+  font-weight: 600;
+}
+.switcher small {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.switcher .attention {
+  color: var(--gold);
+  font-weight: 600;
+}
+.switcher a[aria-current] small {
+  color: var(--ink-soft);
+}
+.switcher a[aria-current] .attention {
+  color: var(--ink-red);
+}
 /* both sides are the same height on wide screens, and long lists scroll inside them */
 .board {
   display: grid;
@@ -1373,6 +1469,7 @@ textarea {
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
 }
+/* a short list leaves blank lines, like the letter next to it */
 .mini-wishes li {
   counter-increment: mini;
   display: flex;
@@ -1410,45 +1507,6 @@ textarea {
 .quick-add input {
   flex: 1;
 }
-.todo {
-  display: grid;
-}
-.todo > * {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 42px;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-.todo input,
-.todo i {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  margin: 0;
-  /* the browser's own checkbox wouldn't match the first box, which can't be clicked */
-  appearance: none;
-  border: 1.5px solid var(--muted);
-  border-radius: 4px;
-  font: 800 14px/1 var(--font-body);
-}
-.todo input:checked,
-.todo .done i {
-  border-color: var(--good);
-  background: var(--good);
-  color: var(--ink);
-}
-.todo input:checked::before {
-  content: '✓';
-}
-.todo .done,
-.todo label:has(:checked) {
-  color: var(--muted);
-}
-
 .hat-card {
   justify-items: center;
   align-content: center;
@@ -1556,8 +1614,7 @@ textarea {
 .ink-btn:active:not(:disabled) {
   scale: 0.96;
 }
-.ink-btn.filled,
-.ink-btn[aria-pressed='true'] {
+.ink-btn.filled {
   background: var(--ink);
   color: var(--cream);
 }
@@ -1606,12 +1663,6 @@ textarea {
   font-size: 14px;
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-.choose {
-  display: grid;
-  justify-items: end;
-  align-content: start;
-  gap: 8px;
 }
 .reply {
   display: grid;
@@ -1835,8 +1886,8 @@ textarea {
   );
 }
 @media (min-width: 821px) {
-  .board:not(.waiting) .board-match,
-  .board:not(.waiting) .board-side {
+  .board:not(.waiting, .done) .board-match,
+  .board:not(.waiting, .done) .board-side {
     height: 620px;
   }
   .board .letter {
@@ -1845,6 +1896,8 @@ textarea {
   }
   .letter-scroll {
     overflow-y: auto;
+    /* the scrollbar sits past the text, so the lines end where the header's does */
+    margin-right: -12px;
     padding-right: 12px;
     scrollbar-width: thin;
     scrollbar-color: var(--ink-soft) transparent;
@@ -1872,6 +1925,19 @@ textarea {
     flex: 1;
     margin-top: -24px;
     background: repeating-linear-gradient(transparent 0 81px, var(--paper-line) 81px 82px);
+  }
+  /* the rest of the card is blank lines that fade out, like the letter next to it */
+  .board:not(.waiting, .done) :is(.own-wishes, .first-wish) {
+    display: flex;
+    flex-direction: column;
+  }
+  .board:not(.waiting, .done) :is(.own-wishes, .first-wish)::after {
+    content: '';
+    flex: 1;
+    min-height: 0;
+    margin-top: 20px;
+    background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px 44px);
+    mask: linear-gradient(#000, transparent 85%);
   }
   .show-all {
     display: none;
@@ -2867,6 +2933,12 @@ textarea {
   .board .tag-hanger {
     margin-top: -8px;
   }
+  .switcher {
+    gap: 8px;
+  }
+  .switcher a {
+    flex: 1 1 100%;
+  }
   .own-wishes .mini-wishes {
     max-height: 240px;
   }
@@ -2881,16 +2953,6 @@ textarea {
   }
   .board .tag-side .avatar {
     --avatar: 64px;
-  }
-  .choose {
-    grid-column: 2 / -1;
-    grid-auto-flow: column;
-    justify-content: space-between;
-    justify-items: start;
-    align-items: center;
-  }
-  .choose > :only-child {
-    justify-self: end;
   }
   .topbar-inner {
     gap: 0 12px;

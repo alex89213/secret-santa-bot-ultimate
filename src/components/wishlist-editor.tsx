@@ -2,12 +2,13 @@
  * Description:  A person's own wishlist as a letter to Santa. Wishes are dragged into order, edited
  *               in place, and added from a single box at the bottom.
  * Author:       Alex
- * Dependencies: react, lucide-react, domain/types.ts, domain/money.ts, components/api.ts,
+ * Dependencies: react, next, lucide-react, domain/types.ts, domain/money.ts, components/api.ts,
  *               components/feedback.tsx, components/confirm.tsx, components/use-slide.ts
  * @packageDocumentation
  */
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { GripVertical } from 'lucide-react';
 import type { WishlistItem } from '@/domain/types';
 import { formatMoney } from '@/domain/money';
@@ -34,7 +35,8 @@ export function WishlistEditor({
     [editing, setEditing] = useState<string | null>(null),
     [held, setHeld] = useState<string | null>(null),
     [moved, setMoved] = useState('');
-  const action = useAction(),
+  const router = useRouter(),
+    action = useAction(),
     list = useSlide<HTMLOListElement>(),
     more = useRef<HTMLInputElement>(null);
   // the newest order, since a drag moves wishes faster than the page renders
@@ -50,6 +52,8 @@ export function WishlistEditor({
   /** Shows the list the server returned after a change. */
   function accept(next: WishlistItem[] | undefined) {
     if (!next) return false;
+    // the server's tag shows how many wishes there are
+    if (next.length !== saved.current.length) router.refresh();
     saved.current = next;
     show(next);
     return true;

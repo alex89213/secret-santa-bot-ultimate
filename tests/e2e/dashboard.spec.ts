@@ -155,7 +155,9 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
         i === 0 ? 'admin' : 'member',
       ],
     );
+  // an address from before servers had their own should still work
   await page.goto(`/groups/${groupId}`);
+  await expect(page).toHaveURL(new RegExp(`/servers/${groupId}$`));
   let joined = false,
     memberRequests = 0,
     deliveryBatches = 0,
@@ -231,6 +233,7 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await page.clock.install();
   // the people tab should load the live Discord list, poll, search and add people
   await page.getByRole('tab', { name: 'People', exact: true }).click();
+  await expect(page).toHaveURL(/\?tab=people$/);
   await expect(page.getByRole('checkbox', { name: /Robin Pine/ })).toBeVisible();
   await page.getByRole('checkbox', { name: /Robin Pine/ }).check();
   joined = true;
@@ -329,7 +332,7 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await expect(
     page.getByRole('button', { name: `You’re giving to ${own.display_name}` }),
   ).toBeVisible();
-  await page.getByRole('link', { name: 'Manage', exact: true }).last().click();
+  await page.getByRole('link', { name: 'Manage', exact: true }).click();
   await expect(page).toHaveURL(/\/manage$/);
   await page.getByRole('button', { name: 'Check matches' }).click();
   expect(deliveryBatches).toBe(0);
@@ -407,8 +410,10 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await expect(page.locator('.garland .tied')).toHaveCount(4);
   expect(reveals).toHaveLength(1);
   // a past year should accept someone who is no longer in the server
-  await page.goto(`/groups/${groupId}`);
+  await page.goto(`/servers/${groupId}`);
   await page.getByRole('tab', { name: 'History', exact: true }).click();
+  // refreshing should keep the tab open
+  await page.reload();
   await page.getByRole('button', { name: 'Add a past year' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Christmas 2025');
   await page.getByRole('button', { name: 'Alex Winter' }).click();
@@ -453,7 +458,7 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await expect(page.getByText('Partial', { exact: true })).toBeVisible();
   // the wishlist should be numbered and reorderable, with no priority labels
   await page.getByRole('link', { name: 'Wishlist', exact: true }).click();
-  await expect(page).toHaveURL(/\/wishlist$/);
+  await expect(page).toHaveURL(new RegExp(`/wishlist/${groupId}$`));
   await page.getByLabel('What would you love?').fill('Scarf');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('button', { name: 'Edit Scarf' }).click();
@@ -526,8 +531,11 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
     'insert into public.ssbu_group_members(group_id,discord_id,display_name) values($1,$2,$3)',
     [otherGroupId, discordId, 'Alex Winter'],
   );
-  await page.reload();
-  const servers = page.getByRole('navigation', { name: 'Servers' });
+  // the wishlist that opens first should be for the exchange on Home, not the first server by name
+  await page.goto('/wishlist');
+  await expect(page).toHaveURL(new RegExp(`/wishlist/${groupId}$`));
+  await expect(page.getByRole('heading', { name: 'Wishlist for The Fireside Club' })).toBeVisible();
+  const servers = page.getByRole('navigation', { name: 'Your servers' });
   await expect(servers.getByRole('link', { name: 'The Fireside Club' })).toHaveAttribute(
     'aria-current',
     'page',
@@ -536,9 +544,44 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await page.getByLabel('What would you love?').fill('Reading lamp');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(wishes).toHaveText(['Reading lamp']);
+  await expect(servers.getByRole('link', { name: 'The Book Club' })).toContainText('1 wish');
+  // an address from an older reminder DM should open the same list
+  await page.goto(`/wishlist?server=${otherGroupId}`);
+  await expect(page).toHaveURL(new RegExp(`/wishlist/${otherGroupId}$`));
+  await expect(wishes).toHaveText(['Reading lamp']);
   await page.screenshot({ path: 'output/playwright/wishlist-servers.png', fullPage: true });
   await servers.getByRole('link', { name: 'The Fireside Club' }).click();
   await expect(wishes).toHaveText(['Board game', 'Cozy forest-green scarf']);
+  // someone in two exchanges should be able to switch between them on Home
+  const swapId = randomUUID();
+  await pool.query(
+    "insert into public.ssbu_exchanges(id,group_id,name,sequence,opens_on) values($1,$2,'Book swap',1,'2031-01-05')",
+    [swapId, otherGroupId],
+  );
+  await pool.query(
+    'insert into public.ssbu_exchange_participants(exchange_id,group_id,member_id) select $1,group_id,id from public.ssbu_group_members where group_id=$2',
+    [swapId, otherGroupId],
+  );
+  await page.goto('/dashboard');
+  await expect(page.getByRole('heading', { name: 'Winter Exchange 2026' })).toBeVisible();
+  const switcher = page.getByRole('navigation', { name: 'Your exchanges' });
+  await expect(switcher.getByRole('link')).toHaveCount(2);
+  await switcher.getByRole('link', { name: /Book swap/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/exchanges/${swapId}$`));
+  await expect(page.getByRole('heading', { name: 'Book swap' })).toBeVisible();
+  await expect(page.locator('.mountain').getByRole('listitem')).toHaveCount(1);
+  // both tabs should stay with the exchange that was open
+  await page.getByRole('link', { name: 'Wishlist', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/wishlist/${otherGroupId}$`));
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/exchanges/${swapId}$`));
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await noSideScroll(page)).toBe(true);
+  await page.screenshot({ path: 'output/playwright/two-exchanges-mobile.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.screenshot({ path: 'output/playwright/two-exchanges-desktop.png', fullPage: true });
+  await pool.query('delete from public.ssbu_exchange_participants where exchange_id=$1', [swapId]);
+  await pool.query('delete from public.ssbu_exchanges where id=$1', [swapId]);
   await removeGroup(otherGroupId);
   // home should show the whole exchange, with the date the admin sets
   await page.goto(`/exchanges/${exchangeId}/manage`);
@@ -571,7 +614,6 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await expect(page.getByText(/days until gifts$/)).toBeVisible();
   // the tag turned over earlier should still be face up
   await expect(page.getByRole('button', { name: /^You’re giving to/ })).toBeVisible();
-  // picking a wish should check off the gift, and both should survive a reload
   const recipient = (
     await pool.query(
       'select r.id, r.display_name from public.ssbu_assignments a join public.ssbu_group_members g on g.id=a.giver join public.ssbu_group_members r on r.id=a.recipient where a.exchange_id=$1 and g.discord_id=$2',
@@ -586,17 +628,9 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await page.reload();
   const letter = page.getByRole('region', { name: `${recipient.display_name}’s wishlist` });
   expect(await letter.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-  await letter.getByRole('button', { name: 'I’ll get this: Wish 1', exact: true }).click();
-  const gift = page.getByLabel(`Pick ${recipient.display_name}’s gift`);
-  await expect(gift).toBeChecked();
-  await expect(gift).toBeEnabled();
-  await page.reload();
-  await expect(gift).toBeChecked();
-  await expect(letter.getByRole('button', { name: 'Getting this: Wish 1' })).toBeVisible();
   // turning the tag back over should hide everything that says who it is
   await page.getByRole('button', { name: /^You’re giving to/ }).click();
   await expect(letter).toHaveCount(0);
-  await expect(page.getByLabel('Pick their gift')).toBeVisible();
   await page.getByRole('button', { name: /^Your match is in/ }).click();
   // a question should show up as waiting, then with its answer
   await page.getByRole('button', { name: 'Ask a question' }).click();
@@ -651,8 +685,26 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await expect(page.getByRole('button', { name: /^You’re giving to/ })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Wishlist', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Manage', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Servers', exact: true })).toHaveCount(0);
   await pool.query('select public.ssbu_claim_owner($1)', [uid]);
   await setRole('admin');
+  // removing someone after matches are locked in should warn first, then close the gap
+  await page.goto(`/servers/${groupId}?tab=people`);
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: recipient.display_name })
+    .getByRole('button', { name: 'Remove', exact: true })
+    .click();
+  await expect(page.getByRole('dialog')).toContainText('locked in for Winter Exchange 2026');
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(page.getByText(/Their Santa has a new match/i)).toBeVisible();
+  const [match] = (
+    await pool.query(
+      'select a.recipient from public.ssbu_assignments a join public.ssbu_group_members g on g.id=a.giver where a.exchange_id=$1 and g.discord_id=$2',
+      [exchangeId, discordId],
+    )
+  ).rows;
+  expect(match.recipient).not.toBe(recipient.id);
   // deleting should require the exact name
   await page.goto(`/exchanges/${exchangeId}/manage`);
   await page.getByRole('button', { name: 'Open settings' }).click();
@@ -671,7 +723,7 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await dialog.getByLabel(/to confirm/).fill('Winter Exchange 2026');
   await page.screenshot({ path: 'output/playwright/delete-exchange-mobile.png', fullPage: false });
   await confirmDelete.click();
-  await expect(page).toHaveURL(new RegExp(`/groups/${groupId}$`));
+  await expect(page).toHaveURL(new RegExp(`/servers/${groupId}$`));
   await expect(page.getByText('Winter Exchange 2026', { exact: true })).not.toBeVisible();
   await page.goto(`/exchanges/${exchangeId}`);
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
@@ -681,5 +733,10 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto(`/exchanges/${exchangeId}`);
-  await expect(page).toHaveURL(/\/login$/);
+  // signing in should lead back to the page that was asked for
+  await expect(page).toHaveURL(new RegExp(`/login\\?next=%2Fexchanges%2F${exchangeId}$`));
+  await expect(page.getByRole('link', { name: 'Sign in with Discord' })).toHaveAttribute(
+    'href',
+    `/auth/login?next=%2Fexchanges%2F${exchangeId}`,
+  );
 });

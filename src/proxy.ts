@@ -2,16 +2,19 @@
  * Description:  Refreshes the Supabase session cookie on each request and marks every response as
  *               private.
  * Author:       Alex
- * Dependencies: @supabase/ssr, next
+ * Dependencies: @supabase/ssr, next, server/env.ts
  * @packageDocumentation
  */
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { PATH_HEADER } from '@/server/env';
 /**
  * Refreshes the session cookie before a page or route runs, since pages can't set cookies
  * themselves. It doesn't check permissions. Every page and route does that on its own.
  */
 export async function proxy(request: NextRequest) {
+  // pages can't read their own address, and need it to send someone back after signing in
+  request.headers.set(PATH_HEADER, request.nextUrl.pathname + request.nextUrl.search);
   let response = NextResponse.next({ request });
   response.headers.set('Cache-Control', 'private, no-store, max-age=0');
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)

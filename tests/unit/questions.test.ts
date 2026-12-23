@@ -13,7 +13,7 @@ const saved = {
   answer: 'Medium',
   santa_discord_id: 'santa',
   recipient_discord_id: 'receiver',
-  exchange: { id: 'x', name: 'Christmas' },
+  exchange: { id: 'x', name: 'Christmas', group_id: 'g' },
 };
 const question = { ...saved, id: 'q', discord_id: 'receiver' };
 let message: ReturnType<typeof mockMessage>;
@@ -34,7 +34,7 @@ it('sends a question with a link to answer it, and nothing about who asked', asy
   expect(components).toEqual([
     {
       type: 1,
-      components: [{ type: 2, style: 5, label: 'Answer', url: 'https://santa.example/wishlist' }],
+      components: [{ type: 2, style: 5, label: 'Answer', url: 'https://santa.example/wishlist/g' }],
     },
   ]);
 });

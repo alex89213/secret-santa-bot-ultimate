@@ -2,17 +2,18 @@
  * Description:  Helpers server pages use to get the signed-in user and read private data.
  * Author:       Alex
  * Dependencies: server-only, react, next, server/supabase.ts, server/service.ts, server/env.ts,
- *               domain/types.ts
+ *               domain/types.ts, domain/return-path.ts
  * @packageDocumentation
  */
 import 'server-only';
 import { cache } from 'react';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect, notFound } from 'next/navigation';
 import { actor, operation, AppError } from './supabase';
 import { claimAsBotOwner, syncContext } from './service';
-import { configured } from './env';
+import { configured, PATH_HEADER } from './env';
 import { TAGS_COOKIE, type Context } from '@/domain/types';
+import { returnPath } from '@/domain/return-path';
 /** Gets the signed-in user, or null when nobody is signed in. Checked once per request. */
 export const optionalUser = cache(async () => {
   if (!configured()) redirect('/login?error=configuration');
@@ -23,10 +24,13 @@ export const optionalUser = cache(async () => {
     throw error;
   }
 });
-/** Gets the signed-in user and sends anyone signed out to the login page. */
+/** Gets the signed-in user. Anyone signed out goes to the login page, which leads back here. */
 async function pageUser() {
   const user = await optionalUser();
-  if (!user) redirect('/login');
+  if (!user) {
+    const next = returnPath((await headers()).get(PATH_HEADER));
+    redirect(next ? `/login?next=${encodeURIComponent(next)}` : '/login');
+  }
   return user;
 }
 /**

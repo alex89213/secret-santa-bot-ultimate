@@ -25,9 +25,6 @@ export function Letter({
   questions,
   exchange,
   sealed,
-  getting,
-  busy,
-  onPick,
 }: {
   name: string;
   items: WishlistItem[];
@@ -35,12 +32,9 @@ export function Letter({
   exchange: Exchange;
   /** Hides the letter while the tag above it is face down. */
   sealed: boolean;
-  /** The wish the giver is getting. */
-  getting: string | null;
-  busy: boolean;
-  onPick: (id: string | null) => void;
 }) {
   const running = exchange.status !== 'completed';
+  // a done exchange has no wishlist to show, only the answers
   const [asking, setAsking] = useState(!items.length),
     [all, setAll] = useState(false);
   if (sealed)
@@ -54,7 +48,13 @@ export function Letter({
     return (
       <div className="letter">
         <header>
-          <h2>{items.length ? 'Ask a question' : `${name} hasn’t written a list yet`}</h2>
+          <h2>
+            {!running
+              ? 'This exchange is done'
+              : items.length
+                ? 'Ask a question'
+                : `${name} hasn’t written a list yet`}
+          </h2>
           {items.length > 0 && (
             <button type="button" className="ink-link" onClick={() => setAsking(false)}>
               Back to the wishlist
@@ -91,21 +91,7 @@ export function Letter({
                   </a>
                 )}
               </div>
-              <div className="choose">
-                {item.price !== null && <b>{formatMoney(item.price, exchange.currency)}</b>}
-                {running && (
-                  <button
-                    type="button"
-                    className="ink-btn"
-                    aria-pressed={getting === item.id}
-                    aria-label={`${getting === item.id ? 'Getting this' : 'I’ll get this'}: ${item.title}`}
-                    disabled={busy}
-                    onClick={() => onPick(getting === item.id ? null : item.id)}
-                  >
-                    {getting === item.id ? 'Getting this' : 'I’ll get this'}
-                  </button>
-                )}
-              </div>
+              {item.price !== null && <b>{formatMoney(item.price, exchange.currency)}</b>}
             </li>
           ))}
         </ol>
@@ -116,12 +102,10 @@ export function Letter({
         </button>
       )}
       <footer>
-        <span>{running && 'Only you can see what you’re getting.'}</span>
-        {(running || questions.length > 0) && (
-          <button type="button" className="ink-link" onClick={() => setAsking(true)}>
-            {questions.length ? plural(questions.length, 'question') : 'Ask a question'}
-          </button>
-        )}
+        <span>The bot DMs you when this list changes.</span>
+        <button type="button" className="ink-link" onClick={() => setAsking(true)}>
+          {questions.length ? plural(questions.length, 'question') : 'Ask a question'}
+        </button>
       </footer>
     </div>
   );

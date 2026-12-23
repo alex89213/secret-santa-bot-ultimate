@@ -2,7 +2,8 @@
  * Description:  Writes every DM the bot sends, and sends waiting assignment DMs in small batches,
  *               saving each result under the delivery's lease.
  * Author:       Alex
- * Dependencies: server-only, server/supabase.ts, server/discord.ts, server/env.ts
+ * Dependencies: server-only, server/supabase.ts, server/discord.ts, server/env.ts, domain/money.ts,
+ *               domain/wishlist-changes.ts
  * @packageDocumentation
  */
 import 'server-only';
@@ -10,9 +11,17 @@ import { privilegedClient, AppError } from './supabase';
 import { DiscordRest, DiscordError } from './discord';
 import { appUrl } from './env';
 import { formatMoney } from '@/domain/money';
+import type { WishlistChange } from '@/domain/wishlist-changes';
 /** One DM to send, claimed from the queue. Holds a match, so it must stay on the server. */
 type Job = {
-  delivery: { id: string; lease_id: string; channel_id: string | null; attempts: number };
+  delivery: {
+    id: string;
+    lease_id: string;
+    channel_id: string | null;
+    attempts: number;
+    /** True when this match replaces one the giver was already told about. */
+    changed: boolean;
+  };
   exchange: { id: string; name: string; budget: number | null; currency: string };
   giver_discord_id: string;
   recipient_discord_id: string;
@@ -21,15 +30,22 @@ type Job = {
 function dmTitle(name: string) {
   return name.replace(/[@*_`~<>|\\\r\n]/g, '').slice(0, 100);
 }
-/** Writes the DM that tells a giver their match. The mention shows the recipient's current name. */
+/**
+ * Writes the DM that tells a giver their match. The mention shows the recipient's current name.
+ *
+ * @param changed - Set when it replaces a match the giver was already told about.
+ */
 export function notificationText(
   job: Pick<Job, 'exchange' | 'recipient_discord_id'>,
   origin: string,
+  changed = false,
 ) {
   const { budget, currency } = job.exchange;
   return [
     `🎁 **${dmTitle(job.exchange.name)}**`,
-    `You're giving to <@${job.recipient_discord_id}>.`,
+    changed
+      ? `Your match has changed, because someone left the exchange. You're now giving to <@${job.recipient_discord_id}>.`
+      : `You're giving to <@${job.recipient_discord_id}>.`,
     ...(budget !== null ? [`Budget: ${formatMoney(budget, currency)}`] : []),
     `See their wishlist: ${origin}/exchanges/${job.exchange.id}`,
   ].join('\n');
@@ -39,7 +55,7 @@ export function reminderText(exchange: { name: string; group_id: string }, origi
   return [
     `🎁 **${dmTitle(exchange.name)}**`,
     "Your wishlist is empty. Add a few ideas so your Secret Santa knows what you'd like:",
-    `${origin}/wishlist?server=${exchange.group_id}`,
+    `${origin}/wishlist/${exchange.group_id}`,
   ].join('\n');
 }
 /** Removes characters that would format, mention or hide a link in what someone typed. */
@@ -71,6 +87,43 @@ export function answerText(
     `See their wishlist: ${origin}/exchanges/${saved.exchange.id}`,
   ].join('\n');
 }
+/** How many wishlist changes one DM lists. */
+const SHOWN = 10;
+/** Writes one wishlist change as a line of a DM. */
+function changeLine(change: WishlistChange) {
+  // discord cuts off messages over 2000 characters, so long titles can't all fit
+  const quote = (title: string) => dmQuote(title.length > 60 ? `${title.slice(0, 59)}…` : title);
+  switch (change.kind) {
+    case 'added':
+      return `- Added ${quote(change.title)}`;
+    case 'removed':
+      return `- Removed ${quote(change.title)}`;
+    case 'edited':
+      return `- Updated ${quote(change.title)}`;
+    case 'renamed':
+      return `- Changed ${quote(change.was)} to ${quote(change.title)}`;
+    case 'reordered':
+      return `- Changed the order. ${quote(change.title)} is now at the top`;
+  }
+}
+/** Writes the DM that tells a giver what changed on their match's wishlist. */
+export function wishlistText(
+  news: Titled & { recipient_discord_id: string },
+  changes: WishlistChange[],
+  origin: string,
+) {
+  const who = `<@${news.recipient_discord_id}>`,
+    more = changes.length - SHOWN;
+  return [
+    `🎁 **${dmTitle(news.exchange.name)}**`,
+    changes.length
+      ? `${who} changed their wishlist:`
+      : `${who} changed their wishlist, then put it back how it was.`,
+    ...changes.slice(0, SHOWN).map(changeLine),
+    ...(more > 0 ? [`- And ${more} more`] : []),
+    `See their wishlist: ${origin}/exchanges/${news.exchange.id}`,
+  ].join('\n');
+}
 /**
  * Sends waiting DMs until none are left, the limit is reached or time runs short. Each DM is
  * claimed first, so two runs at once never send the same one.
@@ -78,7 +131,7 @@ export function answerText(
  * @param exchangeId - Sends only this exchange's DMs, or every exchange's when left out.
  * @param options - The most DMs to send, and whether to wait out short rate limits instead of
  * stopping.
- * @returns How many DMs were tried.
+ * @returns How many DMs were tried, and how many arrived.
  * @throws {@link AppError} Thrown if a DM can't be claimed or its result can't be saved. A DM
  * without a saved result has to be reviewed before it's retried.
  */
@@ -87,7 +140,8 @@ export async function processDeliveries(
   { limit = 5, wait = false, rest = new DiscordRest() } = {},
 ) {
   const db = privilegedClient();
-  let processed = 0;
+  let processed = 0,
+    sent = 0;
   const started = Date.now();
   for (let i = 0; i < limit; i++) {
     // stop early to leave time for two Discord requests and saving the result
@@ -103,7 +157,7 @@ export async function processDeliveries(
       // a short nonce from the delivery id lets Discord drop a repeat of a recent message
       const message = await rest.message(
         channelId,
-        notificationText(job, appUrl()),
+        notificationText(job, appUrl(), job.delivery.changed),
         job.delivery.id.replaceAll('-', '').slice(0, 24),
       );
       outcome = { status: 'sent', message_id: message.id, channel_id: channelId };
@@ -133,6 +187,7 @@ export async function processDeliveries(
         503,
       );
     processed++;
+    if (outcome.status === 'sent') sent++;
     if (outcome.status === 'pending') {
       // the extra moment makes sure the database also sees the cooldown as over
       const pause = Number(outcome.retry_after) * 1000 + 250;
@@ -140,5 +195,5 @@ export async function processDeliveries(
       await new Promise((resolve) => setTimeout(resolve, pause));
     }
   }
-  return { processed };
+  return { processed, sent };
 }

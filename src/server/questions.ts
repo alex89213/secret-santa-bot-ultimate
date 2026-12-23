@@ -15,7 +15,7 @@ export type NewQuestion = {
   id: string;
   question: string;
   discord_id: string;
-  exchange: ExchangeName;
+  exchange: ExchangeName & { group_id: string };
 };
 /** Holds who asked, so it must stay on the server. */
 export type SavedAnswer = {
@@ -41,9 +41,10 @@ async function dm(rest: DiscordRest, discordId: string, text: string, components
 }
 /** DMs a question to its recipient without saying who asked, and returns whether it arrived. */
 export async function sendQuestion(question: NewQuestion, rest = new DiscordRest()) {
+  const url = `${appUrl()}/wishlist/${question.exchange.group_id}`;
   // a row with one link button, as numbered by Discord
   return dm(rest, question.discord_id, questionText(question), [
-    { type: 1, components: [{ type: 2, style: 5, label: 'Answer', url: `${appUrl()}/wishlist` }] },
+    { type: 1, components: [{ type: 2, style: 5, label: 'Answer', url }] },
   ]);
 }
 /** DMs an answer to the giver who asked. The answer is on the site too, so a failure is fine. */

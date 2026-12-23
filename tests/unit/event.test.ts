@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 import { expect, it } from 'vitest';
-import { clockTime, countdown, deadline, today, whenAndWhere } from '@/domain/event';
+import { clockTime, countdown, today, whenAndWhere } from '@/domain/event';
 const party = { opens_on: '2026-12-25', opens_at: '18:00:00', place: 'Taylor’s place' };
 it('writes times the way people say them', () => {
   expect(['00:00', '09:05', '12:00', '18:30:00'].map(clockTime)).toEqual([
@@ -34,12 +34,6 @@ it('counts down by calendar day', () => {
     'Gifts open today',
     'Gifts opened December 25',
   ]);
-});
-it('names the to-do list after the deadline', () => {
-  expect(deadline('2026-12-25', '2026-12-22')).toBe('Before Friday');
-  expect(deadline('2026-12-25', '2026-12-01')).toBe('Before December 25');
-  expect(deadline('2026-12-25', '2026-12-26')).toBe('Before gifts open');
-  expect(deadline(null, '2026-12-22')).toBe('Before gifts open');
 });
 it('uses the date on the device, not in UTC', () => {
   const late = new Date('2026-12-25T02:00:00Z');

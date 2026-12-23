@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 import { expect, it, vi } from 'vitest';
-import { DiscordRest, DiscordError, memberAvatar, memberName } from '@/server/discord';
+import { DiscordRest, DiscordError, memberAvatar, guildIcon, memberName } from '@/server/discord';
 import { ownAvatar } from '@/server/supabase';
 import { notificationText, reminderText } from '@/server/notifications';
 it('retrieves newly joined members on each call without caching the original list', async () => {
@@ -159,7 +159,30 @@ it('writes the wishlist reminder with a link to the wishlist in that server', ()
     [
       '🎁 **Christmas everyone**',
       "Your wishlist is empty. Add a few ideas so your Secret Santa knows what you'd like:",
-      'https://santa.example/wishlist?server=g',
+      'https://santa.example/wishlist/g',
     ].join('\n'),
   );
+});
+it('says that a new match replaces the old one', () => {
+  const job = {
+    exchange: { id: 'x', name: 'Winter', budget: null, currency: 'USD' },
+    recipient_discord_id: '123',
+  };
+  expect(notificationText(job, 'https://santa.example', true)).toContain(
+    "Your match has changed, because someone left the exchange. You're now giving to <@123>.",
+  );
+});
+it('accepts only real icon paths', () => {
+  const icon = (hash: string | null) =>
+    guildIcon({ id: '80000000000000000', name: 'S', icon: hash });
+  expect(icon('a_0f')).toBe('icons/80000000000000000/a_0f');
+  expect(icon(null)).toBeNull();
+  expect(icon('../x')).toBeNull();
+});
+it('edits a message without letting it ping anyone', async () => {
+  const f = vi.fn().mockResolvedValue(new Response('{"id":"1"}'));
+  await new DiscordRest('test', f).edit('channel', 'message', 'text');
+  expect(f.mock.calls[0][0]).toBe('https://discord.com/api/v10/channels/channel/messages/message');
+  expect(f.mock.calls[0][1].method).toBe('PATCH');
+  expect(JSON.parse(f.mock.calls[0][1].body).allowed_mentions).toEqual({ parse: [] });
 });

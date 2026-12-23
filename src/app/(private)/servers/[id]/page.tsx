@@ -3,7 +3,7 @@
  *               admins.
  * Author:       Alex
  * Dependencies: next, zod, server/pages.ts, domain/types.ts, components/ui.tsx,
- *               components/group-admin.tsx
+ *               components/avatar.tsx, components/group-admin.tsx
  * @packageDocumentation
  */
 import { notFound } from 'next/navigation';
@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { pageContext, resource } from '@/server/pages';
 import type { GroupDetail } from '@/domain/types';
 import { PageHeading, ExchangeList, Empty, plural } from '@/components/ui';
+import { ServerIcon } from '@/components/avatar';
 import { GroupAdmin } from '@/components/group-admin';
 export default async function ServerPage({
   params,
@@ -30,12 +31,17 @@ export default async function ServerPage({
     <>
       <PageHeading
         title={data.group.name}
-        eyebrow={
+        crumbs={[
           data.admin
             ? { href: '/servers', label: 'Servers' }
-            : { href: '/dashboard', label: 'Home' }
+            : { href: '/dashboard', label: 'Home' },
+        ]}
+        meta={
+          <span className="with-icon">
+            <ServerIcon server={data.group} size="small" />
+            {plural(data.members.filter((m) => m.active).length, 'member')}
+          </span>
         }
-        meta={plural(data.members.filter((m) => m.active).length, 'member')}
       />
       {data.admin ? (
         <GroupAdmin data={data} owner={ctx.owner} initialTab={tab} />

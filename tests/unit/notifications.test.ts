@@ -36,7 +36,7 @@ it('marks sent deliveries with the exact lease and never regenerates assignments
   const rest = new DiscordRest('mock');
   rest.channel = vi.fn().mockResolvedValue({ id: 'channel' });
   rest.message = vi.fn().mockResolvedValue({ id: 'message' });
-  expect(await processDeliveries('exchange', { rest })).toEqual({ processed: 1 });
+  expect(await processDeliveries('exchange', { rest })).toEqual({ processed: 1, sent: 1 });
   expect(rpc).toHaveBeenCalledWith('ssbu_finish_delivery', {
     did: job.delivery.id,
     lease: 'lease',
@@ -90,9 +90,9 @@ it('delivers every giver across resumable batches without regenerating or duplic
   const rest = new DiscordRest('mock');
   rest.channel = vi.fn().mockImplementation(async (id: string) => ({ id: `channel-${id}` }));
   rest.message = vi.fn().mockResolvedValue({ id: 'message' });
-  expect(await processDeliveries('exchange', { rest })).toEqual({ processed: 5 });
-  expect(await processDeliveries('exchange', { rest })).toEqual({ processed: 3 });
-  expect(await processDeliveries('exchange', { rest })).toEqual({ processed: 0 });
+  expect(await processDeliveries('exchange', { rest })).toEqual({ processed: 5, sent: 5 });
+  expect(await processDeliveries('exchange', { rest })).toEqual({ processed: 3, sent: 3 });
+  expect(await processDeliveries('exchange', { rest })).toEqual({ processed: 0, sent: 0 });
   expect(rest.channel).toHaveBeenCalledTimes(8);
   expect(rest.message).toHaveBeenCalledTimes(8);
   expect(new Set(saved).size).toBe(8);
@@ -117,13 +117,14 @@ it('waits out a short rate limit for scheduled sending and carries on, but not a
     rest.message = vi.fn().mockResolvedValue({ id: 'message' });
     const run = processDeliveries(undefined, { limit: 200, wait: true, rest });
     await vi.runAllTimersAsync();
-    expect(await run).toEqual({ processed: 2 });
+    expect(await run).toEqual({ processed: 2, sent: 1 });
     expect(rest.message).toHaveBeenCalledTimes(1);
     rpc.mockReset();
     rpc.mockResolvedValueOnce({ data: job }).mockResolvedValueOnce({ data: true });
     rest.channel = vi.fn().mockRejectedValue(new DiscordError(429, 60));
     expect(await processDeliveries(undefined, { limit: 200, wait: true, rest })).toEqual({
       processed: 1,
+      sent: 0,
     });
   } finally {
     vi.useRealTimers();

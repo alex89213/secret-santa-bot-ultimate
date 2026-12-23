@@ -10,6 +10,13 @@ const config: NextConfig = {
   distDir: process.env.SSBU_E2E_SERVER === '1' ? '.next-e2e' : '.next',
   output: 'standalone',
   poweredByHeader: false,
+  async redirects() {
+    return [
+      // servers used to be at /groups, so older bookmarks still work. temporary redirects aren't
+      // remembered by browsers, so this can be removed later
+      { source: '/groups/:id', destination: '/servers/:id', permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

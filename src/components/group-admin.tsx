@@ -2,7 +2,8 @@
  * Description:  Admin tabs on a server page for exchanges, people and past years.
  * Author:       Alex
  * Dependencies: react, next, domain/types.ts, components/ui.tsx, components/api.ts,
- *               components/feedback.tsx, components/avatar.tsx, components/delete.tsx,
+ *               components/feedback.tsx, components/confirm.tsx, components/avatar.tsx,
+ *               components/delete.tsx,
  *               components/discord-member-picker.tsx, components/event-editor.tsx,
  *               components/exchange-settings.tsx, components/past-year-editor.tsx
  * @packageDocumentation
@@ -10,10 +11,11 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import type { GroupDetail } from '@/domain/types';
+import type { GroupDetail, Member } from '@/domain/types';
 import { ExchangeList, Empty } from './ui';
 import { api, useAction, formValues } from './api';
 import { Feedback } from './feedback';
+import { ConfirmButton } from './confirm';
 import { Person } from './avatar';
 import { DeleteServer } from './delete';
 import { DiscordMemberPicker } from './discord-member-picker';
@@ -47,7 +49,12 @@ export function GroupAdmin({
             id={`tab-${t.id}`}
             aria-selected={tab === t.id}
             aria-controls={`panel-${t.id}`}
-            onClick={() => setTab(t.id)}
+            onClick={() => {
+              setTab(t.id);
+              // keep the tab in the address, so refreshing or sharing it opens the same one
+              const query = t.id === 'exchanges' ? '' : `?tab=${t.id}`;
+              window.history.replaceState(null, '', window.location.pathname + query);
+            }}
           >
             {t.label}
           </button>
@@ -142,6 +149,28 @@ function People({ data, owner }: { data: GroupDetail; owner: boolean }) {
       await api('member_save', { group_id: data.group.id, ...payload });
       router.refresh();
     }, 'Saved.');
+  async function remove({ discord_id, display_name, locked_in }: Member) {
+    const result = await save.run(
+      () =>
+        api<{ rematched: boolean; told: boolean }>('member_save', {
+          group_id: data.group.id,
+          discord_id,
+          display_name,
+          active: false,
+        }),
+      'Removed.',
+    );
+    if (!result) return;
+    if (locked_in.length)
+      save.tell(
+        !result.rematched
+          ? 'Removed. Their Santa has a new match.'
+          : result.told
+            ? 'Removed. Their Santa has a new match and a DM about it.'
+            : 'Removed, and their Santa has a new match, but the DM didn’t go through. Open the exchange to try again.',
+      );
+    router.refresh();
+  }
   return (
     <div className="grid-2">
       <section className="stack">
@@ -172,19 +201,38 @@ function People({ data, owner }: { data: GroupDetail; owner: boolean }) {
                     {m.role === 'admin' ? 'Remove admin' : 'Make admin'}
                   </button>
                 )}
-                <button
-                  className="btn quiet small"
-                  disabled={save.busy}
-                  onClick={() =>
-                    void update({
-                      discord_id: m.discord_id,
-                      display_name: m.display_name,
-                      active: false,
-                    })
-                  }
-                >
-                  Remove
-                </button>
+                {m.locked_in.length ? (
+                  <ConfirmButton
+                    className="btn quiet small"
+                    label="Remove"
+                    title={`Remove ${m.display_name}?`}
+                    body={
+                      <>
+                        <p>
+                          Matches are locked in for {m.locked_in.join(' and ')}. Whoever has{' '}
+                          {m.display_name} will give to the person {m.display_name} had instead. If
+                          matches were already sent, they get a DM about it.
+                        </p>
+                        <p>
+                          The new match might repeat one from a past year, and restoring{' '}
+                          {m.display_name} later won’t undo it.
+                        </p>
+                      </>
+                    }
+                    confirmLabel="Remove"
+                    confirmClassName="btn danger"
+                    disabled={save.busy}
+                    onConfirm={() => remove(m)}
+                  />
+                ) : (
+                  <button
+                    className="btn quiet small"
+                    disabled={save.busy}
+                    onClick={() => void remove(m)}
+                  >
+                    Remove
+                  </button>
+                )}
               </span>
             </li>
           ))}
@@ -228,8 +276,7 @@ function People({ data, owner }: { data: GroupDetail; owner: boolean }) {
           </>
         )}
         <p className="meta">
-          Removing someone keeps their past exchanges and takes them out of any draw that isn’t
-          locked in.
+          Removing someone takes them out of any exchange still going, and keeps the finished ones.
         </p>
         <Feedback {...save} />
       </section>
