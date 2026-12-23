@@ -191,7 +191,7 @@ Keep the page open while the DMs go out. If it closes partway through, choose **
 
 After that, everyone sees their match and that person's wishlist on **Home**. An exchange's **Manage** page never shows the admin's own match, so it's safe to open around others.
 
-![The home page, with a match on a gift tag and their wishlist below it](images/home.png)
+![The home page, with a match on a gift tag, their wishlist, and everyone as snowmen on a mountain](images/home.png)
 
 The **Wishlist** page is where everyone writes their own list and answers questions from their Secret Santa. The bot sends a DM with a link when there's a new question.
 
