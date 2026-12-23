@@ -1410,28 +1410,28 @@ textarea {
   font-weight: 500;
   overflow-wrap: anywhere;
 }
-.todo input {
-  color-scheme: light;
-}
 .todo input,
 .todo i {
   flex: none;
+  display: grid;
+  place-items: center;
   width: 22px;
   height: 22px;
   margin: 0;
-  accent-color: var(--good);
-}
-.todo i {
-  display: grid;
-  place-items: center;
+  /* the browser's own checkbox wouldn't match the first box, which can't be clicked */
+  appearance: none;
+  border: 1.5px solid var(--muted);
   border-radius: 4px;
-  border: 1.5px solid var(--line-strong);
   font: 800 14px/1 var(--font-body);
 }
+.todo input:checked,
 .todo .done i {
-  border: 0;
+  border-color: var(--good);
   background: var(--good);
   color: var(--ink);
+}
+.todo input:checked::before {
+  content: '✓';
 }
 .todo .done,
 .todo label:has(:checked) {
