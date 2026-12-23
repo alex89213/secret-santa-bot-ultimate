@@ -83,7 +83,7 @@ npx supabase db push --remote
 
 - `login` opens the browser to connect the command line to the Supabase account.
 - `link` ties this folder to the project. Enter the database password from step 1 if it asks.
-- `db push` lists the files in `supabase/migrations` and asks before running them.
+- `db push` shows the file that sets up the database and asks before running it.
 
 ## 3. Create the Discord bot
 
@@ -167,7 +167,7 @@ Open the site and choose **Sign in with Discord**, using the account that owns t
 
 Open **Manage** and choose **Add to Discord**, then pick a server. The bot asks for no permissions. It only reads the member list and sends DMs.
 
-![The Servers page, with the buttons for adding a server and turning on the Answer button](images/servers.png)
+![The Servers page, with the button for adding a server](images/servers.png)
 
 Discord comes back to the new server's **People** tab. Check everyone who might take part and add them. They don't need to have signed in.
 
@@ -175,9 +175,7 @@ Discord comes back to the new server's **People** tab. Check everyone who might 
 
 **Make admin** lets someone else run exchanges for that server. Admins can't add or remove servers, and they only see servers they've been added to.
 
-Back on the **Servers** page, choose **Turn on the Answer button**. It lets people reply to their Secret Santa's questions without leaving Discord. It's optional. With it off, questions arrive with a link to the site instead.
-
-To add another server, choose **Add to Discord** again. Each server has its own people, exchanges and history. Wishlists belong to the person, so they carry over between servers.
+To add another server, go back to **Manage** and choose **Add to Discord** again. Each server has its own people, exchanges and history. Wishlists belong to the person, so they carry over between servers.
 
 ## 8. Run an exchange
 
@@ -194,6 +192,10 @@ Keep the page open while the DMs go out. If it closes partway through, choose **
 After that, everyone sees their match and that person's wishlist on **Home**. An exchange's **Manage** page never shows the admin's own match, so it's safe to open around others.
 
 ![The home page, with a match on a gift tag and their wishlist below it](images/home.png)
+
+The **Wishlist** page is where everyone writes their own list and answers questions from their Secret Santa. The bot sends a DM with a link when there's a new question.
+
+![The wishlist page, with a list written as a letter to Santa and a question to answer](images/wishlist.png)
 
 Before the first real exchange, try a small one with a few friends. It's the only way to catch a wrong bot token or someone's DMs being closed.
 
@@ -227,7 +229,6 @@ With `santa.example.org` as the example:
 2. In Supabase, change the **Site URL** to `https://santa.example.org`, and add `https://santa.example.org/auth/callback` to the **Redirect URLs**.
 3. In the Discord Developer Portal, add `https://santa.example.org/auth/bot/callback` to the **Redirects**.
 4. Set `APP_URL=https://santa.example.org` in `.env.production.local`, with no slash at the end. Send it and deploy as in [Changing a setting](#changing-a-setting).
-5. On the **Servers** page, turn on the Answer button again. Discord still has the old address.
 
 ## Backing up
 
@@ -254,7 +255,6 @@ Restore into a new Supabase project first, never straight over the live one. Res
 | Home says the site has no owner yet                            | The signed-in account owns the bot, and `DISCORD_BOT_TOKEN` is that bot's token. Reload Home after fixing it |
 | Adding a server fails                                          | The bot joined the server, and **Requires OAuth2 Code Grant** is off (step 3)                                |
 | The People tab can't list anyone                               | **Server Members Intent** is on (step 3)                                                                     |
-| The Answer button won't turn on                                | The site is deployed at the address it uses, and `APP_URL` is right if it's set                              |
 
 A free Supabase project is paused when nothing uses it for a while. If the whole site stops working after a quiet stretch, open the project in the Supabase dashboard and restore it.
 
