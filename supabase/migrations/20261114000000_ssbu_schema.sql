@@ -17,7 +17,9 @@ create table public.ssbu_profiles (
   id uuid primary key references auth.users(id),
   discord_id text not null unique check (discord_id ~ '^[1-9][0-9]{16,19}$'),
   display_name text not null check (length(display_name) between 1 and 100),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  -- only the path on Discord's image server is stored, so a saved value can't point anywhere else
+  avatar text check (avatar ~ '^avatars/[0-9]{17,20}/(a_)?[0-9a-f]+$')
 );
 
 -- one row at most: the site owner
@@ -49,6 +51,8 @@ create table public.ssbu_group_members (
   active boolean not null default true,
   past_only boolean not null default false,
   created_at timestamptz not null default now(),
+  avatar text
+    check (avatar ~ '^(avatars/[0-9]{17,20}|guilds/[0-9]{17,20}/users/[0-9]{17,20}/avatars)/(a_)?[0-9a-f]+$'),
   unique (group_id, discord_id),
   unique (id, group_id),
   check (discord_id is not null or past_only),
@@ -72,7 +76,12 @@ create table public.ssbu_exchanges (
   sequence numeric not null,
   finalized_at timestamptz,
   created_at timestamptz not null default now(),
-  unique (id, group_id)
+  -- the date and time are what a wall clock at the party shows, so they have no time zone
+  opens_on date,
+  opens_at time,
+  place text check (length(place) between 1 and 100),
+  unique (id, group_id),
+  constraint ssbu_exchanges_time_needs_date check (opens_at is null or opens_on is not null)
 );
 create index ssbu_exchanges_sequence_idx on public.ssbu_exchanges(group_id, sequence);
 
@@ -133,6 +142,35 @@ create table public.ssbu_wishlist_items (
   updated_at timestamptz not null default now()
 );
 create index ssbu_wishlist_position_idx on public.ssbu_wishlist_items(discord_id, position);
+
+-- what a giver has done so far, visible to nobody else
+create table public.ssbu_gift_plans (
+  exchange_id uuid not null,
+  giver uuid not null,
+  -- the wish they're getting, or null for a gift that isn't on the list
+  wish_id uuid references public.ssbu_wishlist_items(id) on delete set null,
+  picked boolean not null default false,
+  wrapped boolean not null default false,
+  primary key (exchange_id, giver),
+  foreign key (exchange_id, giver)
+    references public.ssbu_assignments(exchange_id, giver) on delete cascade
+);
+create index ssbu_gift_plans_wish_idx on public.ssbu_gift_plans(wish_id);
+
+-- the recipient comes from the assignment, so a question can never reach anyone else
+create table public.ssbu_questions (
+  id uuid primary key default gen_random_uuid(),
+  exchange_id uuid not null,
+  giver uuid not null,
+  question text not null check (length(question) between 1 and 200),
+  answer text check (length(answer) between 1 and 500),
+  created_at timestamptz not null default now(),
+  answered_at timestamptz,
+  check ((answer is null) = (answered_at is null)),
+  foreign key (exchange_id, giver)
+    references public.ssbu_assignments(exchange_id, giver) on delete cascade
+);
+create index ssbu_questions_giver_idx on public.ssbu_questions(exchange_id, giver, created_at);
 
 -- validation summary of the current draft draw, never the matches themselves
 create table public.ssbu_draw_reports (
@@ -299,9 +337,31 @@ begin
   return did;
 end $$;
 
+-- finds the match where the actor is the giver, once matches are locked in
+create function ssbu_private.own_match(eid uuid, actor uuid) returns public.ssbu_assignments
+language plpgsql stable set search_path = '' as $$
+declare did text; a public.ssbu_assignments;
+begin
+  did := ssbu_private.require_member(ssbu_private.exchange_group(eid), actor);
+  select s.* into a from public.ssbu_assignments s
+    join public.ssbu_group_members m on m.id = s.giver
+    join public.ssbu_exchanges e on e.id = s.exchange_id
+    where s.exchange_id = eid and m.discord_id = did and m.active and e.status in ('finalized', 'completed');
+  if a.giver is null then
+    raise exception 'You don''t have a match in this exchange' using errcode = '42501';
+  end if;
+  return a;
+end $$;
+
 -- ---------------------------------------------------------------------------------------------
 -- Shared helpers
 -- ---------------------------------------------------------------------------------------------
+
+-- falls back to the avatar from the person's own sign-in until the member list has been synced
+create function ssbu_private.member_avatar(m public.ssbu_group_members) returns text
+language sql stable set search_path = '' as $$
+  select coalesce(m.avatar, (select p.avatar from public.ssbu_profiles p where p.discord_id = m.discord_id))
+$$;
 
 create function ssbu_private.wishlist_items(did text) returns jsonb
 language sql stable set search_path = '' as $$
@@ -429,6 +489,41 @@ begin
   return (rep->>'valid')::boolean;
 end $$;
 
+-- takes removed people out of draws that aren't locked in, for one group or for all when gid is
+-- null
+create function ssbu_private.drop_inactive_participants(gid uuid) returns void
+language plpgsql set search_path = '' as $$
+declare changed uuid[];
+begin
+  with removed as (
+    delete from public.ssbu_exchange_participants p
+      using public.ssbu_exchanges e, public.ssbu_group_members m
+      where e.id = p.exchange_id and m.id = p.member_id and not m.active
+        and e.status = 'draft' and not e.historical and (gid is null or e.group_id = gid)
+      returning p.exchange_id)
+  select array_agg(distinct exchange_id) into changed from removed;
+  if changed is null then return; end if;
+  -- the old draw still includes the removed person, so names have to be drawn again
+  update public.ssbu_exchanges set revision = revision + 1 where id = any(changed);
+  delete from ssbu_private.candidates where exchange_id = any(changed);
+  delete from public.ssbu_draw_reports where exchange_id = any(changed);
+end $$;
+
+create function ssbu_private.reminder_key(eid uuid, mid uuid) returns text
+language sql immutable set search_path = '' as $$
+  select 'wishlist-reminder:' || eid || ':' || mid
+$$;
+
+-- lists the people in an exchange who can get a reminder: active, on Discord, with an empty
+-- wishlist
+create function ssbu_private.empty_wishlists(eid uuid) returns setof public.ssbu_group_members
+language sql stable set search_path = '' as $$
+  select m.* from public.ssbu_exchange_participants p
+  join public.ssbu_group_members m on m.id = p.member_id
+  where p.exchange_id = eid and m.active and m.discord_id is not null
+    and not exists (select 1 from public.ssbu_wishlist_items w where w.discord_id = m.discord_id)
+$$;
+
 -- ---------------------------------------------------------------------------------------------
 -- Row-level security
 -- ---------------------------------------------------------------------------------------------
@@ -446,6 +541,13 @@ begin
     execute format('grant all on public.%I to service_role', t);
   end loop;
 end $$;
+-- both tables can give away who has whom, so browsers can't read them, not even their own rows
+alter table public.ssbu_gift_plans enable row level security;
+alter table public.ssbu_questions enable row level security;
+revoke all on public.ssbu_gift_plans, public.ssbu_questions from anon, authenticated;
+grant all on public.ssbu_gift_plans, public.ssbu_questions to service_role;
+
+-- draws, limits and old versions of past years are for the server only
 alter table ssbu_private.candidates enable row level security;
 alter table ssbu_private.rate_limits enable row level security;
 alter table ssbu_private.history_audit enable row level security;
@@ -485,18 +587,19 @@ create policy ssbu_notifications_admin on public.ssbu_notification_deliveries fo
 -- every function checks the actor itself and is callable only by the service role
 -- ---------------------------------------------------------------------------------------------
 
--- saves the cosmetic display name and returns the actor's groups and exchanges
+-- saves the cosmetic display name and avatar and returns the actor's groups and exchanges
 create function public.ssbu_context(actor uuid, payload jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare did text; name text;
+declare did text; name text; pic text := payload->>'avatar';
 begin
   did := ssbu_private.require_actor(actor);
   name := left(coalesce(nullif(payload->>'display_name', ''), 'Discord member'), 100);
-  insert into public.ssbu_profiles(id, discord_id, display_name) values (actor, did, name)
-    on conflict (id) do update set display_name = excluded.display_name
-    where public.ssbu_profiles.display_name is distinct from excluded.display_name;
+  insert into public.ssbu_profiles(id, discord_id, display_name, avatar) values (actor, did, name, pic)
+    on conflict (id) do update set display_name = excluded.display_name, avatar = excluded.avatar
+    where (public.ssbu_profiles.display_name, public.ssbu_profiles.avatar)
+      is distinct from (excluded.display_name, excluded.avatar);
   return jsonb_build_object(
-    'user', jsonb_build_object('id', actor, 'discord_id', did, 'display_name', name),
+    'user', jsonb_build_object('id', actor, 'discord_id', did, 'display_name', name, 'avatar', pic),
     'owner', ssbu_private.is_owner(actor),
     'setup_available', not exists (select 1 from public.ssbu_instance_roles),
     'groups', coalesce((
@@ -509,23 +612,8 @@ begin
       from public.ssbu_groups g where ssbu_private.is_member(g.id, actor)), '[]'::jsonb));
 end $$;
 
--- allows five setup secret attempts per account every 15 minutes
-create function public.ssbu_setup_attempt(actor uuid, payload jsonb default '{}') returns jsonb
-language plpgsql security definer set search_path = '' as $$
-declare rate ssbu_private.rate_limits;
-begin
-  perform ssbu_private.require_actor(actor);
-  insert into ssbu_private.rate_limits(key, window_start, attempts) values ('setup:' || actor, now(), 1)
-    on conflict (key) do update set
-      attempts = case when ssbu_private.rate_limits.window_start < now() - interval '15 minutes'
-        then 1 else ssbu_private.rate_limits.attempts + 1 end,
-      window_start = case when ssbu_private.rate_limits.window_start < now() - interval '15 minutes'
-        then now() else ssbu_private.rate_limits.window_start end
-    returning * into rate;
-  return jsonb_build_object('allowed', rate.attempts <= 5);
-end $$;
-
--- the unique singleton row makes sure only the first claim succeeds
+-- the server calls this only for whoever owns the Discord bot. the unique singleton row makes sure
+-- only the first claim succeeds
 create function public.ssbu_claim_owner(actor uuid, payload jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare changed int;
@@ -544,17 +632,43 @@ begin
   return '{"owner":true}'::jsonb;
 end $$;
 
--- only the owner adds servers, since nothing here can prove someone else controls one
+-- adds a server with the owner as its first admin, or returns the existing one if it's already here
 create function public.ssbu_activate_group(actor uuid, payload jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare did text; gid uuid;
 begin
   did := ssbu_private.require_owner(actor);
   insert into public.ssbu_groups(name, guild_id, created_by)
-    values (payload->>'name', payload->>'guild_id', actor) returning id into gid;
-  insert into public.ssbu_group_members(group_id, discord_id, display_name, role)
-    values (gid, did, (select display_name from public.ssbu_profiles where id = actor), 'admin');
-  return jsonb_build_object('id', gid);
+    values (payload->>'name', payload->>'guild_id', actor)
+    on conflict (guild_id) do nothing returning id into gid;
+  if gid is null then
+    select id into gid from public.ssbu_groups where guild_id = payload->>'guild_id';
+    return jsonb_build_object('id', gid, 'existing', true);
+  end if;
+  insert into public.ssbu_group_members(group_id, discord_id, display_name, avatar, role)
+    values (gid, did, coalesce(nullif(payload->>'member_name', ''),
+      (select display_name from public.ssbu_profiles where id = actor)), payload->>'member_avatar', 'admin');
+  return jsonb_build_object('id', gid, 'existing', false);
+end $$;
+
+-- deletes a server with all its people and exchanges after its exact name is typed
+create function public.ssbu_group_delete(actor uuid, payload jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare gid uuid := (payload->>'group_id')::uuid; g public.ssbu_groups; e record;
+begin
+  perform ssbu_private.require_owner(actor);
+  select * into g from public.ssbu_groups where id = gid for update;
+  if g.id is null then raise exception 'Server unavailable' using errcode = '42501'; end if;
+  if payload->>'confirm_name' is distinct from g.name then
+    raise exception 'Type the exact server name to confirm';
+  end if;
+  -- this also refuses while any exchange's DMs are being sent, which undoes the whole deletion
+  for e in select id, name from public.ssbu_exchanges where group_id = gid loop
+    perform public.ssbu_delete_exchange(actor, e.id, e.name);
+  end loop;
+  delete from public.ssbu_group_members where group_id = gid;
+  delete from public.ssbu_groups where id = gid;
+  return jsonb_build_object('deleted', true, 'guild_id', g.guild_id);
 end $$;
 
 create function public.ssbu_wishlist(actor uuid, payload jsonb default '{}') returns jsonb
@@ -625,14 +739,16 @@ begin
   return (select jsonb_build_object(
     'group', to_jsonb(g),
     'admin', ssbu_private.is_admin(gid, actor),
-    'members', coalesce((select jsonb_agg(to_jsonb(m) order by m.past_only, not m.active, lower(m.display_name))
+    'members', coalesce((select jsonb_agg(to_jsonb(m) || jsonb_build_object('avatar', ssbu_private.member_avatar(m))
+                           order by m.past_only, not m.active, lower(m.display_name))
                          from public.ssbu_group_members m where m.group_id = gid), '[]'::jsonb),
     'exchanges', coalesce((select jsonb_agg(to_jsonb(x) order by x.sequence desc)
                            from public.ssbu_exchanges x where x.group_id = gid), '[]'::jsonb))
     from public.ssbu_groups g where g.id = gid);
 end $$;
 
--- returns one exchange with only the actor's own match, and draw details for admins
+-- returns one exchange with only the actor's own match, plan and questions, and draw details for
+-- admins
 create function public.ssbu_exchange(actor uuid, payload jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare eid uuid := (payload->>'exchange_id')::uuid; gid uuid; did text; e public.ssbu_exchanges;
@@ -645,7 +761,8 @@ begin
   select p.member_id into ownmid from public.ssbu_exchange_participants p
     join public.ssbu_group_members m on m.id = p.member_id
     where p.exchange_id = eid and m.discord_id = did and m.active;
-  select jsonb_build_object('id', r.id, 'display_name', r.display_name, 'wishlist', ssbu_private.wishlist_items(r.discord_id))
+  select jsonb_build_object('id', r.id, 'display_name', r.display_name, 'avatar', ssbu_private.member_avatar(r),
+      'wishlist', ssbu_private.wishlist_items(r.discord_id))
     into recipient
     from public.ssbu_assignments a join public.ssbu_group_members r on r.id = a.recipient
     where a.exchange_id = eid and a.giver = ownmid and e.status in ('finalized', 'completed');
@@ -655,8 +772,14 @@ begin
     'admin', isadmin,
     'own_member_id', ownmid,
     'recipient', recipient,
+    'plan', (select jsonb_build_object('wish_id', p.wish_id, 'picked', p.picked, 'wrapped', p.wrapped)
+      from public.ssbu_gift_plans p where p.exchange_id = eid and p.giver = ownmid),
+    'questions', coalesce((select jsonb_agg(jsonb_build_object('id', q.id, 'question', q.question, 'answer', q.answer)
+        order by q.created_at, q.id)
+      from public.ssbu_questions q where q.exchange_id = eid and q.giver = ownmid), '[]'::jsonb),
     'participants', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'display_name', m.display_name,
-        'discord_id', m.discord_id, 'past_only', m.past_only) order by lower(m.display_name))
+        'discord_id', m.discord_id, 'past_only', m.past_only, 'avatar', ssbu_private.member_avatar(m))
+        order by lower(m.display_name))
       from public.ssbu_exchange_participants p join public.ssbu_group_members m on m.id = p.member_id
       where p.exchange_id = eid), '[]'::jsonb),
     'validation', case when isadmin then
@@ -666,6 +789,84 @@ begin
         'status', d.status, 'attempts', d.attempts, 'error_code', d.error_code, 'sent_at', d.sent_at)
         order by d.created_at, d.id)
       from public.ssbu_notification_deliveries d where d.exchange_id = eid), '[]'::jsonb) else '[]'::jsonb end);
+end $$;
+
+create function public.ssbu_gift_plan_save(actor uuid, payload jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare a public.ssbu_assignments; wish uuid := (payload->>'wish_id')::uuid;
+begin
+  a := ssbu_private.own_match((payload->>'exchange_id')::uuid, actor);
+  if wish is not null and not exists (
+      select 1 from public.ssbu_wishlist_items w join public.ssbu_group_members r on r.discord_id = w.discord_id
+      where w.id = wish and r.id = a.recipient) then
+    raise exception 'That wish isn''t on the list anymore. Refresh the page';
+  end if;
+  insert into public.ssbu_gift_plans(exchange_id, giver, wish_id, picked, wrapped)
+    values (a.exchange_id, a.giver, wish, (payload->>'picked')::boolean, (payload->>'wrapped')::boolean)
+    on conflict (exchange_id, giver) do update set wish_id = excluded.wish_id, picked = excluded.picked,
+      wrapped = excluded.wrapped;
+  return '{"saved":true}'::jsonb;
+end $$;
+
+-- saves a question and returns what the server needs to DM the recipient
+create function public.ssbu_question_ask(actor uuid, payload jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare a public.ssbu_assignments; e public.ssbu_exchanges; r public.ssbu_group_members; qid uuid; asked int; waiting int;
+begin
+  a := ssbu_private.own_match((payload->>'exchange_id')::uuid, actor);
+  select * into e from public.ssbu_exchanges where id = a.exchange_id;
+  if e.status <> 'finalized' then raise exception 'This exchange is over'; end if;
+  select * into r from public.ssbu_group_members where id = a.recipient;
+  if not r.active then raise exception 'This person isn''t in the server anymore'; end if;
+  -- lock the match so two questions at once can't both pass the limit
+  perform 1 from public.ssbu_assignments where exchange_id = a.exchange_id and giver = a.giver for update;
+  select count(*), count(*) filter (where answer is null) into asked, waiting
+    from public.ssbu_questions where exchange_id = a.exchange_id and giver = a.giver;
+  if waiting >= 3 then raise exception 'Wait for an answer before asking more'; end if;
+  if asked >= 10 then raise exception 'You can ask up to 10 questions in an exchange'; end if;
+  insert into public.ssbu_questions(exchange_id, giver, question)
+    values (a.exchange_id, a.giver, payload->>'question') returning id into qid;
+  return jsonb_build_object('id', qid, 'question', payload->>'question', 'discord_id', r.discord_id,
+    'exchange', jsonb_build_object('id', e.id, 'name', e.name));
+end $$;
+
+-- lists the open questions waiting for the actor, without anything that points to who asked
+create function public.ssbu_questions(actor uuid, payload jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare did text;
+begin
+  did := ssbu_private.require_actor(actor);
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('id', q.id, 'question', q.question, 'exchange_name', e.name)
+      order by q.created_at, q.id)
+    from public.ssbu_questions q
+    join public.ssbu_assignments a on a.exchange_id = q.exchange_id and a.giver = q.giver
+    join public.ssbu_group_members r on r.id = a.recipient
+    join public.ssbu_exchanges e on e.id = q.exchange_id
+    where r.discord_id = did and r.active and q.answer is null and e.status = 'finalized'), '[]'::jsonb);
+end $$;
+
+-- saves an answer and returns who to tell. the server must never pass that on to the person
+-- answering
+create function public.ssbu_question_answer(actor uuid, payload jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare did text; reply text := payload->>'answer'; q public.ssbu_questions; e public.ssbu_exchanges; santa text;
+begin
+  did := ssbu_private.require_actor(actor);
+  -- the same message for a wrong id and someone else's question, so ids can't be probed
+  select x.* into q from public.ssbu_questions x
+    join public.ssbu_assignments a on a.exchange_id = x.exchange_id and a.giver = x.giver
+    join public.ssbu_group_members r on r.id = a.recipient
+    where x.id = (payload->>'question_id')::uuid and r.discord_id = did and r.active
+    for update of x;
+  if q.id is null then raise exception 'That question isn''t open anymore'; end if;
+  select * into e from public.ssbu_exchanges where id = q.exchange_id;
+  if e.status <> 'finalized' then raise exception 'That question isn''t open anymore'; end if;
+  if q.answer is not null then raise exception 'You already answered this question'; end if;
+  update public.ssbu_questions set answer = reply, answered_at = now() where id = q.id;
+  select m.discord_id into santa from public.ssbu_group_members m where m.id = q.giver and m.active;
+  return jsonb_build_object('question', q.question, 'answer', reply, 'santa_discord_id', santa,
+    'recipient_discord_id', did, 'exchange', jsonb_build_object('id', e.id, 'name', e.name));
 end $$;
 
 -- adds, removes or restores a server member, and only the owner can change roles
@@ -679,15 +880,31 @@ begin
     raise exception 'Only the owner can appoint administrators' using errcode = '42501';
   end if;
   perform 1 from public.ssbu_groups where id = gid for update;
-  insert into public.ssbu_group_members(group_id, discord_id, display_name, role, active)
-    values (gid, payload->>'discord_id', payload->>'display_name', coalesce(payload->>'role', 'member'),
-      coalesce((payload->>'active')::boolean, true))
+  insert into public.ssbu_group_members(group_id, discord_id, display_name, avatar, role, active)
+    values (gid, payload->>'discord_id', payload->>'display_name', payload->>'avatar',
+      coalesce(payload->>'role', 'member'), coalesce((payload->>'active')::boolean, true))
     on conflict (group_id, discord_id) do update set
       display_name = excluded.display_name,
+      avatar = case when payload ? 'avatar' then excluded.avatar else public.ssbu_group_members.avatar end,
       active = excluded.active,
       -- a past-only person who joins the server becomes a regular member
       past_only = case when excluded.active then false else public.ssbu_group_members.past_only end,
       role = case when isowner and payload ? 'role' then excluded.role else public.ssbu_group_members.role end;
+  perform ssbu_private.drop_inactive_participants(gid);
+  return '{"saved":true}'::jsonb;
+end $$;
+
+-- updates the saved name and avatar of people already in the group, without adding or removing
+-- anyone
+create function public.ssbu_members_sync(actor uuid, payload jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare gid uuid := (payload->>'group_id')::uuid;
+begin
+  perform ssbu_private.require_admin(gid, actor);
+  update public.ssbu_group_members m set display_name = x.display_name, avatar = x.avatar
+    from jsonb_to_recordset(payload->'members') x(discord_id text, display_name text, avatar text)
+    where m.group_id = gid and m.discord_id = x.discord_id
+      and (m.display_name, m.avatar) is distinct from (x.display_name, x.avatar);
   return '{"saved":true}'::jsonb;
 end $$;
 
@@ -714,12 +931,55 @@ declare gid uuid := (payload->>'group_id')::uuid; new_id uuid;
 begin
   perform ssbu_private.require_admin(gid, actor);
   perform 1 from public.ssbu_groups where id = gid for update;
-  insert into public.ssbu_exchanges(group_id, name, budget, currency, mode, recent_count, sequence)
+  insert into public.ssbu_exchanges(group_id, name, budget, currency, mode, recent_count, opens_on, opens_at, place,
+      sequence)
     values (gid, payload->>'name', (payload->>'budget')::numeric, coalesce(payload->>'currency', 'USD'),
       coalesce(payload->>'mode', 'strict'), coalesce((payload->>'recent_count')::int, 1),
+      (payload->>'opens_on')::date, (payload->>'opens_at')::time, nullif(payload->>'place', ''),
       coalesce((select max(sequence) from public.ssbu_exchanges where group_id = gid), 0) + 1)
     returning id into new_id;
   return jsonb_build_object('id', new_id);
+end $$;
+
+-- a new repeat rule clears the current draw, since it was made under the old one. a new name or
+-- budget leaves the draw alone
+create function public.ssbu_exchange_settings(actor uuid, payload jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare eid uuid := (payload->>'exchange_id')::uuid; gid uuid; e public.ssbu_exchanges; new_rule boolean;
+begin
+  gid := ssbu_private.exchange_group(eid);
+  perform ssbu_private.require_admin(gid, actor);
+  -- take the same lock as drawing and locking in, so the rule can't change halfway through
+  perform 1 from public.ssbu_groups where id = gid for update;
+  select * into e from public.ssbu_exchanges where id = eid;
+  if e.historical then raise exception 'Past years don''t have settings'; end if;
+  new_rule := e.mode <> payload->>'mode'
+    or (payload->>'mode' = 'recent' and e.recent_count <> (payload->>'recent_count')::int);
+  if new_rule and e.status <> 'draft' then
+    raise exception 'The repeat rule can''t change once matches are locked in';
+  end if;
+  update public.ssbu_exchanges set name = payload->>'name', budget = (payload->>'budget')::numeric,
+      currency = payload->>'currency', mode = payload->>'mode', recent_count = (payload->>'recent_count')::int,
+      revision = revision + case when new_rule then 1 else 0 end
+    where id = eid;
+  if new_rule then
+    delete from ssbu_private.candidates where exchange_id = eid;
+    delete from public.ssbu_draw_reports where exchange_id = eid;
+  end if;
+  return '{"saved":true}'::jsonb;
+end $$;
+
+-- the revision stays the same, since a new date doesn't affect a draw that's ready to lock in
+create function public.ssbu_exchange_event(actor uuid, payload jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare eid uuid := (payload->>'exchange_id')::uuid;
+begin
+  perform ssbu_private.require_admin(ssbu_private.exchange_group(eid), actor);
+  update public.ssbu_exchanges set opens_on = (payload->>'opens_on')::date, opens_at = (payload->>'opens_at')::time,
+      place = nullif(payload->>'place', '')
+    where id = eid and not historical;
+  if not found then raise exception 'Past years don''t have a date and place'; end if;
+  return '{"saved":true}'::jsonb;
 end $$;
 
 -- replaces a draft's people and clears any draw made for the old list
@@ -784,6 +1044,19 @@ begin
   complete := ssbu_private.write_history(eid, gid, payload->'members', payload->'pairs');
   update public.ssbu_groups set revision = revision + 1 where id = gid;
   return jsonb_build_object('id', eid, 'complete', complete);
+end $$;
+
+-- returns a past year's known matches to an admin who chose to edit it, never a live exchange's
+create function public.ssbu_history_matches(actor uuid, payload jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare eid uuid := (payload->>'exchange_id')::uuid;
+begin
+  perform ssbu_private.require_admin(ssbu_private.exchange_group(eid), actor);
+  if not (select historical from public.ssbu_exchanges where id = eid) then
+    raise exception 'Only past years can be edited';
+  end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('giver', giver, 'recipient', recipient))
+    from public.ssbu_historical_assignments where exchange_id = eid), '[]'::jsonb);
 end $$;
 
 -- returns the people and past matches the solver needs, with each past exchange's order
@@ -894,6 +1167,25 @@ begin
     join public.ssbu_exchange_participants p on p.member_id = m.id and p.exchange_id = eid
     where m.group_id = gid and m.discord_id = ssbu_private.discord_id(actor) and m.active;
   return jsonb_build_object('own_member_id', ownmid, 'pairs', coalesce(pairs, '[]'::jsonb));
+end $$;
+
+-- returns only the giver of the one person asked about, and only once matches are locked in
+create function public.ssbu_party_reveal(actor uuid, payload jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare eid uuid := (payload->>'exchange_id')::uuid; santa uuid;
+begin
+  perform ssbu_private.require_admin(ssbu_private.exchange_group(eid), actor);
+  if coalesce((payload->>'acknowledge')::boolean, false) <> true then
+    raise exception 'Confirm that everyone at the party can see the matches';
+  end if;
+  if not exists (select 1 from public.ssbu_exchanges
+                 where id = eid and status in ('finalized', 'completed') and not historical) then
+    raise exception 'Lock in the matches before the party';
+  end if;
+  select a.giver into santa from public.ssbu_assignments a
+    where a.exchange_id = eid and a.recipient = (payload->>'member_id')::uuid;
+  if santa is null then raise exception 'That person isn''t in this exchange' using errcode = '42501'; end if;
+  return jsonb_build_object('giver', santa);
 end $$;
 
 create function public.ssbu_exchange_status(actor uuid, payload jsonb default '{}') returns jsonb
@@ -1049,24 +1341,29 @@ end $$;
 -- lists the exchange's people and whether each has added anything, never what they added
 create function public.ssbu_wishlist_status(actor uuid, payload jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare eid uuid := (payload->>'exchange_id')::uuid;
+declare eid uuid := (payload->>'exchange_id')::uuid; empty int; recent int;
 begin
   perform ssbu_private.require_admin(ssbu_private.exchange_group(eid), actor);
+  select count(*), count(r.key) into empty, recent
+    from ssbu_private.empty_wishlists(eid) m
+    left join ssbu_private.rate_limits r on r.key = ssbu_private.reminder_key(eid, m.id)
+      and r.window_start > now() - interval '1 hour';
   return jsonb_build_object(
     'people', coalesce((
       select jsonb_agg(jsonb_build_object(
           'id', m.id,
           'display_name', m.display_name,
+          'avatar', ssbu_private.member_avatar(m),
           'has_wishes', exists (select 1 from public.ssbu_wishlist_items w where w.discord_id = m.discord_id))
         order by lower(m.display_name))
       from public.ssbu_exchange_participants p
       join public.ssbu_group_members m on m.id = p.member_id
       where p.exchange_id = eid), '[]'::jsonb),
-    'reminded_recently', exists (select 1 from ssbu_private.rate_limits
-      where key = 'wishlist-reminder:' || eid and window_start > now() - interval '1 hour'));
+    'reminded_recently', empty > 0 and recent = empty);
 end $$;
 
--- starts a reminder round and returns who to DM, refusing a second round within an hour
+-- returns who to DM and marks each of them as reminded, leaving out anyone reminded in the last
+-- hour
 create function public.ssbu_wishlist_reminder(actor uuid, payload jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare eid uuid := (payload->>'exchange_id')::uuid; gid uuid; e public.ssbu_exchanges; people jsonb;
@@ -1077,19 +1374,33 @@ begin
   if e.historical or e.status = 'completed' then
     raise exception 'Reminders are only for exchanges that are still running';
   end if;
-  select coalesce(jsonb_agg(jsonb_build_object('discord_id', m.discord_id, 'display_name', m.display_name)), '[]'::jsonb)
+  if not exists (select 1 from ssbu_private.empty_wishlists(eid)) then
+    raise exception 'Everyone has added something to their wishlist';
+  end if;
+  delete from ssbu_private.rate_limits
+    where key like 'wishlist-reminder:%' and window_start < now() - interval '1 hour';
+  -- the unique key stops two admins from reminding the same person at the same time
+  with claimed as (
+    insert into ssbu_private.rate_limits(key, window_start, attempts)
+      select ssbu_private.reminder_key(eid, m.id), now(), 1 from ssbu_private.empty_wishlists(eid) m
+      on conflict (key) do nothing returning key)
+  select jsonb_agg(jsonb_build_object('id', m.id, 'discord_id', m.discord_id, 'display_name', m.display_name)
+      order by lower(m.display_name))
     into people
-    from public.ssbu_exchange_participants p
-    join public.ssbu_group_members m on m.id = p.member_id
-    where p.exchange_id = eid and m.active and m.discord_id is not null
-      and not exists (select 1 from public.ssbu_wishlist_items w where w.discord_id = m.discord_id);
-  if jsonb_array_length(people) = 0 then raise exception 'Everyone has added something to their wishlist'; end if;
-  -- claim this hour's reminder, which also stops two admins from sending at the same time
-  insert into ssbu_private.rate_limits(key, window_start, attempts) values ('wishlist-reminder:' || eid, now(), 1)
-    on conflict (key) do update set window_start = now(), attempts = ssbu_private.rate_limits.attempts + 1
-    where ssbu_private.rate_limits.window_start < now() - interval '1 hour';
-  if not found then raise exception 'A reminder was sent less than an hour ago. Try again later'; end if;
+    from ssbu_private.empty_wishlists(eid) m join claimed c on c.key = ssbu_private.reminder_key(eid, m.id);
+  if people is null then raise exception 'A reminder was sent less than an hour ago. Try again later'; end if;
   return jsonb_build_object('exchange', jsonb_build_object('id', e.id, 'name', e.name), 'people', people);
+end $$;
+
+-- lets people the round never got to be reminded again right away
+create function public.ssbu_wishlist_reminder_release(actor uuid, payload jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare eid uuid := (payload->>'exchange_id')::uuid;
+begin
+  perform ssbu_private.require_admin(ssbu_private.exchange_group(eid), actor);
+  delete from ssbu_private.rate_limits where key in (
+    select ssbu_private.reminder_key(eid, ids.id::uuid) from jsonb_array_elements_text(payload->'members') ids(id));
+  return '{"released":true}'::jsonb;
 end $$;
 
 -- ---------------------------------------------------------------------------------------------
