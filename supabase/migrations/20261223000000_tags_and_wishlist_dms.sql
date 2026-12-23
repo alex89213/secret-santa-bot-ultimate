@@ -1,5 +1,6 @@
--- Description:  Adds server icons, DMs about wishlist changes and closing the gap when someone leaves a
---               locked-in exchange. Removes gift plans, and hides wishlists from a past Santa.
+-- Description:  Adds server icons, DMs about wishlist changes and closing the gap when someone
+--               leaves a locked-in exchange. Removes gift plans, and hides wishlists from a past
+--               Santa.
 -- Author:       Alex
 -- Dependencies: 20261114000000_ssbu_schema.sql
 -- Usage:        npx supabase db push
@@ -166,8 +167,8 @@ end $$;
 -- Telling a Santa about wishlist changes
 -- ---------------------------------------------------------------------------------------------
 
--- call this before changing a wishlist, so the list from before the change can be kept. only a Santa
--- whose match was already sent hears about it, and only until the day after gifts are opened
+-- call this before changing a wishlist, so the list from before the change can be kept. only a
+-- Santa whose match was already sent hears about it, and only until the day after gifts are opened
 create function ssbu_private.note_wishlist_change(mid uuid) returns void
 language sql set search_path = '' as $$
   insert into public.ssbu_wishlist_news as n (exchange_id, giver, before)
@@ -264,7 +265,7 @@ begin
       'giver', n.giver, 'lease_id', n.lease_id, 'version', n.version, 'message_id', n.message_id,
       'channel_id', coalesce(n.channel_id, d.channel_id),
       'before', n.before, 'now', ssbu_private.wishlist_items(a.recipient),
-      'exchange', jsonb_build_object('id', e.id, 'name', e.name, 'currency', e.currency),
+      'exchange', jsonb_build_object('id', e.id, 'name', e.name),
       'giver_discord_id', g.discord_id, 'recipient_discord_id', r.discord_id)
     from public.ssbu_assignments a
     join public.ssbu_exchanges e on e.id = a.exchange_id
@@ -333,14 +334,16 @@ begin
                and giver in (mid, santa) and status = 'sending' and lease_until > clock_timestamp()) then
       raise exception 'Matches are being sent right now. Try again in a minute';
     end if;
-    told := exists (select 1 from public.ssbu_notification_deliveries where exchange_id = e.id and giver = santa);
+    -- null when matches weren't sent yet. a DM that never went out has no old match to replace
+    select d.changed or d.status in ('sent', 'sending') or coalesce(d.error_code = 'uncertain_delivery', false)
+      into told from public.ssbu_notification_deliveries d where d.exchange_id = e.id and d.giver = santa;
     delete from public.ssbu_notification_deliveries where exchange_id = e.id and giver in (mid, santa);
     delete from public.ssbu_assignments where exchange_id = e.id and giver in (mid, santa);
     delete from public.ssbu_exchange_participants where exchange_id = e.id and member_id = mid;
     insert into public.ssbu_assignments(exchange_id, group_id, giver, recipient)
       values (e.id, e.group_id, santa, target);
-    if told then
-      insert into public.ssbu_notification_deliveries(exchange_id, giver, changed) values (e.id, santa, true);
+    if told is not null then
+      insert into public.ssbu_notification_deliveries(exchange_id, giver, changed) values (e.id, santa, told);
       notify := notify || to_jsonb(e.id);
     end if;
     select jsonb_agg(jsonb_build_object('giver', giver, 'recipient', recipient)) into pairs
@@ -404,8 +407,8 @@ begin
   return jsonb_build_object('id', gid, 'existing', false);
 end $$;
 
--- claims the servers that weren't read from Discord in the last six hours, with their people. claiming
--- marks them as read, so many visits at once ask Discord only once
+-- claims the servers that weren't read from Discord in the last six hours, with their people.
+-- claiming marks them as read, so many visits at once ask Discord only once
 create function public.ssbu_claim_refresh() returns jsonb
 language sql security definer set search_path = '' as $$
   with stale as (

@@ -10,8 +10,8 @@ import { useState } from 'react';
 import type { Face, ServerFace } from '@/domain/types';
 import { avatarUrl } from '@/domain/avatar';
 /**
- * Shows a picture from Discord, or the first letter of the name without one. Always place it next to
- * the name, since it has no text of its own.
+ * Shows a picture from Discord, or the first letter of the name without one. Always place it next
+ * to the name, since it has no text of its own.
  */
 function Picture({
   path,

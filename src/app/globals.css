@@ -1393,6 +1393,10 @@ textarea {
 .switcher a:focus-visible {
   outline-offset: -4px;
 }
+/* the usual icon background is the same color as the tag */
+.switcher .avatar {
+  background: var(--bg);
+}
 .switcher a > :last-child {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -1469,7 +1473,6 @@ textarea {
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
 }
-/* a short list leaves blank lines, like the letter next to it */
 .mini-wishes li {
   counter-increment: mini;
   display: flex;
@@ -2139,7 +2142,8 @@ textarea {
   opacity: 1;
   transform: translate(var(--shift), 0);
 }
-/* a tap leaves the snowman focused. a mouse click does too, but there the name follows the pointer */
+/* a tap leaves the snowman focused. a mouse click does too, but there the name follows the
+   pointer */
 @media (hover: none) {
   .mountain li:focus .name {
     opacity: 1;

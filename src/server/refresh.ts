@@ -10,9 +10,9 @@ import { DiscordRest, guildIcon } from './discord';
 /** The most pages of 100 people to read from one server. */
 const PAGES = 10;
 /**
- * Reads the servers that haven't been checked for a while and saves what changed. The database picks
- * them and marks them as checked, so it's cheap to call on every visit. A server that can't be read
- * keeps its old names and pictures.
+ * Reads the servers that haven't been checked for a while and saves what changed. The database
+ * picks them and marks them as checked, so it's cheap to call on every visit. A server that can't
+ * be read keeps its old names and pictures.
  */
 export async function refreshServers(rest = new DiscordRest()) {
   const stale = await rpc<{ id: string; guild_id: string; people: string[] }[]>(

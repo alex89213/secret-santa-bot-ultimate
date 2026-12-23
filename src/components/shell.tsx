@@ -2,8 +2,8 @@
  * Description:  Top bar with the navigation and account menu, plus the falling snow behind every
  *               signed-in page.
  * Author:       Alex
- * Dependencies: next, domain/types.ts, domain/current.ts, components/avatar.tsx, components/decor.tsx,
- *               components/light-string.tsx, components/snowfall.tsx
+ * Dependencies: next, domain/types.ts, domain/current.ts, components/avatar.tsx,
+ *               components/decor.tsx, components/light-string.tsx, components/snowfall.tsx
  * @packageDocumentation
  */
 'use client';

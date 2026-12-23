@@ -3,9 +3,9 @@
  * Author:       Alex
  * Dependencies: react, next, domain/types.ts, components/ui.tsx, components/api.ts,
  *               components/feedback.tsx, components/confirm.tsx, components/avatar.tsx,
- *               components/delete.tsx,
- *               components/discord-member-picker.tsx, components/event-editor.tsx,
- *               components/exchange-settings.tsx, components/past-year-editor.tsx
+ *               components/delete.tsx, components/discord-member-picker.tsx,
+ *               components/event-editor.tsx, components/exchange-settings.tsx,
+ *               components/past-year-editor.tsx
  * @packageDocumentation
  */
 'use client';

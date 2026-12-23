@@ -2,9 +2,9 @@
  * Description:  Runs each validated browser command, calling the database and Discord as needed.
  * Author:       Alex
  * Dependencies: server-only, node:crypto, next, @supabase/supabase-js, server/supabase.ts,
- *               server/env.ts, server/wishlist-news.ts,
- *               domain/draw.ts, domain/privacy.ts, domain/types.ts, server/discord.ts,
- *               server/notifications.ts, server/questions.ts, server/validation.ts
+ *               server/env.ts, domain/draw.ts, domain/privacy.ts, domain/types.ts,
+ *               server/discord.ts, server/notifications.ts, server/questions.ts,
+ *               server/wishlist-news.ts, server/validation.ts
  * @packageDocumentation
  */
 import 'server-only';
@@ -41,8 +41,8 @@ const forward =
   (user: User, payload: Input<K>) =>
     operation(name, user.id, payload);
 /**
- * Changes a wishlist, then tells the person's Santa once the answer is on its way. Nothing sent back
- * says whether a Santa was told.
+ * Changes a wishlist, then tells the person's Santa once the answer is on its way. Nothing sent
+ * back says whether a Santa was told.
  */
 const wishlistChange =
   <K extends 'wishlist_save' | 'wishlist_delete' | 'wishlist_reorder'>(name: K) =>
@@ -156,7 +156,11 @@ const handlers: Handlers = {
       // whoever had this person has a new match now, so tell them
       let told = true;
       for (const exchangeId of notify) {
-        const { processed, sent } = await processDeliveries(exchangeId);
+        // the person is already removed, so a failed DM can't look like a failed removal
+        const { processed, sent } = await processDeliveries(exchangeId).catch(() => ({
+          processed: 0,
+          sent: 0,
+        }));
         if (!processed || sent < processed) told = false;
       }
       return { saved: true, rematched: notify.length > 0, told };

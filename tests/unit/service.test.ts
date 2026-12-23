@@ -421,6 +421,8 @@ it('sends the new match when someone is removed, and says if it did not arrive',
   expect(mocks.process).toHaveBeenCalledWith('x');
   mocks.process.mockResolvedValueOnce({ processed: 1, sent: 0 });
   expect(await execute(user, remove)).toEqual({ saved: true, rematched: true, told: false });
+  mocks.process.mockRejectedValueOnce(new Error('Discord is not set up'));
+  expect(await execute(user, remove)).toEqual({ saved: true, rematched: true, told: false });
   mocks.operation.mockImplementation(async (name: string) =>
     name === 'group' ? { admin: true, group: {} } : { saved: true, notify: [] },
   );

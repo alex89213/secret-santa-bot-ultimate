@@ -1382,6 +1382,30 @@ describe('database authorization and transactions', () => {
     expect(await matches()).toHaveLength(4);
     await removeExchange(owner, eid);
   });
+  it('says a match changed only to a Santa who was told about the old one', async () => {
+    const eid = await createExchange();
+    await finalize(owner, (await candidate(eid), eid));
+    const person = { group_id: gids[0], discord_id: dids[3], display_name: 'Test 3' };
+    await cmd(owner, 'notifications_queue', { exchange_id: eid });
+    const { giver } = (
+      await db.query(
+        'select giver from public.ssbu_assignments where exchange_id=$1 and recipient=$2',
+        [eid, mids[3]],
+      )
+    ).rows[0];
+    // the first DM is still waiting, so the new match should read like a first one
+    await cmd(owner, 'member_save', { ...person, active: false });
+    expect(
+      (
+        await db.query(
+          'select status, changed from public.ssbu_notification_deliveries where exchange_id=$1 and giver=$2',
+          [eid, giver],
+        )
+      ).rows,
+    ).toEqual([{ status: 'pending', changed: false }]);
+    await cmd(owner, 'member_save', { ...person, active: true });
+    await removeExchange(owner, eid);
+  });
   it('refuses to leave one person alone in an exchange', async () => {
     const { id } = await cmd<{ id: string }>(owner, 'exchange_create', {
       group_id: gids[0],
