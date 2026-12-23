@@ -25,7 +25,7 @@ export function DiscordMemberPicker({ groupId, members }: { groupId: string; mem
   return (
     <section className="card" aria-label="Add people from Discord">
       <div className="row between">
-        <h2 className="card-title">Add people from Discord</h2>
+        <h2 className="section-title">Add people from Discord</h2>
         <button
           className="btn quiet small"
           disabled={picker.busy}

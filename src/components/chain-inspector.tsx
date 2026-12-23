@@ -79,7 +79,7 @@ export function ChainInspector({ data }: { data: ExchangeDetail }) {
   const blocked = !participating && (!start || !ack);
   return (
     <section className="card" aria-label="Check matches">
-      <h2 className="card-title">Check matches</h2>
+      <h2 className="section-title">Check matches</h2>
       <p className="muted">
         {draft
           ? 'Look at part of this draw before locking it in. Nobody is messaged.'

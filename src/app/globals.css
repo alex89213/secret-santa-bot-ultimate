@@ -408,10 +408,6 @@ p {
   align-content: start;
   min-width: 0;
 }
-.card-title {
-  font-weight: 700;
-  font-size: 17px;
-}
 /* the empty space kept for a message shouldn't add a gap */
 .card > [aria-live]:empty,
 .row > [aria-live]:empty {
@@ -419,11 +415,6 @@ p {
 }
 a.card:hover {
   border-color: var(--line-strong);
-}
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-  gap: 16px;
 }
 .match {
   border-top: 1px solid var(--line);

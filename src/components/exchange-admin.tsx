@@ -168,7 +168,7 @@ function Matched({ data, wishlists }: { data: ExchangeDetail; wishlists: Wishlis
         <Steps done={finished ? 5 : sending.complete ? 4 : 3} />
         {finished ? (
           <>
-            <div>
+            <div className="stack">
               <h2 className="section-title">All done</h2>
               <p className="muted">These matches count when the next draw avoids repeats.</p>
             </div>
@@ -246,7 +246,7 @@ function DrawCard({ data }: { data: ExchangeDetail }) {
                 <p>
                   Matches can’t be changed after this. Everyone can see their own match on the site.
                 </p>
-                <p>Discord DMs go out only when you choose Send matches.</p>
+                <p>Discord DMs go out only when you choose “Send everyone their match”.</p>
               </>
             }
             confirmLabel="Lock in"

@@ -110,7 +110,7 @@ export function SendMatches({
   const uncertain = status.deliveries.some((d) => d.error_code === 'uncertain_delivery');
   return (
     <>
-      <div>
+      <div className="stack">
         <h2 className="section-title">
           {complete
             ? 'Everyone has their match'
