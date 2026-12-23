@@ -26,5 +26,8 @@ describe('looking back at an exchange', () => {
     expect(yearOf({ opens_on: '2026-01-06', name: 'Christmas 2025' })).toBe('2026');
     expect(yearOf({ opens_on: null, name: 'Christmas 2025' })).toBe('2025');
     expect(yearOf({ opens_on: null, name: 'Office party' })).toBeNull();
+    expect(yearOf({ opens_on: null, name: 'Party', finalized_at: '2024-12-01T09:00:00Z' })).toBe(
+      '2024',
+    );
   });
 });

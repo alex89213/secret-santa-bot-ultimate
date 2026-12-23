@@ -3,7 +3,7 @@
  *               their own matches from earlier years. Home shows it until something new starts.
  * Author:       Alex
  * Dependencies: next, react, domain/types.ts, domain/event.ts, domain/recap.ts, components/ui.tsx,
- *               components/avatar.tsx, components/decor.tsx, components/garland.tsx,
+ *               components/avatar.tsx, components/decor.tsx, components/garland.tsx, components/gift-day.tsx,
  *               components/keep-first.tsx, components/random.ts, components/show-more.tsx,
  *               components/snowy-mountain.tsx
  * @packageDocumentation
@@ -11,12 +11,13 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { ExchangeDetail, Face, OwnYear } from '@/domain/types';
-import { calendarPage, whenAndWhere } from '@/domain/event';
+import { whenAndWhere } from '@/domain/event';
 import { giftCircle, yearOf } from '@/domain/recap';
-import { PageHeading } from '@/components/ui';
+import { PageHeading, YearBadge } from '@/components/ui';
 import { Avatar, ServerIcon } from '@/components/avatar';
 import { TagString } from '@/components/decor';
 import { Garland } from '@/components/garland';
+import { Calendar } from '@/components/gift-day';
 import { KeepFirst } from '@/components/keep-first';
 import { newSeed } from '@/components/random';
 import { ShowMore } from '@/components/show-more';
@@ -42,7 +43,6 @@ export function RecapView({
   const circle = giftCircle(recap.matches, own).flatMap((id) => people.get(id) ?? []);
   const santa = people.get(recap.matches.find((m) => m.recipient === own)?.giver ?? '');
   const small = circle.length <= SMALL;
-  const page = e.opens_on && calendarPage(e.opens_on);
   const garland = (
     <Garland
       people={circle.map(({ id, display_name, avatar }) => ({
@@ -106,12 +106,7 @@ export function RecapView({
         }
         aside={
           <div className="gift-day">
-            {page && (
-              <span className="calendar" aria-hidden="true">
-                <small>{page.month}</small>
-                <b>{page.day}</b>
-              </span>
-            )}
+            {e.opens_on && <Calendar date={e.opens_on} />}
             <span>
               <b>{circle.length} gifts, one full circle</b>
               <span className="muted">{whenAndWhere(e)}</span>
@@ -165,14 +160,14 @@ function PastYears({ years }: { years: OwnYear[] }) {
   return (
     <section className="stack">
       <h2 className="section-title">Your past years</h2>
-      <ul className="plain-list own-years">
+      <ul className="plain-list years">
         {years.map((year) => {
           const { id, name, gave_to, santa } = year,
             number = yearOf(year);
           return (
             <li key={id}>
               <Link className="row-link" href={`/exchanges/${id}`}>
-                {number && <span className="year">{number}</span>}
+                <YearBadge year={number} />
                 <Avatar person={(gave_to ?? santa)!} size="medium" />
                 <span className="two-lines">
                   <span className="name">

@@ -169,18 +169,22 @@ Open **Servers** and choose **Add to Discord**, then pick a server. The bot asks
 
 ![The Servers page, with the button for adding a server](images/servers.png)
 
-Discord comes back to the new server's **People** tab. Check everyone who might take part and add them. They don't need to have signed in.
+Discord comes back to the new server's **People** page. Check everyone who might take part and add them. They don't need to have signed in.
 
-![The People tab, with members of the Discord server ready to be added](images/people.png)
+![The People page, with members of the Discord server ready to be added](images/people.png)
 
 **Make admin** lets someone else run exchanges for that server. Admins can't add or remove servers, and they only see servers they've been added to.
+
+A server's own page shows what's going on, its past years and its people. Come back to it any time from **Servers**.
+
+![A server's page, with the current exchange, past years and people](images/server.png)
 
 To add another server, go back to **Servers** and choose **Add to Discord** again. Each server has its own people, exchanges, history and wishlists. Someone in two servers keeps a separate list in each, so their two Santas don't buy the same gift.
 
 ## 8. Run an exchange
 
-1. If the group has done this before, add past years in the **History** tab first. Draws can then avoid repeating old matches.
-2. In the **Exchanges** tab, create an exchange and pick who's in.
+1. If the group has done this before, open the server and choose **Add a past year** first. Draws can then avoid repeating old matches.
+2. Choose **Start an exchange**, then pick who's in. **Servers** always shows the next step from here.
 3. Choose **Draw names**. **Check matches** shows part of the draw without giving away the rest.
 4. Choose **Lock in matches**. This is permanent.
 5. Choose **Send everyone their match**. Each person gets a DM with their match and a link to the site.
@@ -192,6 +196,10 @@ Keep the page open while the DMs go out. If it closes partway through, choose **
 After that, everyone sees their match and that person's wishlist on **Home**. An exchange's **Manage** page never shows the admin's own match, so it's safe to open around others.
 
 ![The home page, with a match on a gift tag, their wishlist, and everyone as snowmen on a mountain](images/home.png)
+
+Once every gift is open, choose **Mark as done** on the **Manage** page. **Home** then shows everyone in the server who gave to whom. This can't be undone.
+
+![Home after the party, with who gave to whom in a circle](images/after.png)
 
 The **Wishlist** page is where everyone writes their own list and answers questions from their Secret Santa. The bot sends a DM with a link when there's a new question.
 

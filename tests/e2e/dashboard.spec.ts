@@ -231,9 +231,11 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
     } else await route.continue();
   });
   await page.clock.install();
-  // the people tab should load the live Discord list, poll, search and add people
-  await page.getByRole('tab', { name: 'People', exact: true }).click();
-  await expect(page).toHaveURL(/\?tab=people$/);
+  // a server with nothing going on should suggest starting an exchange
+  await expect(page.getByText('Ready for the first one')).toBeVisible();
+  // the people page should load the live Discord list, poll, search and add people
+  await page.getByRole('link', { name: 'Edit people' }).click();
+  await expect(page).toHaveURL(/\?tab=people$/, { timeout: 30000 });
   await expect(page.getByRole('checkbox', { name: /Robin Pine/ })).toBeVisible();
   await page.getByRole('checkbox', { name: /Robin Pine/ }).check();
   joined = true;
@@ -261,8 +263,14 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await page.screenshot({ path: 'output/playwright/people-mobile.png', fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
   // the new exchange form should have no year field and no placeholder text
-  await page.getByRole('tab', { name: 'Exchanges', exact: true }).click();
-  await page.getByRole('button', { name: 'New exchange' }).click();
+  await page
+    .getByRole('navigation', { name: 'Breadcrumbs' })
+    .getByRole('link', { name: 'The Fireside Club' })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/servers/${groupId}$`));
+  await expect(page.getByText('Robin Pine')).toBeVisible();
+  await page.getByRole('link', { name: 'Start an exchange' }).click();
+  await expect(page.getByRole('heading', { name: 'New exchange' })).toBeVisible();
   expect(await page.locator('form [placeholder]').count()).toBe(0);
   await expect(page.getByLabel('Year')).toHaveCount(0);
   await page.getByLabel('Name', { exact: true }).fill('Winter Exchange 2026');
@@ -411,10 +419,12 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   expect(reveals).toHaveLength(1);
   // a past year should accept someone who is no longer in the server
   await page.goto(`/servers/${groupId}`);
-  await page.getByRole('tab', { name: 'History', exact: true }).click();
-  // refreshing should keep the tab open
+  await expect(page.getByRole('link', { name: 'Go to the party' })).toBeVisible();
+  await page.screenshot({ path: 'output/playwright/server-desktop.png', fullPage: true });
+  await page.getByRole('link', { name: 'Add a past year' }).click();
+  // refreshing should keep the form open
+  await expect(page).toHaveURL(/\?tab=year$/);
   await page.reload();
-  await page.getByRole('button', { name: 'Add a past year' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Christmas 2025');
   await page.getByRole('button', { name: 'Alex Winter' }).click();
   await page.getByRole('button', { name: 'Sam Evergreen' }).click();
@@ -438,7 +448,7 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: 'output/playwright/past-year-desktop.png', fullPage: true });
   await page.getByRole('button', { name: 'Save past year' }).click();
-  await expect(page.getByRole('link', { name: /Christmas 2025/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Edit Christmas 2025' })).toBeVisible();
   expect(
     (
       await pool.query(
@@ -448,7 +458,7 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
     ).rows[0],
   ).toEqual({ past_only: true, active: false, discord_id: null });
   // editing a past year should start from its saved matches
-  await page.getByRole('link', { name: /Christmas 2025/ }).click();
+  await page.getByRole('link', { name: 'Edit Christmas 2025' }).click();
   await page.getByRole('button', { name: 'Edit this year' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Show and edit' }).click();
   await expect(page.getByText('Complete: one circle of 3 people.')).toBeVisible();

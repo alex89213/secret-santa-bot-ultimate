@@ -59,9 +59,14 @@ export function Avatar({ person, size }: { person: Face; size?: 'medium' | 'larg
   );
 }
 /** Shows a server's icon, with corners like Discord's. */
-export function ServerIcon({ server, size }: { server: ServerFace; size?: 'small' }) {
+export function ServerIcon({ server, size }: { server: ServerFace; size?: 'small' | 'large' }) {
   return (
-    <Picture path={server.icon} name={server.name} className={`avatar server ${size ?? ''}`} />
+    <Picture
+      path={server.icon}
+      name={server.name}
+      className={`avatar server ${size ?? ''}`}
+      pixels={size === 'large' ? 128 : 64}
+    />
   );
 }
 /** Shows a person's picture followed by their name. */

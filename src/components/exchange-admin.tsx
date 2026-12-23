@@ -6,9 +6,10 @@
  *               components/confirm.tsx, components/delete.tsx, components/chain-inspector.tsx,
  *               components/event-editor.tsx, components/exchange-notifications.tsx,
  *               components/exchange-settings.tsx, components/past-year-editor.tsx,
- *               components/people-table.tsx, components/wishlist-reminder.tsx,
+ *               components/people-table.tsx, components/steps.tsx,
+ *               components/wishlist-reminder.tsx,
  *               components/avatar.tsx, components/hat-draw.tsx, components/motion.ts,
- *               domain/draw.ts
+ *               domain/draw.ts, domain/progress.ts
  * @packageDocumentation
  */
 'use client';
@@ -17,6 +18,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { Exchange, ExchangeDetail, Member, WishlistStatus } from '@/domain/types';
 import type { Pair } from '@/domain/draw';
+import { stepsDone } from '@/domain/progress';
 import { api, useAction } from './api';
 import { Feedback } from './feedback';
 import { ConfirmButton } from './confirm';
@@ -30,28 +32,9 @@ import { SendMatches, useSending } from './exchange-notifications';
 import { ExchangeSettings } from './exchange-settings';
 import { PastYearEditor } from './past-year-editor';
 import { PeopleTable } from './people-table';
+import { Steps } from './steps';
 import { WishlistReminder } from './wishlist-reminder';
-const STEPS = ['People', 'Draw', 'Lock in', 'Send', 'Party'];
 const repeatText = (n: number) => (n === 1 ? '1 match repeats' : `${n} matches repeat`);
-/** Gets how many steps are finished before names are locked in. */
-const draftStep = (data: ExchangeDetail) =>
-  data.candidate_available ? 2 : data.participants.length >= 2 ? 1 : 0;
-/** Shows how far along an exchange is, given how many steps are finished. */
-function Steps({ done }: { done: number }) {
-  return (
-    <ol className="steps" aria-label="Progress">
-      {STEPS.map((label, i) => (
-        <li
-          key={label}
-          className={i < done ? 'done' : i === done ? 'now' : undefined}
-          aria-current={i === done ? 'step' : undefined}
-        >
-          <span>{label}</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
 /**
  * Shows everything an admin can do with an exchange, or the past year tools for a past year. The
  * admin's own match stays off this page, so it's safe to open around others.
@@ -138,7 +121,7 @@ function Drawing({ data, members }: { data: ExchangeDetail; members: Member[] })
   return (
     <div className="stack loose">
       <section className="card status-card">
-        <Steps done={draftStep(data)} />
+        <Steps done={stepsDone(data)} />
         <DrawCard data={data} />
       </section>
       <PeoplePicker data={data} members={members} />

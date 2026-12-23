@@ -1,13 +1,22 @@
 /**
- * Description:  Servers page listing the person's servers, where the owner adds one.
+ * Description:  Servers page. Shows what's going on in each server and what to do next, and lets
+ *               the owner add one.
  * Author:       Alex
- * Dependencies: next, server/pages.ts, domain/types.ts, components/ui.tsx
+ * Dependencies: next, server/pages.ts, domain/types.ts, domain/current.ts, domain/event.ts,
+ *               domain/progress.ts, domain/recap.ts, components/ui.tsx, components/avatar.tsx,
+ *               components/running-exchange.tsx
  * @packageDocumentation
  */
 import Link from 'next/link';
-import { pageContext } from '@/server/pages';
-import type { Group } from '@/domain/types';
-import { PageHeading, Empty, ServerName, plural } from '@/components/ui';
+import { pageContext, resource } from '@/server/pages';
+import type { ExchangeDetail, Group, GroupDetail } from '@/domain/types';
+import { runningIn } from '@/domain/current';
+import { today } from '@/domain/event';
+import { nextStep } from '@/domain/progress';
+import { yearOf } from '@/domain/recap';
+import { PageHeading, Empty, plural } from '@/components/ui';
+import { Avatar, ServerIcon } from '@/components/avatar';
+import { Dated, RunningExchange } from '@/components/running-exchange';
 /** What to say when "Add to Discord" or removing a server comes back without fully working. */
 const NOTICES: Record<string, string> = {
   canceled: 'No server was added.',
@@ -16,11 +25,8 @@ const NOTICES: Record<string, string> = {
   unavailable: 'Couldn’t reach Discord. Check DISCORD_BOT_TOKEN, then try again.',
   'still-there': 'The server is off this site, but the bot couldn’t leave it. Kick it in Discord.',
 };
-/** Writes how many exchanges a server has had on this site. */
-function exchangeCount(group: Group) {
-  const count = group.exchanges.filter((e) => !e.historical).length;
-  return count ? plural(count, 'exchange') : 'no exchanges yet';
-}
+/** How many people's pictures a card shows. */
+const FACES = 4;
 export default async function Servers({
   searchParams,
 }: {
@@ -36,47 +42,104 @@ export default async function Servers({
           {NOTICES[add]}
         </p>
       )}
-      <div className="grid-lead">
-        <section className="stack">
-          {ctx.groups.length ? (
-            <ul className="plain-list">
-              {ctx.groups.map((g) => (
-                <li key={g.id}>
-                  <Link className="row-link" href={`/servers/${g.id}`}>
-                    <ServerName
-                      server={g}
-                      meta={`${plural(g.member_count, 'member')}, ${exchangeCount(g)}`}
-                    />
-                    {g.admin && <span className="pill">Admin</span>}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty title="No servers yet">
-              {ctx.owner
-                ? 'Add your Discord server to start your first exchange.'
-                : 'Ask your server’s admin to add your Discord account.'}
-            </Empty>
-          )}
-        </section>
+      {!ctx.groups.length && (
+        <Empty title="No servers yet">
+          {ctx.owner
+            ? 'Add your Discord server to start your first exchange.'
+            : 'Ask your server’s admin to add your Discord account.'}
+        </Empty>
+      )}
+      <div className="server-cards">
+        {ctx.groups.map((group) => (
+          <ServerCard key={group.id} group={group} />
+        ))}
         {ctx.owner && (
-          <section className="card">
-            <h2 className="section-title">Add a Discord server</h2>
-            <p className="muted">
-              Pick a server on Discord, and you’ll come straight back here to add people. You need
-              permission to manage that server.
-            </p>
+          <section className="add-server">
+            <div>
+              <h2 className="section-title">Add a Discord server</h2>
+              <p className="muted">
+                Pick one on Discord, and you’ll come straight back here to add people. The bot asks
+                for no permissions. It only reads the member list and sends DMs.
+              </p>
+            </div>
             {/* a plain link, since this leaves the site and must not be loaded ahead of time */}
-            <a className="btn primary" href="/auth/bot">
+            <a className={`btn ${ctx.groups.length ? 'secondary' : 'primary'}`} href="/auth/bot">
               Add to Discord
             </a>
-            <p className="meta">
-              The bot asks for no permissions. It only reads the member list and sends DMs.
-            </p>
           </section>
         )}
       </div>
     </>
   );
+}
+/** Shows one server. Only its admins get the next step, everyone else just gets a link. */
+async function ServerCard({ group }: { group: Group }) {
+  const serverToday = today(new Date(), true);
+  const running = runningIn(group.exchanges, serverToday);
+  const [{ members }, main] = await Promise.all([
+    resource<GroupDetail>('group', { group_id: group.id }),
+    group.admin && running.length
+      ? resource<ExchangeDetail>('exchange', { exchange_id: running[0].id })
+      : null,
+  ]);
+  const page = `/servers/${group.id}`,
+    people = members.filter((m) => m.active),
+    next = main && nextStep(main, serverToday);
+  return (
+    <section className="card server-card" aria-label={group.name}>
+      <header>
+        <ServerIcon server={group} size="large" />
+        <div>
+          <h2>{group.name}</h2>
+          <p className="muted">
+            {plural(people.length, 'person', 'people')}
+            {running.length > 1 && `, ${running.length} exchanges going on`}
+          </p>
+        </div>
+        <span className="faces" aria-hidden="true">
+          {people.slice(0, FACES).map((m) => (
+            <Avatar key={m.id} person={m} />
+          ))}
+        </span>
+      </header>
+      {group.admin && (
+        <div className="server-now">
+          {main ? (
+            <RunningExchange data={main} serverToday={serverToday} />
+          ) : (
+            <Dated title="Nothing going on">
+              {people.length < 2 ? 'Add the people who might take part first.' : lastTime(group)}
+            </Dated>
+          )}
+        </div>
+      )}
+      <footer>
+        {group.admin &&
+          (next ? (
+            <Link className="btn primary" href={next.href}>
+              {next.label}
+            </Link>
+          ) : people.length < 2 ? (
+            <Link className="btn primary" href={`${page}?tab=people`}>
+              Add people
+            </Link>
+          ) : (
+            <Link className="btn primary" href={`${page}?tab=new`}>
+              Start an exchange
+            </Link>
+          ))}
+        <Link className="btn secondary" href={page}>
+          Open server
+        </Link>
+      </footer>
+    </section>
+  );
+}
+/** Writes when a server's last exchange was, going by the year. */
+function lastTime({ exchanges }: Group) {
+  const last = [...exchanges].sort((a, b) => b.sequence - a.sequence)[0];
+  const year = last && yearOf(last);
+  return !last
+    ? 'No exchanges yet.'
+    : `The last exchange was ${year ? `in ${year}` : `${last.name}`}.`;
 }

@@ -11,19 +11,27 @@ export type Current = { group: Group; exchange: Group['exchanges'][number] };
 /** Checks if an exchange is still going, so not a past year and not marked done. */
 export const isRunning = (e: Exchange) => !e.historical && e.status !== 'completed';
 /**
- * Gets the running exchanges the person is in. Ones with matches come first, then the soonest date.
- * An exchange goes last once its date is two days old, even if no admin has marked it done. The
- * extra day covers a party in the evening, when it's already tomorrow in UTC.
+ * Compares running exchanges. Ones with matches come first, then the soonest date. An exchange goes
+ * last once its date is two days old, even if no admin has marked it done. The extra day covers a
+ * party in the evening, when it's already tomorrow in UTC.
  */
-export function currentExchanges(groups: Group[], today: string): Current[] {
-  const rank = ({ exchange: e }: Current) =>
+function byUrgency(today: string) {
+  const rank = (e: Exchange) =>
     e.opens_on && daysBetween(e.opens_on, today) > 1 ? 2 : e.status === 'finalized' ? 0 : 1;
-  const date = ({ exchange: e }: Current) => e.opens_on ?? '9999';
+  const date = (e: Exchange) => e.opens_on ?? '9999';
+  return (a: Exchange, b: Exchange) => rank(a) - rank(b) || date(a).localeCompare(date(b));
+}
+/** Gets the running exchanges the person is in, the most urgent first. */
+export function currentExchanges(groups: Group[], today: string): Current[] {
+  const order = byUrgency(today);
   return groups
     .flatMap((group) => group.exchanges.map((exchange) => ({ group, exchange })))
     .filter(({ exchange }) => exchange.joined && isRunning(exchange))
-    .sort((a, b) => rank(a) - rank(b) || date(a).localeCompare(date(b)));
+    .sort((a, b) => order(a.exchange, b.exchange));
 }
+/** Gets a server's running exchanges in the same order, whether or not the person is in them. */
+export const runningIn = <E extends Exchange>(exchanges: E[], today: string) =>
+  exchanges.filter(isRunning).sort(byUrgency(today));
 /** Gets the exchanges the person was in that are marked done, newest first. */
 export function finishedExchanges(groups: Group[]) {
   const date = (e: Exchange) => e.opens_on ?? e.finalized_at ?? '';

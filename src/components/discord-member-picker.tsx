@@ -23,7 +23,7 @@ export function DiscordMemberPicker({ groupId, members }: { groupId: string; mem
     router = useRouter();
   const active = new Set(members.filter((m) => m.active).map((m) => m.discord_id));
   return (
-    <section className="card" aria-label="Add people from Discord">
+    <section className="card" id="add" aria-label="Add people from Discord">
       <div className="row between together">
         <h2 className="section-title">Add people from Discord</h2>
         <button

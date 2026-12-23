@@ -1,148 +1,71 @@
 /**
- * Description:  Admin tabs on a server page for exchanges, people and past years.
+ * Description:  Admin forms for a server: a new exchange, its people, and a past year.
  * Author:       Alex
- * Dependencies: react, next, domain/types.ts, components/ui.tsx, components/api.ts,
- *               components/feedback.tsx, components/confirm.tsx, components/avatar.tsx,
- *               components/delete.tsx, components/discord-member-picker.tsx,
+ * Dependencies: next, domain/types.ts, components/api.ts, components/feedback.tsx,
+ *               components/confirm.tsx, components/avatar.tsx, components/discord-member-picker.tsx,
  *               components/event-editor.tsx, components/exchange-settings.tsx,
  *               components/past-year-editor.tsx
  * @packageDocumentation
  */
 'use client';
-import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { GroupDetail, Member } from '@/domain/types';
-import { ExchangeList, Empty } from './ui';
 import { api, useAction, formValues } from './api';
 import { Feedback } from './feedback';
 import { ConfirmButton } from './confirm';
 import { Person } from './avatar';
-import { DeleteServer } from './delete';
 import { DiscordMemberPicker } from './discord-member-picker';
 import { EventFields, eventValues } from './event-editor';
 import { RepeatFields, SettingsFields, settingsValues } from './exchange-settings';
 import { PastYearEditor } from './past-year-editor';
-const TABS = [
-  { id: 'exchanges', label: 'Exchanges' },
-  { id: 'people', label: 'People' },
-  { id: 'history', label: 'History' },
-] as const;
-type Tab = (typeof TABS)[number]['id'];
-/** Shows a server's tabs for its admins, plus removing the server for the owner. */
-export function GroupAdmin({
-  data,
-  owner,
-  initialTab,
-}: {
-  data: GroupDetail;
-  owner: boolean;
-  initialTab?: string;
-}) {
-  const [tab, setTab] = useState<Tab>(TABS.find((t) => t.id === initialTab)?.id ?? 'exchanges');
-  return (
-    <>
-      <div className="subtabs" role="tablist" aria-label="Server sections">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            id={`tab-${t.id}`}
-            aria-selected={tab === t.id}
-            aria-controls={`panel-${t.id}`}
-            onClick={() => {
-              setTab(t.id);
-              // keep the tab in the address, so refreshing or sharing it opens the same one
-              const query = t.id === 'exchanges' ? '' : `?tab=${t.id}`;
-              window.history.replaceState(null, '', window.location.pathname + query);
-            }}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <div
-        role="tabpanel"
-        id={`panel-${tab}`}
-        aria-labelledby={`tab-${tab}`}
-        className="stack loose"
-      >
-        {tab === 'exchanges' && (
-          <>
-            <Exchanges data={data} />
-            {owner && <DeleteServer group={data.group} />}
-          </>
-        )}
-        {tab === 'people' && <People data={data} owner={owner} />}
-        {tab === 'history' && <History data={data} />}
-      </div>
-    </>
-  );
-}
-/** Lists the server's exchanges, or shows the form for a new one. */
-function Exchanges({ data }: { data: GroupDetail }) {
+/** Shows the form for a new exchange, which opens the exchange once it's created. */
+export function NewExchange({ groupId }: { groupId: string }) {
   const router = useRouter(),
-    save = useAction(),
-    [creating, setCreating] = useState(false);
-  const live = data.exchanges.filter((e) => !e.historical);
-  if (creating)
-    return (
-      <section className="card">
-        <h2 className="section-title">New exchange</h2>
-        <form
-          className="form"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const v = formValues(e.currentTarget);
-            const result = await save.run(
-              () =>
-                api<{ id: string }>('exchange_create', {
-                  group_id: data.group.id,
-                  ...settingsValues(v),
-                  ...eventValues(v),
-                }),
-              'Exchange created.',
-            );
-            if (result) {
-              router.push(`/exchanges/${result.id}/manage`);
-              router.refresh();
-            }
-          }}
-        >
-          <SettingsFields />
-          <EventFields />
-          <RepeatFields />
-          <div className="row">
-            <button disabled={save.busy} className="btn primary">
-              Create exchange
-            </button>
-            <button type="button" className="btn secondary" onClick={() => setCreating(false)}>
-              Cancel
-            </button>
-          </div>
-          <Feedback {...save} />
-        </form>
-      </section>
-    );
+    save = useAction();
   return (
-    <>
-      <div className="row between">
-        <h2 className="section-title">Exchanges</h2>
-        <button className="btn primary" onClick={() => setCreating(true)}>
-          New exchange
-        </button>
-      </div>
-      {live.length ? (
-        <ExchangeList exchanges={live} manage />
-      ) : (
-        <Empty title="No exchanges yet">Create one, pick who’s taking part, then draw names.</Empty>
-      )}
-    </>
+    <section className="card">
+      <form
+        className="form"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const v = formValues(e.currentTarget);
+          const result = await save.run(
+            () =>
+              api<{ id: string }>('exchange_create', {
+                group_id: groupId,
+                ...settingsValues(v),
+                ...eventValues(v),
+              }),
+            'Exchange created.',
+          );
+          if (result) {
+            // going back shouldn't show the form again
+            router.replace(`/exchanges/${result.id}/manage`);
+            router.refresh();
+          }
+        }}
+      >
+        <SettingsFields />
+        <EventFields />
+        <RepeatFields />
+        <div className="row">
+          <button disabled={save.busy} className="btn primary">
+            Create exchange
+          </button>
+          <Link className="btn secondary" href={`/servers/${groupId}`}>
+            Cancel
+          </Link>
+        </div>
+        <Feedback {...save} />
+      </form>
+    </section>
   );
 }
 /**
  * Lists the server's people and adds more from Discord. Only the owner can change who is an admin.
  */
-function People({ data, owner }: { data: GroupDetail; owner: boolean }) {
+export function People({ data, owner }: { data: GroupDetail; owner: boolean }) {
   const router = useRouter(),
     save = useAction();
   const current = data.members.filter((m) => m.active);
@@ -179,7 +102,7 @@ function People({ data, owner }: { data: GroupDetail; owner: boolean }) {
     <div className="grid-2">
       <section className="stack">
         <h2 className="section-title">
-          People <span className="meta">· {current.length}</span>
+          Who can take part <span className="meta">· {current.length}</span>
         </h2>
         <ul className="plain-list">
           {current.map((m) => (
@@ -288,40 +211,15 @@ function People({ data, owner }: { data: GroupDetail; owner: boolean }) {
     </div>
   );
 }
-/** Lists past years, or shows the form for adding one. */
-function History({ data }: { data: GroupDetail }) {
-  const [adding, setAdding] = useState(false);
-  const past = data.exchanges.filter((e) => e.historical);
-  if (adding)
-    return (
-      <>
-        <h2 className="section-title">Add a past year</h2>
-        <PastYearEditor
-          groupId={data.group.id}
-          members={data.members}
-          exchanges={data.exchanges}
-          onDone={() => setAdding(false)}
-        />
-      </>
-    );
+/** Shows the form for a past year, then goes back to the server. */
+export function NewPastYear({ data }: { data: GroupDetail }) {
+  const router = useRouter();
   return (
-    <>
-      <div className="row between">
-        <h2 className="section-title">Past years</h2>
-        <button className="btn primary" onClick={() => setAdding(true)}>
-          Add a past year
-        </button>
-      </div>
-      <p className="muted">
-        Past years help the draw avoid repeating matches. Partial years still count.
-      </p>
-      {past.length ? (
-        <ExchangeList exchanges={[...past].sort((a, b) => b.sequence - a.sequence)} manage />
-      ) : (
-        <Empty title="No past years yet">
-          Add the years your group did before using this site.
-        </Empty>
-      )}
-    </>
+    <PastYearEditor
+      groupId={data.group.id}
+      members={data.members}
+      exchanges={data.exchanges}
+      onDone={() => router.replace(`/servers/${data.group.id}`)}
+    />
   );
 }

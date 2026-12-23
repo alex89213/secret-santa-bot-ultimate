@@ -2,22 +2,26 @@
  * Description:  Shared page pieces: headings, status pills, exchange lists, wishlists and text
  *               helpers.
  * Author:       Alex
- * Dependencies: next, domain/types.ts, domain/money.ts, components/avatar.tsx
+ * Dependencies: next, domain/types.ts, domain/money.ts, components/avatar.tsx, components/decor.tsx
  * @packageDocumentation
  */
 import Link from 'next/link';
 import type { Exchange, ExchangeDetail, ServerFace } from '@/domain/types';
 import { formatMoney } from '@/domain/money';
 import { ServerIcon } from './avatar';
+import { TreeArt } from './decor';
 /** Shows a page's title, with an optional path above it and details below. */
 export function PageHeading({
   title,
+  icon,
   crumbs,
   meta,
   aside,
   children,
 }: {
   title: string;
+  /** Sits before the title and the details under it. */
+  icon?: React.ReactNode;
   /** The pages above this one, outermost first. */
   crumbs?: { href: string; label: string }[];
   meta?: React.ReactNode;
@@ -25,6 +29,15 @@ export function PageHeading({
   aside?: React.ReactNode;
   children?: React.ReactNode;
 }) {
+  const text = (
+    <>
+      <div className="row">
+        <h1>{title}</h1>
+        {children}
+      </div>
+      {meta && <p className="meta">{meta}</p>}
+    </>
+  );
   const head = (
     <header className="page-head">
       {crumbs && (
@@ -36,11 +49,14 @@ export function PageHeading({
           ))}
         </nav>
       )}
-      <div className="row">
-        <h1>{title}</h1>
-        {children}
-      </div>
-      {meta && <p className="meta">{meta}</p>}
+      {icon ? (
+        <div className="titled">
+          {icon}
+          <div>{text}</div>
+        </div>
+      ) : (
+        text
+      )}
     </header>
   );
   if (!aside) return head;
@@ -66,6 +82,10 @@ export function ServerName({ server, meta }: { server: ServerFace; meta: string 
       </span>
     </span>
   );
+}
+/** Shows an exchange's year in a circle, or a tree when it isn't known. */
+export function YearBadge({ year }: { year: string | null }) {
+  return <span className="year">{year ?? <TreeArt />}</span>;
 }
 /** Gets the status label and color for an exchange or past year. */
 function statusLabel(e: Exchange): { label: string; tone: string } {
