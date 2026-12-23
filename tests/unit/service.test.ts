@@ -19,7 +19,6 @@ const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   sendQuestion: vi.fn(),
   tellSanta: vi.fn(),
-  enableAnswerButton: vi.fn(),
   application: vi.fn(),
 }));
 vi.mock('@/server/supabase', () => ({
@@ -45,7 +44,6 @@ vi.mock('@/server/notifications', () => ({
 vi.mock('@/server/questions', () => ({
   sendQuestion: mocks.sendQuestion,
   tellSanta: mocks.tellSanta,
-  enableAnswerButton: mocks.enableAnswerButton,
 }));
 vi.mock('@/server/discord', async (original) => ({
   ...(await original<typeof import('@/server/discord')>()),
@@ -392,12 +390,4 @@ it('never sends the browser who asked a question or who it went to', async () =>
     }),
   ).toEqual({ answered: true });
   expect(mocks.tellSanta).toHaveBeenCalledOnce();
-});
-it('lets only the owner turn on the Answer button', async () => {
-  const command = { operation: 'discord_answers_enable', payload: {} } as const;
-  mocks.operation.mockRejectedValueOnce(new Error('Instance owner access required'));
-  await expect(execute(user, command)).rejects.toThrow('owner');
-  expect(mocks.enableAnswerButton).not.toHaveBeenCalled();
-  await execute(user, command);
-  expect(mocks.enableAnswerButton).toHaveBeenCalledOnce();
 });

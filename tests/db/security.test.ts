@@ -1161,13 +1161,8 @@ describe('database authorization and transactions', () => {
       cmd(stranger, 'question_answer', { question_id: id, answer: 'Mine' }),
     ).rejects.toThrow('open anymore');
     // the same answer arriving twice should only count once
-    const discord = (did: string) =>
-      db.query('select public.ssbu_discord_answer($1,$2,$3) r', [did, id, 'Medium']);
-    await expect(discord(dids[users.indexOf(stranger)])).rejects.toThrow('open anymore');
-    const results = await Promise.allSettled([
-      discord(dids[at(recipient)]),
-      cmd(receiver, 'question_answer', { question_id: id, answer: 'Medium' }),
-    ]);
+    const answer = () => cmd(receiver, 'question_answer', { question_id: id, answer: 'Medium' });
+    const results = await Promise.allSettled([answer(), answer()]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect((await seen(santa)).questions).toMatchObject([{ answer: 'Medium' }]);
     expect(await cmd(receiver, 'questions')).toEqual([]);

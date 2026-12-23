@@ -43,7 +43,7 @@ export function reminderText(exchange: { name: string }, origin: string) {
   ].join('\n');
 }
 /** Removes characters that would format, mention or hide a link in what someone typed. */
-export function dmQuote(text: string) {
+function dmQuote(text: string) {
   return `“${text
     .replace(/[*`|<>[\]\\]/g, '')
     .replace(/\s+/g, ' ')
@@ -56,19 +56,7 @@ export function questionText({ exchange, question }: Titled & { question: string
     `🎁 **${dmTitle(exchange.name)}**`,
     'Your Secret Santa has a question:',
     dmQuote(question),
-    "Use a button below, since the bot can't read replies. You won't see who asked.",
-  ].join('\n');
-}
-/** Writes what replaces the question's DM once it's answered in Discord. */
-export function answeredText({
-  exchange,
-  question,
-  answer,
-}: Titled & { question: string; answer: string }) {
-  return [
-    `🎁 **${dmTitle(exchange.name)}**`,
-    `Your Secret Santa asked ${dmQuote(question)}`,
-    `You answered ${dmQuote(answer)}`,
+    "Answer on the site, since the bot can't read replies. You won't see who asked.",
   ].join('\n');
 }
 /** Writes the DM that tells a giver their question was answered. */

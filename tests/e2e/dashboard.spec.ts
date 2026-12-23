@@ -548,10 +548,7 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await page.getByRole('button', { name: 'Ask a question' }).click();
   await page.getByRole('button', { name: `Ask ${recipient.display_name} secretly` }).click();
   await expect(page.getByText('Waiting for an answer')).toBeVisible();
-  await pool.query('select public.ssbu_discord_answer($1,id,$2) from public.ssbu_questions', [
-    recipient.discord_id,
-    'Size nine',
-  ]);
+  await pool.query('update public.ssbu_questions set answer=$1, answered_at=now()', ['Size nine']);
   await page.reload();
   await expect(letter.getByText('Size nine')).toBeVisible();
   // a question for this person should be answerable from the wishlist page

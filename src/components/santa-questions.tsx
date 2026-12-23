@@ -45,7 +45,7 @@ function Question({ question: q, onSent }: { question: SantaQuestion; onSent: ()
           '',
         );
         if (saved) onSent();
-        // also after an error, since the question may have been answered in Discord already
+        // also after an error, since the question may have been answered in another tab already
         router.refresh();
       }}
     >

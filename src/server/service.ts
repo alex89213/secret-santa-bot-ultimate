@@ -16,13 +16,7 @@ import { inspectChain } from '@/domain/privacy';
 import type { Exchange, GroupDetail, DeliveryProgress } from '@/domain/types';
 import { DiscordRest, DiscordError, memberName, memberAvatar, waitOutLimits } from './discord';
 import { processDeliveries, reminderText } from './notifications';
-import {
-  enableAnswerButton,
-  sendQuestion,
-  tellSanta,
-  type NewQuestion,
-  type SavedAnswer,
-} from './questions';
+import { sendQuestion, tellSanta, type NewQuestion, type SavedAnswer } from './questions';
 import { snowflake, type Command, type Input, type Operation } from './validation';
 /** Compares two secrets in constant time, so the time taken says nothing about how much matched. */
 export function matchesSecret(input: string, expected: string) {
@@ -204,10 +198,6 @@ const handlers: Handlers = {
     await tellSanta(saved);
     // `saved` names the giver, so none of it goes back to the browser
     return { answered: true };
-  },
-  async discord_answers_enable(user) {
-    await operation('owner_check', user.id);
-    return enableAnswerButton();
   },
   notifications_status: (user, payload) => deliveryProgress(user, payload.exchange_id),
   wishlist_status: forward('wishlist_status'),

@@ -102,7 +102,6 @@ export const inputs = {
   }),
   question_ask: z.object({ exchange_id, question: name.max(200) }),
   question_answer: z.object({ question_id: uuid, answer: name.max(500) }),
-  discord_answers_enable: z.object({}),
   wishlist: z.object({}),
   wishlist_save: wishlistInput,
   wishlist_delete: z.object({ id: uuid }),
