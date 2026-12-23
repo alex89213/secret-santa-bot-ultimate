@@ -261,8 +261,9 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await page.getByLabel('Name', { exact: true }).fill('Winter Exchange 2026');
   await page.getByLabel('Budget amount').fill('35');
   await page.getByRole('button', { name: 'Create exchange' }).click();
-  await expect(page).toHaveURL(/\/exchanges\//);
-  exchangeId = page.url().split('/').pop()!;
+  // the first run compiles this page, which can take a while
+  await expect(page).toHaveURL(/\/manage$/, { timeout: 30000 });
+  exchangeId = page.url().split('/').at(-2)!;
   for (const name of ['Alex Winter', 'Sam Evergreen', 'Jordan Frost', 'Taylor Snow'])
     await page.getByRole('checkbox', { name, exact: true }).check();
   await page.getByRole('button', { name: 'Save people' }).click();
@@ -305,9 +306,28 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await expect(page.getByRole('button', { name: 'Show my match' })).toBeVisible();
   await page.getByRole('button', { name: 'Lock in matches' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Lock in', exact: true }).click();
-  // the match should stay face down until the tag is turned over
+  // the admin page should never carry the admin's own match, not even in its source
+  await expect(page.getByRole('link', { name: 'Open your own match' })).toBeVisible();
+  const own = (
+    await pool.query(
+      'select a.recipient, r.display_name from public.ssbu_assignments a join public.ssbu_group_members g on g.id=a.giver join public.ssbu_group_members r on r.id=a.recipient where a.exchange_id=$1 and g.discord_id=$2',
+      [exchangeId, discordId],
+    )
+  ).rows[0];
+  const source = await (await page.request.get(`/exchanges/${exchangeId}/manage`)).text();
+  expect(source).toContain('Your own match');
+  expect(source).not.toContain('wishlist\\":[');
+  expect(source).toContain('recipient\\":null');
+  // the address in match DMs should open the match, face down until the tag is turned over
+  await page.goto(`/exchanges/${exchangeId}`);
+  await expect(page.getByRole('heading', { name: 'Exchange settings' })).toHaveCount(0);
   await page.getByRole('button', { name: /^Your match is in/ }).click();
-  await expect(page.getByRole('button', { name: /^You’re giving to/ })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: `You’re giving to ${own.display_name}` }),
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'Manage', exact: true }).last().click();
+  await expect(page).toHaveURL(/\/manage$/);
+  await page.getByRole('button', { name: 'Check matches' }).click();
   expect(deliveryBatches).toBe(0);
   await page.getByRole('button', { name: 'Show my match' }).click();
   await expect.poll(() => chainResponses.length).toBe(3);
@@ -317,17 +337,18 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await page.getByRole('button', { name: 'Send everyone their match' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.getByText(/^Sending… \d+ of 4 sent\.$/)).toBeVisible();
-  const sentRows = page.locator('.delivery-list > div', { hasText: /Sent$/ });
+  const sentRows = page.locator('.people-table tbody tr', { hasText: /Sent$/ });
   for (let batch = 2; batch <= 4; batch++) {
     await page.clock.runFor(1200);
     await expect.poll(() => deliveryBatches).toBe(batch);
     await expect(sentRows).toHaveCount(batch);
   }
-  await expect(page.getByText('All 4 sent.', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('All 4 sent. Next up is opening gifts.', { exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send everyone their match' })).toHaveCount(0);
   // nobody has a wishlist yet, so the admin should be able to remind all four
-  await expect(page.getByText('Nobody has added anything yet.')).toBeVisible();
-  await page.getByRole('button', { name: 'Remind them on Discord' }).click();
+  await page.getByRole('button', { name: 'Remind 4 about wishlists' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Send reminders' }).click();
   await expect(page.getByText('Sent 4 reminders.')).toBeVisible();
   expect(reminders).toBe(1);
@@ -428,7 +449,10 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await expect(page.getByText('Partial', { exact: true })).toBeVisible();
   // the wishlist should be numbered and reorderable, with no priority labels
   await page.getByRole('link', { name: 'Wishlist', exact: true }).click();
-  await page.getByRole('button', { name: 'Add a wish' }).click();
+  await expect(page).toHaveURL(/\/wishlist$/);
+  await page.getByLabel('What would you love?').fill('Scarf');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit Scarf' }).click();
   await page.getByLabel('What is it?').fill('Cozy wool scarf');
   await page.getByLabel(/Details/).fill('Forest green, if you find one.');
   await page.getByLabel(/Rough price/).fill('25');
@@ -438,20 +462,55 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await page.getByLabel('What is it?').fill('Cozy forest-green scarf');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Cozy forest-green scarf', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Add a wish' }).click();
-  await page.getByLabel('What is it?').fill('Board game');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.getByRole('button', { name: 'Move Board game up' }).click();
-  await expect(page.locator('.wish .title').first()).toHaveText('Board game');
+  await page.getByLabel('What else?').fill('Board game');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByLabel('What else?').fill('Socks');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  const wishes = page.locator('.letter-wishes .title');
+  await expect(wishes).toHaveText(['Cozy forest-green scarf', 'Board game', 'Socks']);
+  // the arrow keys should keep moving the same wish
+  await page.getByRole('button', { name: /^Move Cozy forest-green scarf/ }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(wishes).toHaveText(['Board game', 'Cozy forest-green scarf', 'Socks']);
+  await expect(page.getByRole('button', { name: /^Move Cozy forest-green scarf/ })).toBeFocused();
+  // dragging the dots should do the same, and the order should be saved
+  const from = (await page.getByRole('button', { name: /^Move Socks/ }).boundingBox())!;
+  const to = (await page.getByRole('button', { name: /^Move Board game/ }).boundingBox())!;
+  await page.mouse.move(from.x + 20, from.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 20, to.y, { steps: 12 });
+  await page.mouse.up();
+  await expect(wishes).toHaveText(['Socks', 'Board game', 'Cozy forest-green scarf']);
+  await expect
+    .poll(async () =>
+      (
+        await pool.query(
+          'select title from public.ssbu_wishlist_items where discord_id=$1 order by position',
+          [discordId],
+        )
+      ).rows.map((r) => r.title),
+    )
+    .toEqual(['Socks', 'Board game', 'Cozy forest-green scarf']);
+  // removing a wish should ask first
+  await page.getByRole('button', { name: 'Edit Socks' }).click();
+  await page.getByRole('button', { name: 'Remove this wish' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(wishes).toHaveText(['Board game', 'Cozy forest-green scarf']);
   await expect(page.getByText(/Top wish|Nice to have|Would love/)).toHaveCount(0);
   // home should show the whole exchange, with the date the admin sets
-  await page.goto(`/exchanges/${exchangeId}`);
+  await page.goto(`/exchanges/${exchangeId}/manage`);
   await page.getByRole('button', { name: 'Add a date' }).click();
   await page.getByLabel('Date', { exact: true }).fill('2030-12-25');
   await page.getByLabel('Time', { exact: true }).fill('18:00');
   await page.getByLabel(/Where/).fill('The cabin');
   await page.getByRole('button', { name: 'Save date and place' }).click();
   await expect(page.getByText('Wednesday, December 25 at 6 PM, The cabin').first()).toBeVisible();
+  // changing the budget should be possible after matches are locked in, but not the repeat rule
+  await page.getByRole('button', { name: 'Open settings' }).click();
+  await expect(page.getByText('Repeat rule')).toHaveCount(0);
+  await page.getByLabel('Budget amount').fill('45');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByText(/^\$45 budget/)).toBeVisible();
   await page.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole('heading', { name: 'Winter Exchange 2026' })).toBeVisible();
@@ -522,12 +581,30 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await expect(letter.getByText('Wish 10', { exact: true })).toBeVisible();
   expect(await noSideScroll(page)).toBe(true);
   await page.getByRole('link', { name: 'Wishlist', exact: true }).click();
-  await page.getByRole('button', { name: 'Add a wish' }).click();
+  await page.getByRole('button', { name: 'Edit Board game' }).click();
   await expect(page.getByLabel('What is it?')).toBeVisible();
   expect(await noSideScroll(page)).toBe(true);
   await page.screenshot({ path: 'output/playwright/wishlist-mobile.png', fullPage: true });
-  // deleting should require the exact name
+  // someone who isn't an admin should see their match, but no Manage tab or admin page
+  const setRole = (role: string) =>
+    pool.query('update public.ssbu_group_members set role=$1 where group_id=$2 and discord_id=$3', [
+      role,
+      groupId,
+      discordId,
+    ]);
+  await pool.query('delete from public.ssbu_instance_roles where user_id=$1', [uid]);
+  await setRole('member');
+  await page.goto(`/exchanges/${exchangeId}/manage`);
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
   await page.goto(`/exchanges/${exchangeId}`);
+  await expect(page.getByRole('button', { name: /^You’re giving to/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Wishlist', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Manage', exact: true })).toHaveCount(0);
+  await pool.query('select public.ssbu_claim_owner($1)', [uid]);
+  await setRole('admin');
+  // deleting should require the exact name
+  await page.goto(`/exchanges/${exchangeId}/manage`);
+  await page.getByRole('button', { name: 'Open settings' }).click();
   await page.getByRole('button', { name: 'Delete exchange', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();

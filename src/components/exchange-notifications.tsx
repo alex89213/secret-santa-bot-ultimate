@@ -1,9 +1,9 @@
 /**
- * Description:  "Send matches" card. Queues one DM per person and keeps sending batches while the
- *               page is open.
+ * Description:  Sending matches. Queues one DM per person and keeps sending batches while the page
+ *               is open.
  * Author:       Alex
  * Dependencies: react, domain/types.ts, components/api.ts, components/feedback.tsx,
- *               components/confirm.tsx, components/avatar.tsx
+ *               components/confirm.tsx
  * @packageDocumentation
  */
 'use client';
@@ -12,7 +12,6 @@ import type { ExchangeDetail, DeliveryProgress, Delivery } from '@/domain/types'
 import { api, useAction } from './api';
 import { Feedback } from './feedback';
 import { ConfirmButton } from './confirm';
-import { Person } from './avatar';
 /** Counts the page's saved deliveries by status, before the first live update. */
 function progress(data: ExchangeDetail): DeliveryProgress {
   const count = (s: Delivery['status']) => data.deliveries.filter((d) => d.status === s).length;
@@ -26,20 +25,8 @@ function progress(data: ExchangeDetail): DeliveryProgress {
     next_attempt_at: null,
   };
 }
-const STATUS: Record<Delivery['status'], string> = {
-  pending: 'Waiting',
-  sending: 'Sending',
-  sent: 'Sent',
-  failed: 'Not sent',
-};
-const REASON: Record<string, string> = {
-  uncertain_delivery: 'might have been sent',
-  dm_forbidden: 'DMs closed',
-  rate_limited: 'Discord asked us to wait',
-  discord_unavailable: 'Discord unavailable',
-};
-/** Shows the "Send matches" card and keeps sending batches while the page is open. */
-export function ExchangeNotifications({ data }: { data: ExchangeDetail }) {
+/** Tracks an exchange's DMs, and keeps sending batches while the page is open. */
+export function useSending(data: ExchangeDetail) {
   const [status, setStatus] = useState(() => progress(data)),
     [running, setRunning] = useState(false),
     [error, setError] = useState('');
@@ -97,29 +84,58 @@ export function ExchangeNotifications({ data }: { data: ExchangeDetail }) {
     }, '');
     if (result) apply(result);
   }
-  const complete = status.total > 0 && status.sent === status.total;
-  const busy = action.busy || running;
+  return {
+    status,
+    send,
+    busy: action.busy || running,
+    waiting: running && Boolean(status.next_attempt_at),
+    complete: status.total > 0 && status.sent === status.total,
+    error: error || action.error,
+  };
+}
+/** Shows how sending is going, with the buttons to send, resume and try again. */
+export function SendMatches({
+  data,
+  sending,
+  children,
+}: {
+  data: ExchangeDetail;
+  sending: ReturnType<typeof useSending>;
+  /** Sits next to the buttons. */
+  children?: React.ReactNode;
+}) {
+  const { status, send, busy, waiting, complete, error } = sending;
+  const total = status.total || data.participants.length;
   const retryable = status.deliveries.some((d) => d.status === 'failed' && d.attempts < 10);
   const uncertain = status.deliveries.some((d) => d.error_code === 'uncertain_delivery');
-  const person = (id: string) =>
-    data.participants.find((p) => p.id === id) ?? { display_name: 'Someone', avatar: null };
   return (
-    <section className="card" aria-label="Send matches">
-      <h2 className="card-title">Send matches</h2>
-      <p className="muted">
-        Each person gets a Discord DM with their match and a link to the site.
-      </p>
-      <p role="status" className="meta">
-        {complete
-          ? `All ${status.total} sent.`
-          : busy
-            ? `Sending… ${status.sent} of ${status.total || data.participants.length} sent.`
+    <>
+      <div>
+        <h2 className="section-title">
+          {complete
+            ? 'Everyone has their match'
             : status.total
-              ? `${status.sent} of ${status.total} sent.`
-              : 'Nothing sent yet.'}
-      </p>
-      {running && status.next_attempt_at && (
-        <p className="meta">Discord asked us to wait. Sending continues automatically.</p>
+              ? `${status.sent} of ${total} people have their match`
+              : 'Matches are locked in'}
+        </h2>
+        <p role="status" className="muted">
+          {complete
+            ? `All ${total} sent. Next up is opening gifts.`
+            : busy
+              ? `Sending… ${status.sent} of ${total} sent.`
+              : status.total
+                ? 'Progress is saved, so you can leave and come back. Sending never changes the matches.'
+                : 'Next, send each person a Discord DM with their match and a link to the site.'}
+        </p>
+        {waiting && (
+          <p className="meta">Discord asked us to wait. Sending continues automatically.</p>
+        )}
+      </div>
+      {status.failed > 0 && (
+        <p className="notice">
+          Some DMs didn’t go through. People with DMs closed need to allow messages from server
+          members in Discord, then you can try again.
+        </p>
       )}
       <div className="row">
         {!complete && (
@@ -163,32 +179,9 @@ export function ExchangeNotifications({ data }: { data: ExchangeDetail }) {
             onConfirm={() => send(true)}
           />
         )}
+        {children}
       </div>
-      {status.failed > 0 && (
-        <p className="notice">
-          Some DMs didn’t go through. People with DMs closed need to allow messages from server
-          members in Discord, then you can try again.
-        </p>
-      )}
-      {status.deliveries.length > 0 && (
-        <div className="delivery-list">
-          {status.deliveries.map((d) => (
-            <div key={d.id}>
-              <Person person={person(d.giver)} />
-              <span key={d.status} className={`meta status-${d.status}`}>
-                {STATUS[d.status]}
-                {d.error_code
-                  ? ` · ${REASON[d.error_code] ?? d.error_code.replaceAll('_', ' ')}`
-                  : ''}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-      <p className="meta">
-        Progress is saved, so you can leave and come back. Sending never changes the matches.
-      </p>
-      <Feedback error={error || action.error} />
-    </section>
+      <Feedback error={error} />
+    </>
   );
 }

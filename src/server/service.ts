@@ -92,6 +92,7 @@ const handlers: Handlers = {
   exchange: forward('exchange'),
   past_member_add: forward('past_member_add'),
   exchange_create: forward('exchange_create'),
+  exchange_settings: forward('exchange_settings'),
   exchange_event: forward('exchange_event'),
   gift_plan_save: forward('gift_plan_save'),
   participants_set: forward('participants_set'),

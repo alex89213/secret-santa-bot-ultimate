@@ -1,11 +1,12 @@
 /**
- * Description:  Admin tools on an exchange page: progress steps, picking people, drawing names,
- *               locking in, checking matches and sending them.
+ * Description:  Admin tools for an exchange: progress steps, picking people, drawing names, locking
+ *               in, checking matches, sending them and getting ready for the day.
  * Author:       Alex
  * Dependencies: react, next, domain/types.ts, components/api.ts, components/feedback.tsx,
  *               components/confirm.tsx, components/delete.tsx, components/chain-inspector.tsx,
  *               components/event-editor.tsx, components/exchange-notifications.tsx,
- *               components/past-year-editor.tsx, components/wishlist-reminder.tsx,
+ *               components/exchange-settings.tsx, components/past-year-editor.tsx,
+ *               components/people-table.tsx, components/wishlist-reminder.tsx,
  *               components/avatar.tsx, components/hat-draw.tsx, components/motion.ts,
  *               domain/draw.ts
  * @packageDocumentation
@@ -25,89 +26,163 @@ import { HatDraw } from './hat-draw';
 import { sleep } from './motion';
 import { ChainInspector } from './chain-inspector';
 import { EventEditor } from './event-editor';
-import { ExchangeNotifications } from './exchange-notifications';
+import { SendMatches, useSending } from './exchange-notifications';
+import { ExchangeSettings } from './exchange-settings';
 import { PastYearEditor } from './past-year-editor';
+import { PeopleTable } from './people-table';
 import { WishlistReminder } from './wishlist-reminder';
-const STEPS = ['Pick people', 'Draw names', 'Lock in matches', 'Send matches'];
+const STEPS = ['People', 'Draw', 'Lock in', 'Send', 'Party'];
 const repeatText = (n: number) => (n === 1 ? '1 match repeats' : `${n} matches repeat`);
-/** Gets how many of the steps are finished, which is also the index of the current one. */
-function currentStep(data: ExchangeDetail) {
-  const { exchange: e } = data;
-  if (e.status !== 'draft') {
-    const sent = data.deliveries.length > 0 && data.deliveries.every((d) => d.status === 'sent');
-    return sent ? 4 : 3;
-  }
-  if (data.candidate_available) return 2;
-  return data.participants.length >= 2 ? 1 : 0;
+/** Gets how many steps are finished before names are locked in. */
+const draftStep = (data: ExchangeDetail) =>
+  data.candidate_available ? 2 : data.participants.length >= 2 ? 1 : 0;
+/** Shows how far along an exchange is, given how many steps are finished. */
+function Steps({ done }: { done: number }) {
+  return (
+    <ol className="steps" aria-label="Progress">
+      {STEPS.map((label, i) => (
+        <li
+          key={label}
+          className={i < done ? 'done' : i === done ? 'now' : undefined}
+          aria-current={i === done ? 'step' : undefined}
+        >
+          <span>{label}</span>
+        </li>
+      ))}
+    </ol>
+  );
 }
 /**
- * Shows everything an admin can do with an exchange, or the past year tools for a past year. Admins
- * get a summary of the draw here, never the matches.
+ * Shows everything an admin can do with an exchange, or the past year tools for a past year. The
+ * admin's own match stays off this page, so it's safe to open around others.
  */
 export function ExchangeAdmin({
   data,
   members,
   exchanges,
   wishlists,
+  hasMatch,
 }: {
+  /** The exchange without the admin's own match. */
   data: ExchangeDetail;
   members: Member[];
   exchanges: Exchange[];
   /** Wishlist status for a running exchange, or null once it's done. */
-  wishlists?: WishlistStatus | null;
+  wishlists: WishlistStatus | null;
+  /** True when the admin has a match of their own to link to. */
+  hasMatch: boolean;
 }) {
   const { exchange: e } = data;
   if (e.historical) return <PastYearAdmin data={data} members={members} exchanges={exchanges} />;
-  const step = currentStep(data);
-  const matched = ['finalized', 'completed'].includes(e.status);
-  const drawVersion = [e.status, e.revision, data.validation?.created_at ?? ''].join(':');
   return (
-    <section className="stack loose" aria-label="Exchange administration">
-      <ol className="steps" aria-label="Progress">
-        {STEPS.map((label, i) => (
-          <li key={label} className={i < step ? 'done' : i === step ? 'now' : undefined}>
-            <span>{label}</span>
-          </li>
-        ))}
-      </ol>
+    <div className="grid-lead" role="region" aria-label="Exchange administration">
       {e.status === 'draft' ? (
-        <div className="grid-lead">
-          <DrawCard data={data} />
-          <PeoplePicker data={data} members={members} />
-        </div>
+        <Drawing data={data} members={members} />
       ) : (
-        <div className="grid-2">
-          <div className="stack loose">
-            <ChainInspector key={drawVersion} data={data} />
-            {wishlists && <WishlistReminder exchangeId={e.id} status={wishlists} />}
-          </div>
-          {matched && <ExchangeNotifications key={e.id} data={data} />}
-        </div>
+        <Matched key={e.id} data={data} wishlists={wishlists} />
       )}
-      {e.status === 'draft' && data.candidate_available && (
-        <ChainInspector key={drawVersion} data={data} />
+      <div className="stack loose">
+        {e.status !== 'completed' && (
+          <section className="card tools">
+            <h2 className="section-title">On the day</h2>
+            {e.status === 'finalized' && (
+              <div className="tool-row">
+                <span>
+                  <b>Party page</b>
+                  <span className="muted">
+                    Put it on a big screen to pick who opens next and reveal who gave it.
+                  </span>
+                </span>
+                <Link
+                  className="btn secondary"
+                  href={`/party/${e.id}`}
+                  aria-label="Open the party page"
+                >
+                  Open
+                </Link>
+              </div>
+            )}
+            <EventEditor exchange={e} />
+            <FinishUp exchange={e} />
+          </section>
+        )}
+        {e.status === 'draft' && wishlists && wishlists.people.length > 0 && (
+          <WishlistReminder exchangeId={e.id} status={wishlists} />
+        )}
+        <ExchangeSettings exchange={e} />
+        {hasMatch && (
+          <section className="card tools" aria-label="Your own match">
+            <div className="tool-row">
+              <span>
+                <b>Your own match</b>
+                <span className="muted">
+                  Kept off this page, so it’s safe to open around others.
+                </span>
+              </span>
+              <Link
+                className="btn secondary"
+                href={`/exchanges/${e.id}`}
+                aria-label="Open your own match"
+              >
+                Open
+              </Link>
+            </div>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}
+/** Shows picking people and drawing names. */
+function Drawing({ data, members }: { data: ExchangeDetail; members: Member[] }) {
+  return (
+    <div className="stack loose">
+      <section className="card status-card">
+        <Steps done={draftStep(data)} />
+        <DrawCard data={data} />
+      </section>
+      <PeoplePicker data={data} members={members} />
+      {data.candidate_available && (
+        // start over with nothing shown when there's a new draw
+        <ChainInspector
+          key={`${data.exchange.revision}:${data.validation?.created_at}`}
+          data={data}
+        />
       )}
-      {e.status === 'draft' && wishlists && (
-        <WishlistReminder exchangeId={e.id} status={wishlists} />
-      )}
-      {matched && (
-        <div className="party-invite">
-          <div>
-            <h2 className="section-title">Opening gifts together?</h2>
-            <p className="meta">
-              Put the party page on a big screen. It picks who opens next, then reveals who the gift
-              is from.
-            </p>
-          </div>
-          <Link className="btn primary" href={`/party/${e.id}`}>
-            Open the party page
-          </Link>
-        </div>
-      )}
-      {e.status !== 'completed' && <EventEditor exchange={e} />}
-      <Lifecycle exchange={e} />
-      <DeleteExchange exchange={e} />
-    </section>
+    </div>
+  );
+}
+/** Shows sending matches, and how each person is doing. */
+function Matched({ data, wishlists }: { data: ExchangeDetail; wishlists: WishlistStatus | null }) {
+  const sending = useSending(data),
+    [checking, setChecking] = useState(false);
+  const finished = data.exchange.status === 'completed';
+  const check = !checking && (
+    <button type="button" className="btn secondary" onClick={() => setChecking(true)}>
+      Check matches
+    </button>
+  );
+  return (
+    <div className="stack loose">
+      <section className="card status-card" aria-label="Progress">
+        <Steps done={finished ? 5 : sending.complete ? 4 : 3} />
+        {finished ? (
+          <>
+            <div>
+              <h2 className="section-title">All done</h2>
+              <p className="muted">These matches count when the next draw avoids repeats.</p>
+            </div>
+            {check && <div className="row">{check}</div>}
+          </>
+        ) : (
+          <SendMatches data={data} sending={sending}>
+            {check}
+          </SendMatches>
+        )}
+      </section>
+      {checking && <ChainInspector data={data} />}
+      <PeopleTable data={data} deliveries={sending.status.deliveries} wishlists={wishlists} />
+    </div>
   );
 }
 /**
@@ -127,10 +202,8 @@ function DrawCard({ data }: { data: ExchangeDetail }) {
     refresh(() => router.refresh());
   };
   return (
-    <section className="card">
-      <div className="row between">
-        <h2 className="card-title">{data.candidate_available ? 'Draw ready' : 'Draw names'}</h2>
-      </div>
+    <>
+      <h2 className="section-title">{data.candidate_available ? 'Draw ready' : 'Draw names'}</h2>
       {drawing ? (
         <HatDraw people={data.participants} />
       ) : data.candidate_available && report ? (
@@ -210,7 +283,7 @@ function DrawCard({ data }: { data: ExchangeDetail }) {
         </button>
       </div>
       <Feedback {...action} />
-    </section>
+    </>
   );
 }
 /** Picks who takes part. Saving a different group clears the current draw. */
@@ -222,7 +295,7 @@ function PeoplePicker({ data, members }: { data: ExchangeDetail; members: Member
   const eligible = members.filter((m) => m.active);
   const changed = selected.length !== saved.length || selected.some((id) => !saved.includes(id));
   return (
-    <section className="stack">
+    <section className="card">
       <div className="row between">
         <h2 className="section-title">
           People <span className="meta">· {selected.length}</span>
@@ -280,28 +353,34 @@ function PeoplePicker({ data, members }: { data: ExchangeDetail; members: Member
   );
 }
 /** Marks an exchange as done, once its matches are locked in. */
-function Lifecycle({ exchange: e }: { exchange: Exchange }) {
+function FinishUp({ exchange: e }: { exchange: Exchange }) {
   const router = useRouter(),
     action = useAction();
   if (e.status !== 'finalized') return null;
   return (
-    <div className="row">
-      <ConfirmButton
-        label="Mark as done"
-        title="Mark this exchange as done?"
-        body={<p>Use this once the gifts have been exchanged. Matches stay visible.</p>}
-        confirmLabel="Mark as done"
-        disabled={action.busy}
-        onConfirm={async () => {
-          await action.run(
-            () => api('exchange_status', { exchange_id: e.id, status: 'completed' }),
-            'Marked as done.',
-          );
-          router.refresh();
-        }}
-      />
+    <>
+      <div className="tool-row">
+        <span>
+          <b>Finish up</b>
+          <span className="muted">Once everyone has opened gifts.</span>
+        </span>
+        <ConfirmButton
+          label="Mark as done"
+          title="Mark this exchange as done?"
+          body={<p>Use this once the gifts have been exchanged. Matches stay visible.</p>}
+          confirmLabel="Mark as done"
+          disabled={action.busy}
+          onConfirm={async () => {
+            await action.run(
+              () => api('exchange_status', { exchange_id: e.id, status: 'completed' }),
+              '',
+            );
+            router.refresh();
+          }}
+        />
+      </div>
       <Feedback {...action} />
-    </div>
+    </>
   );
 }
 /**

@@ -67,23 +67,23 @@ export function EventEditor({ exchange: e }: { exchange: Exchange }) {
     [editing, setEditing] = useState(false);
   const text = whenAndWhere(e);
   return (
-    <section className="card" id="gift-day">
-      <div className="row between">
-        <div>
-          <h2 className="section-title">Date and place</h2>
-          {!editing && (
-            <p className="muted">{text || 'Set these so everyone sees how many days are left.'}</p>
-          )}
-        </div>
-        {!editing && (
+    <>
+      {!editing && (
+        <div className="tool-row">
+          <span>
+            <b>Date and place</b>
+            <span className="muted">
+              {text || 'Set these so everyone sees how many days are left.'}
+            </span>
+          </span>
           <button type="button" className="btn secondary" onClick={() => setEditing(true)}>
             {text ? 'Edit' : 'Add a date'}
           </button>
-        )}
-      </div>
+        </div>
+      )}
       {editing && (
         <form
-          className="form"
+          className="form tool-row"
           onSubmit={async (ev) => {
             ev.preventDefault();
             const event = eventValues(formValues(ev.currentTarget));
@@ -108,6 +108,6 @@ export function EventEditor({ exchange: e }: { exchange: Exchange }) {
         </form>
       )}
       <Feedback {...action} />
-    </section>
+    </>
   );
 }

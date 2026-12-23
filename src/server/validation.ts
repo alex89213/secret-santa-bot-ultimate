@@ -30,15 +30,13 @@ const eventInput = {
     .default(null),
   place: z.string().trim().max(100).default(''),
 };
-const exchangeInput = z.object({
-  group_id,
+const settingsInput = {
   name: name.max(100),
   budget: nullableMoney,
   currency: z.enum(CURRENCIES),
   mode: z.enum(['strict', 'recent', 'minimize']),
   recent_count: z.number().int().min(1).max(100),
-  ...eventInput,
-});
+};
 const wishlistInput = z.object({
   id: uuid.optional(),
   title: name.max(120),
@@ -76,7 +74,8 @@ export const inputs = {
     display_name: name.max(100),
     discord_id: z.union([z.literal(''), snowflake]).optional(),
   }),
-  exchange_create: exchangeInput,
+  exchange_create: z.object({ group_id, ...settingsInput, ...eventInput }),
+  exchange_settings: z.object({ exchange_id, ...settingsInput }),
   exchange_event: z.object({ exchange_id, ...eventInput }),
   participants_set: z.object({ exchange_id, members: z.array(uuid).max(200) }),
   history_import: z.object({ group_id, after: uuid.nullable(), ...pastYear }),

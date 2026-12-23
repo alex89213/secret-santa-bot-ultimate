@@ -2,7 +2,7 @@
 
 How to put a Secret Santa site online with Vercel for the website, Supabase for the database and sign-in, and a Discord bot for the DMs. It takes about 30 minutes, and the free plans are enough.
 
-One site and one bot cover as many Discord servers as needed. This setup is done once. After that, each new server is one button on the **Servers** page.
+One site and one bot cover as many Discord servers as needed. This setup is done once. After that, each new server is one button on the **Servers** page, under **Manage**.
 
 - [Before starting](#before-starting)
 - [1. Create the Supabase project](#1-create-the-supabase-project)
@@ -165,7 +165,7 @@ Open the site and choose **Sign in with Discord**, using the account that owns t
 
 ![The sign-in page](images/sign-in.png)
 
-Open **Servers** and choose **Add to Discord**, then pick a server. The bot asks for no permissions. It only reads the member list and sends DMs.
+Open **Manage** and choose **Add to Discord**, then pick a server. The bot asks for no permissions. It only reads the member list and sends DMs.
 
 ![The Servers page, with the buttons for adding a server and turning on the Answer button](images/servers.png)
 
@@ -191,7 +191,7 @@ To add another server, choose **Add to Discord** again. Each server has its own 
 
 Keep the page open while the DMs go out. If it closes partway through, choose **Resume sending** later. A daily job on Vercel also sends anything left over.
 
-After that, everyone sees their match and that person's wishlist on **Home**.
+After that, everyone sees their match and that person's wishlist on **Home**. An exchange's **Manage** page never shows the admin's own match, so it's safe to open around others.
 
 ![The home page, with a match on a gift tag and their wishlist below it](images/home.png)
 

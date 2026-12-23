@@ -27,7 +27,7 @@ export function SantaQuestions({ questions }: { questions: SantaQuestion[] }) {
       {questions.map((q) => (
         <Question key={q.id} question={q} onSent={() => setSent(true)} />
       ))}
-      <p className="meta">You won’t see who asked. Only they see your answer.</p>
+      <p className="meta">You won’t see who asked, and only they see your answer.</p>
     </section>
   );
 }

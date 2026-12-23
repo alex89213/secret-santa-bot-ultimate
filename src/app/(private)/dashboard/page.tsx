@@ -13,7 +13,15 @@ import { openTags, pageContext, resource } from '@/server/pages';
 import type { ExchangeDetail, SantaQuestion, WishlistItem } from '@/domain/types';
 import { longDate, today } from '@/domain/event';
 import { formatMoney } from '@/domain/money';
-import { PageHeading, Empty, Status, WishlistList, budgetText, plural } from '@/components/ui';
+import {
+  PageHeading,
+  Empty,
+  ExchangeList,
+  Status,
+  WishlistList,
+  budgetText,
+  plural,
+} from '@/components/ui';
 import { Avatar } from '@/components/avatar';
 import { OpenHatArt } from '@/components/decor';
 import { GiftDay } from '@/components/gift-day';
@@ -34,6 +42,10 @@ export default async function Home() {
   const current = ctx.groups
     .flatMap((g) => g.exchanges)
     .filter((e) => !e.historical && e.status !== 'completed');
+  const finished = ctx.groups
+    .flatMap((g) => g.exchanges)
+    .filter((e) => !e.historical && e.status === 'completed')
+    .sort((a, b) => b.sequence - a.sequence);
   // load each current exchange to get the person's match, there are only ever a few
   const [open, details, wishes, questions] = await Promise.all([
     openTags(),
@@ -72,7 +84,7 @@ export default async function Home() {
                 {main.admin && (
                   <>
                     {' '}
-                    <Link className="btn link" href={`/exchanges/${main.exchange.id}`}>
+                    <Link className="btn link" href={`/exchanges/${main.exchange.id}/manage`}>
                       Manage
                     </Link>
                   </>
@@ -170,6 +182,12 @@ export default async function Home() {
           </div>
         </>
       )}
+      {finished.length > 0 && (
+        <section className="stack">
+          <h2 className="section-title">Finished exchanges</h2>
+          <ExchangeList exchanges={finished} />
+        </section>
+      )}
     </>
   );
 }
@@ -194,7 +212,7 @@ function HatCard({ data }: { data: ExchangeDetail }) {
           : 'Once an admin draws names, you’ll get a Discord DM and your gift tag will hang right here.'}
       </p>
       {admin && drawing && (
-        <Link className="btn primary" href={`/exchanges/${e.id}`}>
+        <Link className="btn primary" href={`/exchanges/${e.id}/manage`}>
           Pick people and draw names
         </Link>
       )}

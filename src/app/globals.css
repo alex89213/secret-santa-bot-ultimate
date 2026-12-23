@@ -413,7 +413,8 @@ p {
   font-size: 17px;
 }
 /* the empty space kept for a message shouldn't add a gap */
-.card > [aria-live]:empty {
+.card > [aria-live]:empty,
+.row > [aria-live]:empty {
   position: absolute;
 }
 a.card:hover {
@@ -572,12 +573,6 @@ a.card:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
   width: fit-content;
-}
-.wish .tools {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
 }
 .empty {
   display: grid;
@@ -850,7 +845,7 @@ textarea {
 /* ---------- Exchange admin ---------- */
 .steps {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
   list-style: none;
   padding: 0;
@@ -998,17 +993,84 @@ textarea {
 .garland button[aria-pressed='true'] .name {
   color: var(--gold);
 }
-.delivery-list {
-  display: grid;
+.status-card {
+  gap: 18px;
+}
+.status-card > .row:empty {
+  display: none;
+}
+.people-table {
+  width: 100%;
+  border-collapse: collapse;
   font-size: 14px;
 }
-.delivery-list > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
+.people-table th,
+.people-table td {
+  padding: 9px 12px 9px 0;
   border-top: 1px solid var(--line);
+  text-align: left;
+  font-weight: 400;
+}
+.people-table thead th {
+  padding-top: 0;
+  border-top: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.people-table tbody th {
+  font-weight: 600;
+}
+.people-table .person {
+  vertical-align: middle;
+}
+.people-table small {
+  display: block;
+  color: var(--muted);
+}
+.people-table span[class^='status-'] {
+  display: block;
+}
+.attention {
+  color: var(--gold);
+}
+/* a message under a heading and its button */
+.wide {
+  flex-basis: 100%;
+}
+.card.tools {
+  gap: 0;
+}
+.tools .section-title {
+  margin-bottom: 14px;
+}
+.tool-row:not(form) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+.tools > .tool-row {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.tools > .tool-row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.tools > .tool-row:not(:has(~ .tool-row)) {
+  padding-bottom: 0;
+}
+.tool-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tool-row > span > * {
+  display: block;
+  font-size: 14px;
+}
+.tool-row > span > b {
+  font-size: 16px;
+  font-weight: 600;
 }
 .danger-zone {
   display: flex;
@@ -1032,16 +1094,6 @@ textarea {
     scale: 0.3;
     opacity: 0;
   }
-}
-.party-invite {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  padding: 20px;
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--pine) 20%, var(--surface));
 }
 
 /* ---------- Drawing names ---------- */
@@ -1633,6 +1685,115 @@ textarea {
 }
 .letter .notice.error {
   background: var(--danger);
+}
+/* the letter a person writes with their own wishes, with no gift tag hanging over it */
+.letter.own {
+  margin: 0;
+  padding-top: 26px;
+  border-radius: 6px;
+}
+.letter.own h2 {
+  font-size: 28px;
+}
+.letter.own header {
+  display: block;
+  font-size: 15px;
+  padding-bottom: 14px;
+}
+.letter.own .letter-wishes > li {
+  grid-template-columns: 30px 24px minmax(0, 1fr) auto;
+  gap: 0 6px;
+  align-items: start;
+}
+.letter.own .letter-wishes > li.held {
+  background: var(--cream);
+}
+.letter.own .letter-wishes > li.editing {
+  display: block;
+}
+.letter.own .letter-wishes > li.editing::before {
+  content: none;
+}
+.letter.own .title {
+  font-size: 17px;
+}
+.grip {
+  order: -1;
+  width: 44px;
+  height: 44px;
+  margin: -9px 0 -9px -12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  /* let a finger drag the wish instead of scrolling the page */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.held .grip {
+  cursor: grabbing;
+}
+.letter.own li > .ink-link {
+  min-width: 44px;
+  min-height: 44px;
+  margin: -9px 0;
+  text-align: right;
+}
+.wish-form {
+  display: grid;
+  gap: 14px;
+  padding: 4px 0;
+}
+.wish-form input[type='number'] {
+  max-width: 180px;
+}
+.wish-form .hint {
+  color: var(--ink-soft);
+}
+.add-wish {
+  display: grid;
+  gap: 6px;
+  padding: 16px 0 12px;
+  font-weight: 600;
+}
+.letter.own input,
+.letter.own textarea {
+  background: var(--cream);
+  border-color: var(--ink-soft);
+}
+/* the dialog opens over the page, so it keeps the page's colors */
+.letter .dialog {
+  color-scheme: dark;
+}
+.letter .dialog h2 {
+  font-size: 22px;
+  color: inherit;
+}
+.letter .dialog p {
+  color: inherit;
+}
+.letter .dialog :focus-visible {
+  outline-color: var(--gold);
+}
+/* the question goes first on phones, and beside the letter on wide screens */
+.wishlist-page {
+  display: grid;
+  grid-template: 'letter asked' auto 'letter notes' 1fr / minmax(0, 1.4fr) minmax(0, 1fr);
+  column-gap: 32px;
+  align-items: start;
+}
+.wishlist-page > .letter {
+  grid-area: letter;
+}
+.wishlist-page > .asked-side {
+  grid-area: asked;
+}
+.asked-side > * {
+  margin-bottom: 24px;
 }
 /* the back of an envelope, drawn as one flap over the paper */
 .letter.sealed {
@@ -2446,6 +2607,12 @@ textarea {
     margin-inline: 8px;
     padding-inline: 18px;
   }
+  .wishlist-page {
+    grid-template: 'asked' 'letter' 'notes' / minmax(0, 1fr);
+  }
+  .letter.own {
+    margin: 0 0 24px;
+  }
   .letter-wishes:not(.all) > li:nth-child(n + 4) {
     display: none;
   }
@@ -2501,14 +2668,7 @@ textarea {
     padding-top: 84px;
     gap: 28px;
   }
-  .steps {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .wish > li {
-    grid-template-columns: 26px minmax(0, 1fr);
-  }
-  .wish .tools {
-    grid-column: 2;
-    justify-content: flex-start;
+  .steps li span::before {
+    content: none;
   }
 }

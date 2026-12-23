@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 import Link from 'next/link';
-import type { Exchange, WishlistItem } from '@/domain/types';
+import type { Exchange, ExchangeDetail, WishlistItem } from '@/domain/types';
 import { formatMoney } from '@/domain/money';
 /** Shows a page's title, with an optional link above it and details below. */
 export function PageHeading({
@@ -46,7 +46,8 @@ export function PageHeading({
   );
 }
 /** Writes a count with its noun, such as "1 member" or "2 members". */
-export const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+export const plural = (n: number, noun: string, many = `${noun}s`) =>
+  `${n} ${n === 1 ? noun : many}`;
 /** Gets the status label and color for an exchange or past year. */
 function statusLabel(e: Exchange): { label: string; tone: string } {
   if (e.historical)
@@ -73,6 +74,17 @@ export const repeatRule = (e: Exchange) =>
     : e.mode === 'recent'
       ? `Avoid matches from the last ${e.recent_count === 1 ? 'exchange' : `${e.recent_count} exchanges`}`
       : 'Allow repeats if needed';
+/** Writes an exchange's budget, repeat rule and number of people on one line. */
+export const exchangeMeta = ({
+  exchange: e,
+  participants,
+}: Pick<ExchangeDetail, 'exchange' | 'participants'>) =>
+  [
+    ...(e.historical ? ['Past year'] : [budgetText(e), repeatRule(e)]),
+    plural(participants.length, 'person', 'people'),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 /** Shows a message where a list would be. */
 export function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
@@ -83,12 +95,19 @@ export function Empty({ title, children }: { title: string; children?: React.Rea
   );
 }
 /** Lists exchanges or past years, each linking to its page. */
-export function ExchangeList({ exchanges }: { exchanges: Exchange[] }) {
+export function ExchangeList({
+  exchanges,
+  manage = false,
+}: {
+  exchanges: Exchange[];
+  /** Links to the admin tools instead of the person's own match. */
+  manage?: boolean;
+}) {
   return (
     <ul className="plain-list">
       {exchanges.map((e) => (
         <li key={e.id}>
-          <Link className="row-link" href={`/exchanges/${e.id}`}>
+          <Link className="row-link" href={`/exchanges/${e.id}${manage ? '/manage' : ''}`}>
             <span>
               <span className="name">{e.name}</span>
               {budgetText(e) && <span className="meta"> · {budgetText(e)}</span>}

@@ -4,7 +4,7 @@
  * Dependencies: react, next, domain/types.ts, components/ui.tsx, components/api.ts,
  *               components/feedback.tsx, components/avatar.tsx, components/delete.tsx,
  *               components/discord-member-picker.tsx, components/event-editor.tsx,
- *               components/past-year-editor.tsx
+ *               components/exchange-settings.tsx, components/past-year-editor.tsx
  * @packageDocumentation
  */
 'use client';
@@ -18,8 +18,8 @@ import { Person } from './avatar';
 import { DeleteServer } from './delete';
 import { DiscordMemberPicker } from './discord-member-picker';
 import { EventFields, eventValues } from './event-editor';
+import { RepeatFields, SettingsFields, settingsValues } from './exchange-settings';
 import { PastYearEditor } from './past-year-editor';
-import { CURRENCIES, currencyLabel } from '@/domain/money';
 const TABS = [
   { id: 'exchanges', label: 'Exchanges' },
   { id: 'people', label: 'People' },
@@ -71,8 +71,7 @@ export function GroupAdmin({
 function Exchanges({ data }: { data: GroupDetail }) {
   const router = useRouter(),
     save = useAction(),
-    [creating, setCreating] = useState(false),
-    [mode, setMode] = useState('strict');
+    [creating, setCreating] = useState(false);
   const live = data.exchanges.filter((e) => !e.historical);
   if (creating)
     return (
@@ -87,98 +86,20 @@ function Exchanges({ data }: { data: GroupDetail }) {
               () =>
                 api<{ id: string }>('exchange_create', {
                   group_id: data.group.id,
-                  name: v.name,
-                  budget: v.budget === '' ? null : Number(v.budget),
-                  currency: v.currency,
-                  mode,
-                  recent_count: Number(v.recent_count) || 1,
+                  ...settingsValues(v),
                   ...eventValues(v),
                 }),
               'Exchange created.',
             );
             if (result) {
-              router.push(`/exchanges/${result.id}`);
+              router.push(`/exchanges/${result.id}/manage`);
               router.refresh();
             }
           }}
         >
-          <label className="field">
-            <span>Name</span>
-            <input id="exchange-name" name="name" required maxLength={100} autoFocus />
-          </label>
-          <div className="field">
-            <span>
-              Gift budget <span className="hint">· optional</span>
-            </span>
-            <div className="inline-fields">
-              <input
-                id="exchange-budget"
-                name="budget"
-                type="number"
-                min="0"
-                max="99999999"
-                step="0.01"
-                aria-label="Budget amount"
-              />
-              <select
-                id="exchange-currency"
-                name="currency"
-                defaultValue="USD"
-                aria-label="Currency"
-              >
-                {CURRENCIES.map((c) => (
-                  <option key={c} value={c}>
-                    {currencyLabel(c)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+          <SettingsFields />
           <EventFields />
-          <fieldset className="field">
-            <legend>Repeat rule</legend>
-            <label className="choice">
-              <input
-                type="radio"
-                name="mode"
-                value="strict"
-                checked={mode === 'strict'}
-                onChange={() => setMode('strict')}
-              />
-              Never repeat a past match
-            </label>
-            <label className="choice">
-              <input
-                type="radio"
-                name="mode"
-                value="recent"
-                checked={mode === 'recent'}
-                onChange={() => setMode('recent')}
-              />
-              Avoid matches from the last
-              <input
-                id="exchange-recent-count"
-                name="recent_count"
-                type="number"
-                min="1"
-                max="100"
-                defaultValue={2}
-                aria-label="Number of exchanges"
-                onFocus={() => setMode('recent')}
-              />
-              exchanges
-            </label>
-            <label className="choice">
-              <input
-                type="radio"
-                name="mode"
-                value="minimize"
-                checked={mode === 'minimize'}
-                onChange={() => setMode('minimize')}
-              />
-              Allow repeats if there’s no other way
-            </label>
-          </fieldset>
+          <RepeatFields />
           <div className="row">
             <button disabled={save.busy} className="btn primary">
               Create exchange
@@ -200,7 +121,7 @@ function Exchanges({ data }: { data: GroupDetail }) {
         </button>
       </div>
       {live.length ? (
-        <ExchangeList exchanges={live} />
+        <ExchangeList exchanges={live} manage />
       ) : (
         <Empty title="No exchanges yet">Create one, pick who’s taking part, then draw names.</Empty>
       )}
@@ -344,7 +265,7 @@ function History({ data }: { data: GroupDetail }) {
         Past years help the draw avoid repeating matches. Partial years still count.
       </p>
       {past.length ? (
-        <ExchangeList exchanges={[...past].sort((a, b) => b.sequence - a.sequence)} />
+        <ExchangeList exchanges={[...past].sort((a, b) => b.sequence - a.sequence)} manage />
       ) : (
         <Empty title="No past years yet">
           Add the years your group did before using this site.

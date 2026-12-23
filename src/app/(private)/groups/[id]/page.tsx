@@ -30,7 +30,11 @@ export default async function ServerPage({
     <>
       <PageHeading
         title={data.group.name}
-        eyebrow={{ href: '/servers', label: 'Servers' }}
+        eyebrow={
+          data.admin
+            ? { href: '/servers', label: 'Servers' }
+            : { href: '/dashboard', label: 'Home' }
+        }
         meta={plural(data.members.filter((m) => m.active).length, 'member')}
       />
       {data.admin ? (

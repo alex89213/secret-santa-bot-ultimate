@@ -14,10 +14,21 @@ import { Avatar } from './avatar';
 import { TreeArt } from './decor';
 import { LightString } from './light-string';
 import { Snowfall } from './snowfall';
+/** The tabs and the pages each one covers. Only admins and the owner get the last one. */
 const NAV = [
-  { href: '/dashboard', label: 'Home', match: ['/dashboard', '/exchanges'] },
-  { href: '/wishlist', label: 'Wishlist', match: ['/wishlist'] },
-  { href: '/servers', label: 'Servers', match: ['/servers', '/groups'] },
+  {
+    href: '/dashboard',
+    label: 'Home',
+    match: /^\/(dashboard|exchanges(?!\/[^/]+\/manage))/,
+    admin: false,
+  },
+  { href: '/wishlist', label: 'Wishlist', match: /^\/wishlist/, admin: false },
+  {
+    href: '/servers',
+    label: 'Manage',
+    match: /^\/(servers|groups|exchanges\/[^/]+\/manage)/,
+    admin: true,
+  },
 ];
 /** Wraps signed-in pages in the top bar, lights and snow. */
 export function Shell({
@@ -30,7 +41,8 @@ export function Shell({
   lights: number;
   children: React.ReactNode;
 }) {
-  const path = usePathname();
+  const path = usePathname(),
+    manages = context.owner || context.groups.some((g) => g.admin);
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -40,11 +52,11 @@ export function Shell({
             Secret Santa
           </Link>
           <nav className="tabs" aria-label="Main">
-            {NAV.map((item) => (
+            {NAV.filter((item) => !item.admin || manages).map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
-                aria-current={item.match.some((m) => path.startsWith(m)) ? 'page' : undefined}
+                aria-current={item.match.test(path) ? 'page' : undefined}
               >
                 {item.label}
               </Link>

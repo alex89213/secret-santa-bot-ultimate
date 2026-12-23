@@ -1069,6 +1069,41 @@ describe('database authorization and transactions', () => {
     await expect(cmd(owner, 'exchange_event', { ...event, opens_on: null })).rejects.toThrow();
     await expect(finalize(owner, eid)).resolves.toEqual({ finalized: true });
   });
+  it('lets only admins change settings, and clears the draw only for a new repeat rule', async () => {
+    const eid = await createExchange();
+    await candidate(eid);
+    const { exchange: e } = await cmd<{ exchange: { mode: string; recent_count: number } }>(
+      owner,
+      'exchange',
+      { exchange_id: eid },
+    );
+    const settings = {
+      exchange_id: eid,
+      name: 'Test exchange',
+      budget: 55,
+      currency: 'EUR',
+      mode: e.mode,
+      recent_count: e.recent_count,
+    };
+    const other = e.mode === 'strict' ? 'minimize' : 'strict';
+    const ready = async () =>
+      (await cmd<{ candidate_available: boolean }>(owner, 'exchange', { exchange_id: eid }))
+        .candidate_available;
+    await expect(cmd(users[2], 'exchange_settings', settings)).rejects.toThrow('administrator');
+    await cmd(owner, 'exchange_settings', settings);
+    expect(await ready()).toBe(true);
+    await cmd(owner, 'exchange_settings', { ...settings, mode: other });
+    expect(await ready()).toBe(false);
+    await cmd(owner, 'exchange_settings', settings);
+    await candidate(eid);
+    await finalize(owner, eid);
+    await expect(cmd(owner, 'exchange_settings', { ...settings, mode: other })).rejects.toThrow(
+      'locked in',
+    );
+    await cmd(owner, 'exchange_settings', { ...settings, budget: null });
+    const after = await cmd<{ exchange: object }>(owner, 'exchange', { exchange_id: eid });
+    expect(after.exchange).toMatchObject({ budget: null, currency: 'EUR', status: 'finalized' });
+  });
   it('keeps a gift plan and questions between the giver and the recipient', async () => {
     const eid = await createExchange();
     const { pairs } = await candidate(eid);

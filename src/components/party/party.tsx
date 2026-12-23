@@ -165,7 +165,7 @@ export function Party({
   return (
     <>
       <div className="party-bar">
-        <Link className="btn quiet" href={`/exchanges/${exchange.id}`}>
+        <Link className="btn quiet" href={`/exchanges/${exchange.id}/manage`}>
           Leave the party
         </Link>
         <span className="row">
@@ -277,7 +277,7 @@ export function Party({
               </>
             )}
             <Feedback error={error} />
-            <Link className="btn quiet" href={`/exchanges/${exchange.id}`}>
+            <Link className="btn quiet" href={`/exchanges/${exchange.id}/manage`}>
               Back to the exchange
             </Link>
           </div>
