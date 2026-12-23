@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 import { expect, it } from 'vitest';
-import { currentExchanges, tabLinks, wishlistGroup } from '@/domain/current';
+import { currentExchanges, finishedExchanges, tabLinks, wishlistGroup } from '@/domain/current';
 import { returnPath } from '@/domain/return-path';
 import type { Group } from '@/domain/types';
 type E = Group['exchanges'][number];
@@ -42,6 +42,20 @@ it('moves an exchange last once its party is over, but not on the evening itself
   // the 25th in the evening is already the 26th in UTC
   expect(ids(groups, '2026-12-26')).toEqual(['winter', 'swap']);
   expect(ids(groups, '2026-12-27')).toEqual(['swap', 'winter']);
+});
+it('lists done exchanges newest first, even across servers', () => {
+  const done = (id: string, more: Partial<E>) => exchange(id, { status: 'completed', ...more });
+  const groups = [
+    group('book', done('swap', { opens_on: '2025-12-30' }), exchange('running')),
+    group(
+      'fire',
+      done('winter', { opens_on: '2026-12-25' }),
+      done('undated', { finalized_at: '2026-03-01T10:00:00+00:00' }),
+      done('not mine', { joined: false, opens_on: '2027-01-01' }),
+      done('old', { historical: true }),
+    ),
+  ];
+  expect(finishedExchanges(groups).map((e) => e.id)).toEqual(['winter', 'undated', 'swap']);
 });
 it('keeps the tabs on the server the person was looking at', () => {
   const groups = [

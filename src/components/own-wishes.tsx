@@ -1,8 +1,9 @@
 /**
- * Description:  Card with the person's own wishlist in one server as their Santa sees it, or a quick
- *               way to add a first wish.
+ * Description:  The person's own wishlist in one server as a letter in an envelope, with a quick way
+ *               to add a wish.
  * Author:       Alex
- * Dependencies: react, next, domain/types.ts, components/api.ts, components/feedback.tsx
+ * Dependencies: react, next, domain/types.ts, components/api.ts, components/feedback.tsx,
+ *               components/stationery.tsx
  * @packageDocumentation
  */
 'use client';
@@ -12,7 +13,21 @@ import { useRouter } from 'next/navigation';
 import type { Exchange, WishlistItem } from '@/domain/types';
 import { api, useAction } from './api';
 import { Feedback } from './feedback';
-/** Shows the signed-in person's wishlist in a server, or a quick way to add a first wish. */
+import { BlankLines, Envelope } from './stationery';
+/** How many wishes a phone shows. The styles hide the rest. */
+const PHONE_WISHES = 3;
+/** What the letter says under its greeting at each stage of an exchange. */
+const NOTES: Record<Exchange['status'], string> = {
+  draft: 'This is your list. Whoever draws you starts here.',
+  finalized: 'This is your list. Someone is shopping for you with it.',
+  completed: 'Your list rolls over. Take off anything you unwrapped.',
+};
+const EMPTY_NOTES: Record<Exchange['status'], string> = {
+  draft: 'Your list is empty. Whoever draws you starts here.',
+  finalized: 'Your list is empty, so your Santa has nothing to go on.',
+  completed: 'Your list is empty. Start it now for next time.',
+};
+/** Shows the signed-in person's wishlist in a server, with a box for adding to it. */
 export function OwnWishes({
   groupId,
   items,
@@ -22,51 +37,32 @@ export function OwnWishes({
   items: WishlistItem[];
   status: Exchange['status'];
 }) {
-  if (!items.length)
-    return (
-      <section className="card first-wish">
-        <h2 className="section-title">
-          {status === 'draft' ? 'Get your list in early' : 'Your list is empty'}
-        </h2>
-        <p className="muted">
-          {status === 'draft'
-            ? 'Whoever draws you starts here.'
-            : status === 'finalized'
-              ? 'Your Santa has nothing to go on yet.'
-              : 'Start it now for next time.'}
-        </p>
-        <AddWish groupId={groupId} label="What would you love?" />
-        <ul className="tips">
-          <li>Add sizes and colors where they matter.</li>
-          <li>Links clarify what you want.</li>
-          <li>Mix a few prices, so they can choose.</li>
-        </ul>
-      </section>
-    );
   return (
-    <section className="card own-wishes">
-      <div className="row between">
-        <h2 className="section-title">
-          {status === 'completed' ? 'Your wishlist rolls over' : 'What your Santa sees'}
-        </h2>
-        <Link className="btn link" href={`/wishlist/${groupId}`}>
-          Edit
+    <Envelope label="Your wishlist">
+      <header>
+        <h2>Dear Santa,</h2>
+        <Link className="ink-link" href={`/wishlist/${groupId}`}>
+          {items.length ? 'Edit my list' : 'Open my list'}
         </Link>
+        <p>{items.length ? NOTES[status] : EMPTY_NOTES[status]}</p>
+      </header>
+      <div className="letter-scroll" tabIndex={0} role="region" aria-label="Your wishes">
+        <ol className="letter-wishes">
+          {items.map((item) => (
+            <li key={item.id}>
+              <b>{item.title}</b>
+            </li>
+          ))}
+        </ol>
+        <BlankLines />
       </div>
-      <p className="muted">
-        {status === 'completed'
-          ? 'Take off anything you unwrapped, and keep the rest for next year.'
-          : status === 'finalized'
-            ? 'Someone is shopping for you with this list.'
-            : 'Whoever draws you starts here.'}
-      </p>
-      <ol className="mini-wishes" tabIndex={0} aria-label="Your wishlist">
-        {items.map((item) => (
-          <li key={item.id}>{item.title}</li>
-        ))}
-      </ol>
-      <AddWish groupId={groupId} label="What else?" />
-    </section>
+      {items.length > PHONE_WISHES && (
+        <Link className="ink-btn filled show-all" href={`/wishlist/${groupId}`}>
+          See all {items.length} wishes
+        </Link>
+      )}
+      <AddWish groupId={groupId} label={items.length ? 'What else?' : 'What would you love?'} />
+    </Envelope>
   );
 }
 /** Adds a wish by its title alone. The rest can be filled in on the wishlist page. */
@@ -76,6 +72,7 @@ function AddWish({ groupId, label }: { groupId: string; label: string }) {
     field = useRef<HTMLInputElement>(null);
   return (
     <form
+      className="add-wish"
       onSubmit={async (ev) => {
         ev.preventDefault();
         const box = field.current!,
@@ -97,15 +94,13 @@ function AddWish({ groupId, label }: { groupId: string; label: string }) {
         router.refresh();
       }}
     >
-      <label className="field">
-        <span>{label}</span>
-        <span className="quick-add">
-          <input ref={field} name="title" required maxLength={120} />
-          <button className="btn primary" disabled={action.busy}>
-            Add
-          </button>
-        </span>
-      </label>
+      <label htmlFor="add-wish">{label}</label>
+      <div className="quick-add">
+        <input ref={field} id="add-wish" type="text" required maxLength={120} />
+        <button className="ink-btn filled" disabled={action.busy}>
+          Add
+        </button>
+      </div>
       <Feedback {...action} />
     </form>
   );

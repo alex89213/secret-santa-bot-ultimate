@@ -1,6 +1,6 @@
 /**
  * Description:  Home page. Shows the exchange that matters most right now in full, with tags for
- *               switching to any others.
+ *               switching to any others. Between exchanges, it looks back at the last one.
  * Author:       Alex
  * Dependencies: next, server/pages.ts, domain/types.ts, domain/current.ts, domain/event.ts,
  *               components/ui.tsx, components/decor.tsx, components/own-wishes.tsx,
@@ -10,7 +10,7 @@
 import Link from 'next/link';
 import { pageContext, resource } from '@/server/pages';
 import type { SantaQuestion, WishlistItem } from '@/domain/types';
-import { currentExchanges, isRunning } from '@/domain/current';
+import { currentExchanges, finishedExchanges, isRunning } from '@/domain/current';
 import { today } from '@/domain/event';
 import { PageHeading, ExchangeList, ServerName, plural, wishCount } from '@/components/ui';
 import { OpenHatArt } from '@/components/decor';
@@ -20,17 +20,18 @@ export default async function Home() {
   const ctx = await pageContext();
   const joined = ctx.groups.filter((g) => g.own_member_id);
   const running = currentExchanges(ctx.groups, today(new Date(), true));
+  const finished = finishedExchanges(ctx.groups);
   // an admin who isn't in any exchange still sees one that's going on
   const main =
     running[0]?.exchange ??
     ctx.groups
       .filter((g) => g.admin)
       .flatMap((g) => g.exchanges)
-      .find(isRunning);
-  const finished = ctx.groups
-    .flatMap((g) => g.exchanges)
-    .filter((e) => e.joined && !e.historical && e.status === 'completed')
-    .sort((a, b) => b.sequence - a.sequence);
+      .find(isRunning) ??
+    finished[0];
+  // looking back at an exchange already lists the earlier ones from its server
+  const others =
+    main?.status === 'completed' ? finished.filter((e) => e.group_id !== main.group_id) : finished;
   const [questions, wishes] = await Promise.all([
     resource<SantaQuestion[]>('questions'),
     // only the page without an exchange lists wishes, and only when there's a single list
@@ -89,11 +90,7 @@ export default async function Home() {
             {ctx.groups.length > 0 && (
               <div className="board-side">
                 {joined.length === 1 && (
-                  <OwnWishes
-                    groupId={joined[0].id}
-                    items={wishes}
-                    status={finished.length ? 'completed' : 'draft'}
-                  />
+                  <OwnWishes groupId={joined[0].id} items={wishes} status="draft" />
                 )}
                 {joined.length > 1 && (
                   <section className="card">
@@ -127,10 +124,10 @@ export default async function Home() {
           </div>
         </>
       )}
-      {finished.length > 0 && (
+      {others.length > 0 && (
         <section className="stack">
           <h2 className="section-title">Finished exchanges</h2>
-          <ExchangeList exchanges={finished} />
+          <ExchangeList exchanges={others} />
         </section>
       )}
     </>

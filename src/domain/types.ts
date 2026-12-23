@@ -4,7 +4,7 @@
  * Dependencies: domain/draw.ts
  * @packageDocumentation
  */
-import type { DrawMode, Validation } from './draw';
+import type { DrawMode, Pair, Validation } from './draw';
 export type Member = {
   id: string;
   group_id: string;
@@ -41,6 +41,8 @@ export type Exchange = {
   /** The time on that day as HH:MM:SS, or null for any time. */
   opens_at: string | null;
   place: string | null;
+  /** When matches were locked in, or null for drafts and past years. */
+  finalized_at: string | null;
 };
 /** Just enough of a server to show its icon and name. */
 export type ServerFace = { name: string; icon: string | null };
@@ -104,6 +106,11 @@ export type AskedQuestion = { id: string; question: string; answer: string | nul
 export type SantaQuestion = { id: string; question: string; exchange_name: string };
 /** Limits on questions, also enforced by the database. */
 export const QUESTION_LIMITS = { waiting: 3, total: 10 };
+/** The person's own matches in an earlier exchange. A past year can be missing either one. */
+export type OwnYear = Pick<Exchange, 'id' | 'name' | 'opens_on'> & {
+  gave_to: Face | null;
+  santa: Face | null;
+};
 export type ExchangeDetail = {
   exchange: Exchange;
   group_name: string;
@@ -112,6 +119,8 @@ export type ExchangeDetail = {
   own_member_id: string | null;
   /** The wishlist is empty once the exchange is done, since it's private again. */
   recipient: ({ id: string; wishlist: WishlistItem[] } & Face) | null;
+  /** Null until an admin marks the exchange as done, and for past years. */
+  recap: { matches: Pair[]; years: OwnYear[] } | null;
   questions: AskedQuestion[];
   participants: Pick<Member, 'id' | 'display_name' | 'avatar' | 'discord_id' | 'past_only'>[];
   validation: { report: Validation; optimal: boolean; created_at: string } | null;

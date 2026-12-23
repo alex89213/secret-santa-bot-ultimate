@@ -3,7 +3,8 @@
  *               in place, and added from a single box at the bottom.
  * Author:       Alex
  * Dependencies: react, next, lucide-react, domain/types.ts, domain/money.ts, components/api.ts,
- *               components/feedback.tsx, components/confirm.tsx, components/use-slide.ts
+ *               components/feedback.tsx, components/confirm.tsx, components/stationery.tsx,
+ *               components/use-slide.ts
  * @packageDocumentation
  */
 'use client';
@@ -15,6 +16,7 @@ import { formatMoney } from '@/domain/money';
 import { api, useAction, formValues } from './api';
 import { Feedback } from './feedback';
 import { ConfirmButton } from './confirm';
+import { BlankLines } from './stationery';
 import { useSlide } from './use-slide';
 /** The most wishes one person can have, also enforced by the database. */
 const LIMIT = 100;
@@ -245,6 +247,7 @@ export function WishlistEditor({
         </form>
       )}
       <Feedback {...action} />
+      <BlankLines />
     </section>
   );
 }

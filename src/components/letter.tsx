@@ -2,7 +2,8 @@
  * Description:  Letter that hangs under the gift tag. Shows the recipient's wishlist or the
  *               questions the giver has asked, and stays the same size however long either gets.
  * Author:       Alex
- * Dependencies: react, domain/types.ts, domain/money.ts, components/ask-form.tsx, components/ui.tsx
+ * Dependencies: react, domain/types.ts, domain/money.ts, components/ask-form.tsx,
+ *               components/stationery.tsx, components/ui.tsx
  * @packageDocumentation
  */
 'use client';
@@ -10,6 +11,7 @@ import { useState } from 'react';
 import type { AskedQuestion, Exchange, WishlistItem } from '@/domain/types';
 import { formatMoney } from '@/domain/money';
 import { AskForm } from './ask-form';
+import { BlankLines } from './stationery';
 import { plural } from './ui';
 /** How many wishes a phone shows before "Show all". The styles hide the rest. */
 const PHONE_WISHES = 3;
@@ -33,8 +35,6 @@ export function Letter({
   /** Hides the letter while the tag above it is face down. */
   sealed: boolean;
 }) {
-  const running = exchange.status !== 'completed';
-  // a done exchange has no wishlist to show, only the answers
   const [asking, setAsking] = useState(!items.length),
     [all, setAll] = useState(false);
   if (sealed)
@@ -48,20 +48,14 @@ export function Letter({
     return (
       <div className="letter">
         <header>
-          <h2>
-            {!running
-              ? 'This exchange is done'
-              : items.length
-                ? 'Ask a question'
-                : `${name} hasn’t written a list yet`}
-          </h2>
+          <h2>{items.length ? 'Ask a question' : `${name} hasn’t written a list yet`}</h2>
           {items.length > 0 && (
             <button type="button" className="ink-link" onClick={() => setAsking(false)}>
               Back to the wishlist
             </button>
           )}
         </header>
-        <AskForm name={name} questions={questions} exchangeId={exchange.id} running={running} />
+        <AskForm name={name} questions={questions} exchangeId={exchange.id} />
       </div>
     );
   const latest = questions.filter((q) => q.answer).at(-1);
@@ -95,6 +89,7 @@ export function Letter({
             </li>
           ))}
         </ol>
+        <BlankLines />
       </div>
       {!all && items.length > PHONE_WISHES && (
         <button type="button" className="ink-btn filled show-all" onClick={() => setAll(true)}>

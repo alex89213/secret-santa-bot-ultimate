@@ -1,21 +1,22 @@
 /**
  * Description:  One exchange in full: the person's match, their own wishlist and everyone taking
- *               part. Home and each exchange's own page both show this.
+ *               part, or how it went once it's done. Home and each exchange's own page show this.
  * Author:       Alex
  * Dependencies: next, server/pages.ts, domain/types.ts, domain/current.ts, domain/event.ts,
  *               domain/money.ts, components/ui.tsx, components/avatar.tsx, components/decor.tsx,
  *               components/gift-day.tsx, components/match-board.tsx, components/own-wishes.tsx,
  *               components/keep-first.tsx, components/random.ts, components/snowy-mountain.tsx,
- *               components/switcher.tsx
+ *               components/switcher.tsx,
+ *               app/(private)/recap-view.tsx
  * @packageDocumentation
  */
 import Link from 'next/link';
 import { openTags, resource } from '@/server/pages';
 import type { Context, ExchangeDetail, WishlistItem } from '@/domain/types';
-import { currentExchanges } from '@/domain/current';
+import { currentExchanges, isRunning } from '@/domain/current';
 import { longDate, shortDate, today } from '@/domain/event';
 import { formatMoney } from '@/domain/money';
-import { Empty, PageHeading, Status, budgetText, exchangeMeta } from '@/components/ui';
+import { PageHeading, Status, budgetText, exchangeMeta } from '@/components/ui';
 import { Avatar, ServerIcon } from '@/components/avatar';
 import { OpenHatArt } from '@/components/decor';
 import { GiftDay } from '@/components/gift-day';
@@ -25,6 +26,7 @@ import { OwnWishes } from '@/components/own-wishes';
 import { newSeed } from '@/components/random';
 import { SnowyMountain } from '@/components/snowy-mountain';
 import { Switcher } from '@/components/switcher';
+import { RecapView } from './recap-view';
 /** Shows an exchange the person can see, with tags for switching to their other current ones. */
 export async function ExchangeView({ id, ctx }: { id: string; ctx: Context }) {
   const group = ctx.groups.find((g) => g.exchanges.some((e) => e.id === id));
@@ -35,7 +37,6 @@ export async function ExchangeView({ id, ctx }: { id: string; ctx: Context }) {
     group?.own_member_id ? resource<WishlistItem[]>('wishlist', { group_id: group.id }) : null,
   ]);
   const { exchange: e, recipient } = data,
-    done = e.status === 'completed',
     serverToday = today(new Date(), true),
     current = currentExchanges(ctx.groups, serverToday),
     // the tags above the title already show the icon
@@ -67,6 +68,16 @@ export async function ExchangeView({ id, ctx }: { id: string; ctx: Context }) {
         <SnowyMountain people={data.participants} seed={newSeed()} over />
       </>
     );
+  if (data.recap)
+    return (
+      <RecapView
+        data={data}
+        recap={data.recap}
+        canStart={data.admin && !group?.exchanges.some(isRunning)}
+      >
+        {ownWishes}
+      </RecapView>
+    );
   return (
     <>
       {tagged && (
@@ -96,10 +107,8 @@ export async function ExchangeView({ id, ctx }: { id: string; ctx: Context }) {
             </span>
           </span>
         }
-        aside={!done && <GiftDay event={e} serverToday={serverToday} />}
-      >
-        {done && <Status exchange={e} />}
-      </PageHeading>
+        aside={<GiftDay event={e} serverToday={serverToday} />}
+      />
       {recipient ? (
         <MatchBoard
           key={`match-${e.id}`}
@@ -109,8 +118,6 @@ export async function ExchangeView({ id, ctx }: { id: string; ctx: Context }) {
         >
           {ownWishes}
         </MatchBoard>
-      ) : done ? (
-        <Empty title="No match here">You weren’t in this exchange.</Empty>
       ) : (
         <div className="board waiting">
           <HatCard data={data} />
@@ -122,7 +129,7 @@ export async function ExchangeView({ id, ctx }: { id: string; ctx: Context }) {
       )}
       {data.participants.length > 0 && (
         <KeepFirst key={`people-${e.id}`}>
-          <SnowyMountain people={data.participants} seed={newSeed()} over={done} />
+          <SnowyMountain people={data.participants} seed={newSeed()} />
         </KeepFirst>
       )}
     </>

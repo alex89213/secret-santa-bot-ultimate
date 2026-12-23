@@ -45,7 +45,8 @@ export function HatArt({ className }: Art) {
     </svg>
   );
 }
-function HollyArt({ className }: Art) {
+/** Draws a sprig of holly. */
+export function HollyArt({ className }: Art) {
   return (
     <svg {...svg(className)}>
       <path className="fill-pine" d={ALMOND} transform="translate(24 27) rotate(-150)" />
@@ -97,6 +98,14 @@ export function BellArt({ className }: Art) {
         d="M24 7C33 7 37 14 37 23C37 30 39 33 42 36H6C9 33 11 30 11 23C11 14 15 7 24 7Z"
       />
       <rect className="fill-gold" x="4" y="34" width="40" height="6" rx="3" />
+    </svg>
+  );
+}
+/** Draws the loop of string that a gift tag hangs from. */
+export function TagString() {
+  return (
+    <svg className="tag-string" viewBox="0 0 60 80" aria-hidden="true" focusable="false">
+      <path d="M34 76C6 60 4 26 22 0M34 76C40 52 34 24 22 0" />
     </svg>
   );
 }

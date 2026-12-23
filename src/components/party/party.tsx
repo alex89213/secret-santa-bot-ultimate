@@ -281,6 +281,12 @@ export function Party({
               </>
             )}
             <Feedback error={error} />
+            {exchange.status !== 'completed' && (
+              <p className="meta">
+                Mark the exchange as done, and everyone gets to look back at this on their Home
+                page.
+              </p>
+            )}
             <Link className="btn quiet" href={`/exchanges/${exchange.id}/manage`}>
               Back to the exchange
             </Link>

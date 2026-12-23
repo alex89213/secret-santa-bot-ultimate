@@ -1,6 +1,6 @@
 /**
  * Description:  Row of people strung together in giving order, each one giving to the next. Used to
- *               enter past years and to check a draw. Used only inside client components.
+ *               enter past years, check a draw and look back at a done exchange.
  * Author:       Alex
  * Dependencies: domain/types.ts, components/avatar.tsx
  * @packageDocumentation
@@ -26,6 +26,7 @@ export function Garland({
   activeId?: string | null;
   onPick?: (id: string) => void;
 }) {
+  const inText = (name: string) => (name === 'You' ? 'you' : name);
   return (
     <ol className="garland">
       {people.map((p, i) => {
@@ -49,7 +50,7 @@ export function Garland({
             ) : (
               <span>{face}</span>
             )}
-            {next && <span className="sr-only">gives to {next.display_name}</span>}
+            {next && <span className="sr-only">gives to {inText(next.display_name)}</span>}
           </li>
         );
       })}
@@ -61,7 +62,7 @@ export function Garland({
         >
           <span>
             <Avatar person={people[0]} size="medium" />
-            <span className="name">back to {people[0].display_name}</span>
+            <span className="name">back to {inText(people[0].display_name)}</span>
           </span>
         </li>
       )}

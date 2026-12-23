@@ -24,6 +24,14 @@ export function currentExchanges(groups: Group[], today: string): Current[] {
     .filter(({ exchange }) => exchange.joined && isRunning(exchange))
     .sort((a, b) => rank(a) - rank(b) || date(a).localeCompare(date(b)));
 }
+/** Gets the exchanges the person was in that are marked done, newest first. */
+export function finishedExchanges(groups: Group[]) {
+  const date = (e: Exchange) => e.opens_on ?? e.finalized_at ?? '';
+  return groups
+    .flatMap((g) => g.exchanges)
+    .filter((e) => e.joined && !e.historical && e.status === 'completed')
+    .sort((a, b) => date(b).localeCompare(date(a)));
+}
 /**
  * Picks the server whose wishlist to open: the one Home shows, or else the first one the person is
  * in. Returns undefined for someone who isn't in any server's people list.

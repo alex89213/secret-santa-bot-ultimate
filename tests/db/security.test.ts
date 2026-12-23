@@ -849,6 +849,38 @@ describe('database authorization and transactions', () => {
       'in this exchange',
     );
   });
+  it('shows everyone who gave to whom only once an exchange is done', async () => {
+    type Seen = {
+      recap: { matches: Pair[]; years: { name: string; gave_to: unknown; santa: unknown }[] };
+    };
+    // one missing match, so one person has a santa and nobody they gave to
+    const year = await cmd<{ id: string }>(owner, 'history_import', {
+      group_id: gids[0],
+      name: 'Before the recap',
+      after: null,
+      members: mids.slice(0, 3),
+      pairs: [{ giver: mids[1], recipient: mids[2] }],
+    });
+    const eid = await createExchange();
+    const { pairs } = await candidate(eid);
+    const seen = (uid: string, id = eid) => cmd<Seen>(uid, 'exchange', { exchange_id: id });
+    await finalize(owner, eid);
+    // not even an admin gets every match while it's running
+    for (const uid of [owner, users[2]]) expect((await seen(uid)).recap).toBeNull();
+    await cmd(owner, 'exchange_status', { exchange_id: eid, status: 'completed' });
+    const sorted = (list: Pair[]) => list.map((p) => `${p.giver}:${p.recipient}`).sort();
+    for (const uid of [owner, users[2], users[3]])
+      expect(sorted((await seen(uid)).recap.matches)).toEqual(sorted(pairs));
+    // earlier years hold only the person's own matches
+    const own = async (uid: string) =>
+      (await seen(uid)).recap.years.find((y) => y.name === 'Before the recap');
+    expect(await own(users[1])).toMatchObject({ gave_to: expect.any(Object), santa: null });
+    expect(await own(users[2])).toMatchObject({ gave_to: null, santa: expect.any(Object) });
+    expect(await own(users[0])).toBeUndefined();
+    expect((await seen(users[1], year.id)).recap).toBeNull();
+    // people in other servers see none of it
+    await expect(seen(users[6])).rejects.toThrow();
+  });
   it('records past-only people who never join new draws or gain access', async () => {
     const joe = await cmd<{ id: string; existing: boolean }>(owner, 'past_member_add', {
       group_id: gids[0],

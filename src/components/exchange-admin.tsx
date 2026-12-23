@@ -170,9 +170,17 @@ function Matched({ data, wishlists }: { data: ExchangeDetail; wishlists: Wishlis
           <>
             <div className="stack">
               <h2 className="section-title">All done</h2>
-              <p className="muted">These matches count when the next draw avoids repeats.</p>
+              <p className="muted">
+                Everyone in the server can see who gave to whom. These matches count when the next
+                draw avoids repeats.
+              </p>
             </div>
-            {check && <div className="row">{check}</div>}
+            <div className="row">
+              <Link className="btn primary" href={`/exchanges/${data.exchange.id}`}>
+                Look back
+              </Link>
+              {check}
+            </div>
           </>
         ) : (
           <SendMatches data={data} sending={sending}>
@@ -362,12 +370,19 @@ function FinishUp({ exchange: e }: { exchange: Exchange }) {
       <div className="tool-row">
         <span>
           <b>Finish up</b>
-          <span className="muted">Once everyone has opened gifts.</span>
+          <span className="muted">
+            Once every gift is open. Everyone’s Home page then shows who gave to whom.
+          </span>
         </span>
         <ConfirmButton
           label="Mark as done"
           title="Mark this exchange as done?"
-          body={<p>Use this once the gifts have been exchanged. Matches stay visible.</p>}
+          body={
+            <p>
+              Everyone in the server will see who gave to whom, so wait until every gift is open.
+              This can’t be undone.
+            </p>
+          }
           confirmLabel="Mark as done"
           disabled={action.busy}
           onConfirm={async () => {

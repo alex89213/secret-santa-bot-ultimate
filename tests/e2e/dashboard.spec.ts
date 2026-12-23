@@ -612,6 +612,12 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await page.getByRole('heading', { name: 'Winter Exchange 2026' }).hover();
   await expect(person.locator('.name')).toHaveCSS('opacity', '0');
   await expect(page.getByText(/days until gifts$/)).toBeVisible();
+  // a wish should be quick to add from the envelope
+  const envelope = page.getByRole('region', { name: 'Your wishlist' });
+  await expect(envelope.getByText('Board game')).toBeVisible();
+  await envelope.getByLabel('What else?').fill('Warm hat');
+  await envelope.getByRole('button', { name: 'Add' }).click();
+  await expect(envelope.getByText('Warm hat')).toBeVisible();
   // the tag turned over earlier should still be face up
   await expect(page.getByRole('button', { name: /^You’re giving to/ })).toBeVisible();
   const recipient = (
@@ -688,16 +694,21 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await expect(page.getByRole('link', { name: 'Servers', exact: true })).toHaveCount(0);
   await pool.query('select public.ssbu_claim_owner($1)', [uid]);
   await setRole('admin');
-  // a done exchange should look back, and leave Home without a main exchange
+  // a done exchange should show everyone's match, on its own page and on Home
   const setStatus = (status: string) =>
     pool.query('update public.ssbu_exchanges set status=$2 where id=$1', [exchangeId, status]);
   await setStatus('completed');
   await page.goto(`/exchanges/${exchangeId}`);
-  await expect(page.getByRole('button', { name: /^You gave to/ })).toBeVisible();
-  await expect(page.getByRole('heading', { name: /^Who was in/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'That’s a wrap' })).toBeVisible();
   await page.goto('/dashboard');
-  await expect(page.getByRole('heading', { name: 'The hat is empty' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Finished exchanges' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'That’s a wrap' })).toBeVisible();
+  await expect(page.getByText(`You gave to${recipient.display_name}`)).toBeVisible();
+  await expect(page.getByText(/^Your Santa was/)).toBeVisible();
+  await expect(page.locator('.garland .tied')).toHaveCount(4);
+  await expect(page.getByRole('heading', { name: /^Who was in/ })).toBeVisible();
+  // their wishlist is private again
+  await expect(page.getByText('Wish 1', { exact: true })).toHaveCount(0);
+  await page.screenshot({ path: 'output/playwright/recap-mobile.png', fullPage: true });
   expect(await noSideScroll(page)).toBe(true);
   await setStatus('finalized');
   // removing someone after matches are locked in should warn first, then close the gap

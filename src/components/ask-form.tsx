@@ -2,7 +2,8 @@
  * Description:  Asks the recipient a question without saying who's asking, and lists the ones
  *               already asked with their answers.
  * Author:       Alex
- * Dependencies: react, next, domain/types.ts, components/api.ts, components/feedback.tsx
+ * Dependencies: react, next, domain/types.ts, components/api.ts, components/feedback.tsx,
+ *               components/stationery.tsx
  * @packageDocumentation
  */
 'use client';
@@ -11,6 +12,7 @@ import { useRouter } from 'next/navigation';
 import { QUESTION_LIMITS, type AskedQuestion } from '@/domain/types';
 import { api, useAction } from './api';
 import { Feedback } from './feedback';
+import { BlankLines } from './stationery';
 const IDEAS = [
   'Any sizes or colors I should know?',
   'Something useful or something fun?',
@@ -26,13 +28,10 @@ export function AskForm({
   name,
   questions,
   exchangeId,
-  running,
 }: {
   name: string;
   questions: AskedQuestion[];
   exchangeId: string;
-  /** False once the exchange is done, which only leaves the answers to read. */
-  running: boolean;
 }) {
   const router = useRouter(),
     action = useAction();
@@ -55,9 +54,7 @@ export function AskForm({
           ))}
         </ul>
       )}
-      {!running ? (
-        <p className="ask-note">{name}’s wishlist is private again.</p>
-      ) : full || waiting >= QUESTION_LIMITS.waiting ? (
+      {full || waiting >= QUESTION_LIMITS.waiting ? (
         <p className="ask-note">
           {full
             ? `That’s all ${QUESTION_LIMITS.total} questions for this exchange.`
@@ -120,6 +117,7 @@ export function AskForm({
         </form>
       )}
       <Feedback {...action} />
+      <BlankLines />
     </div>
   );
 }

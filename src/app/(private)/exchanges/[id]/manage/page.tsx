@@ -21,7 +21,7 @@ export default async function ManagePage({ params }: { params: Promise<{ id: str
   const { recipient, ...rest } = await resource<ExchangeDetail>('exchange', { exchange_id: id });
   if (!rest.admin) notFound();
   // everything passed to the browser can be read there, so take out whatever says who the match is
-  const data: ExchangeDetail = { ...rest, recipient: null, questions: [] };
+  const data: ExchangeDetail = { ...rest, recipient: null, recap: null, questions: [] };
   const { exchange: e } = data;
   const [group, wishlists] = await Promise.all([
     resource<GroupDetail>('group', { group_id: e.group_id }),

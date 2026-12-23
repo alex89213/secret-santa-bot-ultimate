@@ -42,8 +42,9 @@
   --ink: #1d3329;
   --ink-soft: #4d5b4e;
   --ink-red: #a92f28;
-  --paper: #e6d9bf;
-  --paper-line: #c9b993;
+  --paper: #efe4cc;
+  --paper-fold: #e8dbbe;
+  --paper-line: #cdbd98;
   --drift: #d3e0e0;
   --drift-shaded: #adc4c7;
   --drift-bright: #f4f8f7;
@@ -1266,6 +1267,53 @@ select {
 .tag-front .avatar {
   background: var(--ink);
 }
+.tag-front.red {
+  color: var(--on-primary);
+  background:
+    radial-gradient(circle at 34px 50%, var(--gold) 12px, transparent 12.5px),
+    repeating-linear-gradient(-45deg, var(--cream) 0 9px, var(--primary) 9px 18px) right / 18px 100%
+      no-repeat,
+    var(--primary);
+}
+.gift-tag .tag-front.red b {
+  color: inherit;
+}
+.gift-tag.still {
+  transform: none;
+}
+.recap-tags {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 8px 28px;
+  margin-top: -20px;
+}
+.recap-tags .tag-hanger {
+  max-width: none;
+}
+.recap-tags .tag-hanger + .tag-hanger {
+  animation-delay: 0.12s;
+}
+.own-years a.row-link {
+  justify-content: flex-start;
+  gap: 14px;
+}
+.year {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--good);
+  color: var(--ink);
+  font: 700 14px/1 var(--font-display);
+}
+.own-years > li:nth-child(3n + 2) .year {
+  background: var(--gold);
+}
+.own-years > li:nth-child(3n) .year {
+  background: var(--red);
+}
 .tag-back {
   color: var(--on-primary);
   transform: rotateX(180deg);
@@ -1433,24 +1481,18 @@ select {
   margin-top: -30px;
   filter: drop-shadow(0 6px 0 #0004);
 }
-.board .gift-tag {
+:is(.board, .recap-tags) .gift-tag {
   height: 140px;
 }
-.board .tag-side {
+:is(.board, .recap-tags) .tag-side {
   gap: 20px;
   padding: 16px 44px 16px 72px;
 }
-.board .tag-side .avatar {
+:is(.board, .recap-tags) .tag-side .avatar {
   --avatar: 84px;
 }
-.board .tag-front b {
+:is(.board, .recap-tags) .tag-front b {
   font-size: clamp(26px, 3.4vw, 40px);
-}
-.board-side .own-wishes {
-  flex: 1;
-  min-height: 0;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
-  align-content: stretch;
 }
 .mini-wishes {
   list-style: none;
@@ -1476,9 +1518,6 @@ select {
   color: var(--red);
   font: 700 16px/1.45 var(--font-display);
 }
-.board:not(.waiting) .first-wish {
-  flex: 1;
-}
 .tips {
   list-style: none;
   margin: 8px 0 0;
@@ -1488,9 +1527,6 @@ select {
 .tips li {
   padding: 10px 0;
   border-top: 1px solid var(--line);
-}
-.board.waiting .tips {
-  display: none;
 }
 .quick-add {
   display: flex;
@@ -1560,9 +1596,19 @@ select {
   min-width: 0;
   margin: -26px 14px 0 26px;
   padding: 48px 28px 16px;
-  border-radius: 0 0 6px 6px;
-  background: var(--paper);
   color: var(--ink);
+  /* a sheet that was folded in three, cut with a wavy edge at the bottom */
+  background:
+    linear-gradient(
+        transparent calc(33.3% - 14px),
+        var(--paper-fold) 33.3%,
+        transparent calc(33.3% + 1px) calc(66.6% - 1px),
+        var(--paper-fold) 66.6%,
+        transparent calc(66.6% + 14px)
+      )
+      0 0 / 100% calc(100% - 7px) no-repeat,
+    linear-gradient(var(--paper), var(--paper)) 0 0 / 100% calc(100% - 7px) no-repeat,
+    radial-gradient(circle at 50% 0, var(--paper) 6.5px, transparent 7px) 0 100% / 16px 7px repeat-x;
 }
 .letter :focus-visible {
   outline-color: var(--ink);
@@ -1578,8 +1624,16 @@ select {
   color: var(--ink-soft);
 }
 .letter header {
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--paper-line);
+  padding-bottom: 12px;
+  /* a strip like the end of a gift tag */
+  background: repeating-linear-gradient(
+      -45deg,
+      var(--cream) 0 6px,
+      var(--berry) 6px 12px,
+      var(--cream) 12px 18px,
+      var(--pine) 18px 24px
+    )
+    0 100% / 100% 4px no-repeat;
 }
 .letter footer {
   padding-top: 10px;
@@ -1748,7 +1802,6 @@ select {
 .letter.own {
   margin: 0;
   padding-top: 26px;
-  border-radius: 6px;
 }
 .letter.own h2 {
   font-size: 28px;
@@ -1853,6 +1906,116 @@ select {
 .asked-side > * {
   margin-bottom: 24px;
 }
+/* the rest of a page. the holly only shows when there's room for it */
+.blank-lines {
+  display: none;
+  flex: 1;
+  container-type: size;
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+.blank-lines::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(transparent 0 51px, var(--paper-line) 51px 52px);
+  mask: linear-gradient(#000, transparent 92%);
+}
+.blank-lines svg {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: 12px;
+  width: 84px;
+  rotate: -8deg;
+}
+/* someone's own letter, tucked into an envelope */
+.envelope {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+/* the inside of the envelope, behind the letter */
+.envelope::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 128px;
+  border-radius: 10px;
+  background: var(--danger);
+}
+.letter.tucked {
+  position: relative;
+  margin: 0 16px -22px;
+  padding: 24px 24px 34px;
+  animation: tuck 0.9s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes tuck {
+  from {
+    translate: 0 70px;
+  }
+}
+.letter.tucked h2 {
+  font-size: 26px;
+}
+.letter.tucked header p {
+  flex-basis: 100%;
+}
+.letter.tucked .letter-wishes > li {
+  padding: 11px 0;
+}
+.letter.tucked .add-wish {
+  padding: 12px 0 0;
+}
+.letter.tucked input {
+  background: var(--cream);
+  border-color: var(--ink-soft);
+}
+.envelope-front {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  height: 104px;
+  padding: 0 20px 6px 26px;
+  border-radius: 4px 4px 10px 10px;
+  color: var(--on-primary);
+  font: 600 20px/1.25 var(--font-display);
+  background:
+    repeating-linear-gradient(
+        -45deg,
+        var(--cream) 0 10px,
+        var(--primary) 10px 20px,
+        var(--pine) 20px 30px,
+        var(--primary) 30px 40px
+      )
+      0 100% / 100% 7px no-repeat,
+    var(--primary);
+  box-shadow: 0 -5px 12px -4px var(--shadow);
+}
+.envelope-front p span {
+  display: block;
+  font: 400 14px/1.5 var(--font-body);
+}
+.stamp {
+  flex: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 68px;
+  background:
+    linear-gradient(var(--ink), var(--ink)) center / 44px 54px no-repeat,
+    radial-gradient(circle, transparent 2.6px, var(--cream) 3px) -4px -4px / 8px 8px,
+    linear-gradient(var(--cream), var(--cream)) center / 50px 60px no-repeat;
+  rotate: 3deg;
+}
+.stamp svg {
+  width: 38px;
+}
 /* the back of an envelope, drawn as one flap over the paper */
 .letter.sealed {
   position: relative;
@@ -1888,9 +2051,10 @@ select {
 @media (min-width: 821px) {
   .board:not(.waiting, .done) .board-match,
   .board:not(.waiting, .done) .board-side {
-    height: 620px;
+    height: 640px;
   }
-  .board .letter {
+  .board .letter,
+  .envelope {
     flex: 1;
     min-height: 0;
   }
@@ -1902,42 +2066,31 @@ select {
     scrollbar-width: thin;
     scrollbar-color: var(--ink-soft) transparent;
   }
-  .letter-scroll > :last-child {
+  .letter-scroll > :last-child:not(.blank-lines) {
     margin-bottom: 24px;
   }
   /* a short list leaves blank lines, like the rest of a sheet of paper */
-  .letter-scroll:has(> .letter-wishes) {
+  .letter-scroll:has(> .blank-lines) {
     display: flex;
     flex-direction: column;
+  }
+  .letter-scroll:has(> .letter-wishes) {
     /* fades the last line, so it's clear there's more */
     mask: linear-gradient(#000 calc(100% - 36px), transparent);
   }
   .letter-scroll > .letter-wishes {
-    margin-bottom: 0;
+    margin-bottom: 24px;
   }
-  .letter-scroll > .letter-wishes::after {
-    content: '';
+  .blank-lines {
     display: block;
-    height: 24px;
   }
-  .letter-scroll:has(> .letter-wishes)::after {
-    content: '';
-    flex: 1;
+  .letter-wishes + .blank-lines {
     margin-top: -24px;
-    background: repeating-linear-gradient(transparent 0 81px, var(--paper-line) 81px 82px);
   }
-  /* the rest of the card is blank lines that fade out, like the letter next to it */
-  .board:not(.waiting, .done) :is(.own-wishes, .first-wish) {
-    display: flex;
-    flex-direction: column;
-  }
-  .board:not(.waiting, .done) :is(.own-wishes, .first-wish)::after {
-    content: '';
-    flex: 1;
-    min-height: 0;
-    margin-top: 20px;
-    background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px 44px);
-    mask: linear-gradient(#000, transparent 85%);
+  @container (min-height: 130px) {
+    .blank-lines svg {
+      display: block;
+    }
   }
   /* the page's letter is as long as the notes beside it, with blank lines like Home's */
   .wishlist-page > .letter {
@@ -1945,12 +2098,8 @@ select {
     flex-direction: column;
     align-self: stretch;
   }
-  .wishlist-page > .letter::after {
-    content: '';
-    flex: 1;
-    margin-top: 28px;
-    background: repeating-linear-gradient(var(--paper-line) 0 1px, transparent 1px 52px);
-    mask: linear-gradient(#000, transparent 90%);
+  .wishlist-page > .letter > .blank-lines {
+    margin-top: 8px;
   }
   .show-all {
     display: none;
@@ -2190,6 +2339,17 @@ select {
   }
   .long-phone:not(.open)::after {
     display: block;
+  }
+}
+/* a big circle takes a lot of rows on a phone */
+@media (max-width: 820px) {
+  .long-circle + .show-more {
+    display: flex;
+  }
+  .long-circle:not(.open) {
+    max-height: 640px;
+    overflow: hidden;
+    mask: linear-gradient(#000 calc(100% - 120px), transparent);
   }
 }
 /* the smallest phones are narrower than the layout, so everyone shrinks to keep their distance */
@@ -2959,11 +3119,21 @@ select {
   .letter-wishes:not(.all) > li:nth-child(n + 4) {
     display: none;
   }
+  /* the line above the footer is enough */
+  .board-match .letter-wishes > li:last-child {
+    border-bottom: 0;
+  }
   .show-all {
+    display: grid;
+    place-content: center;
     margin-bottom: 14px;
   }
   .board .tag-hanger {
     margin-top: -8px;
+  }
+  .letter.tucked {
+    margin-inline: 12px;
+    padding-inline: 18px;
   }
   .switcher {
     gap: 8px;
@@ -2971,19 +3141,16 @@ select {
   .switcher a {
     flex: 1 1 100%;
   }
-  .own-wishes .mini-wishes {
-    max-height: 240px;
-  }
   .inline-panel {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 560px) {
-  .board .tag-side {
+  :is(.board, .recap-tags) .tag-side {
     gap: 14px;
     padding: 16px 30px 16px 62px;
   }
-  .board .tag-side .avatar {
+  :is(.board, .recap-tags) .tag-side .avatar {
     --avatar: 64px;
   }
   .topbar-inner {

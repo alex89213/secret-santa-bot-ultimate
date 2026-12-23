@@ -23,18 +23,11 @@ export function MatchBoard({
   /** Goes beside the letter, or under it on narrow screens. */
   children?: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(startOpen),
-    done = data.exchange.status === 'completed';
+  const [open, setOpen] = useState(startOpen);
   return (
-    <div className={`board ${done ? 'done' : ''}`}>
+    <div className="board">
       <section className="board-match" aria-label="Your match">
-        <GiftTag
-          exchangeId={data.exchange.id}
-          person={recipient}
-          done={done}
-          open={open}
-          onTurn={setOpen}
-        />
+        <GiftTag exchangeId={data.exchange.id} person={recipient} open={open} onTurn={setOpen} />
         <Letter
           name={recipient.display_name}
           items={recipient.wishlist}
