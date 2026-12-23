@@ -88,7 +88,7 @@ export default async function Wishlist({
             <h2 className="section-title">Make it easy for them</h2>
             <ul className="tips">
               <li>Add sizes and colors where they matter.</li>
-              <li>A link saves them guessing.</li>
+              <li>Links clarify what you want.</li>
               <li>
                 {next?.budget
                   ? `Keep a few things under the ${budgetText(next)}.`

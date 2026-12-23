@@ -69,7 +69,7 @@ export function OwnWishes({
         <Feedback {...action} />
         <ul className="tips">
           <li>Add sizes and colors where they matter.</li>
-          <li>A link saves them guessing.</li>
+          <li>Links clarify what you want.</li>
           <li>Mix a few prices, so they can choose.</li>
         </ul>
       </section>
