@@ -1575,6 +1575,11 @@ textarea {
   font: 700 19px/1.3 var(--font-display);
 }
 .letter-wishes > li > div:first-of-type {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: start;
+  align-content: start;
+  gap: 4px;
   overflow-wrap: anywhere;
 }
 .letter-wishes b {
