@@ -328,7 +328,7 @@ it('makes the bot leave a removed server and says when it could not', async () =
 it('DMs everyone the database returns for a reminder and reports who it missed', async () => {
   process.env.APP_URL = 'https://santa.example';
   mocks.operation.mockResolvedValue({
-    exchange: { id: 'x', name: 'Christmas' },
+    exchange: { id: 'x', name: 'Christmas', group_id: 'g' },
     people: [
       { id: 'a', discord_id: '1', display_name: 'Ann' },
       { id: 'b', discord_id: '2', display_name: 'Ben' },
@@ -354,7 +354,7 @@ it('waits out a short rate limit, then leaves everyone else for another try on a
   vi.useFakeTimers();
   try {
     mocks.operation.mockResolvedValue({
-      exchange: { id: 'x', name: 'Christmas' },
+      exchange: { id: 'x', name: 'Christmas', group_id: 'g' },
       people: ['a', 'b', 'c'].map((id) => ({ id, discord_id: id, display_name: id })),
     });
     mocks.channel

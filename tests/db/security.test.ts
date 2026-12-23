@@ -142,7 +142,6 @@ afterAll(async () => {
   ])
     await db.query(`delete from public.${t} where group_id=any($1)`, [gids]);
   await db.query('delete from public.ssbu_groups where id=any($1)', [gids]);
-  await db.query('delete from public.ssbu_wishlist_items where discord_id=any($1)', [dids]);
   await db.query('delete from public.ssbu_instance_roles where user_id=any($1)', [users]);
   await db.query('delete from public.ssbu_profiles where id=any($1)', [users]);
   await db.query('delete from auth.identities where user_id=any($1)', [users]);
@@ -361,28 +360,31 @@ describe('database authorization and transactions', () => {
     ).rows[0] as Pair;
     const recipientIndex = mids.indexOf(pair.recipient);
     const items = await cmd<{ id: string }[]>(users[recipientIndex], 'wishlist_save', {
+      group_id: gids[0],
       title: 'Private wish',
       description: 'A surprise',
       price: 12,
       url: 'https://example.test',
     });
     await cmd(users[6], 'wishlist_save', {
+      group_id: gids[1],
       title: 'Other group private wish',
       description: '',
       price: null,
     });
     expect(
-      await asUser(users[2], 'select title from public.ssbu_wishlist_items where discord_id=$1', [
-        dids[recipientIndex],
+      await asUser(users[2], 'select title from public.ssbu_wishlist_items where member_id=$1', [
+        mids[recipientIndex],
       ]),
     ).toHaveLength(1);
     expect(
-      await asUser(users[2], 'select title from public.ssbu_wishlist_items where discord_id=$1', [
-        dids[6],
+      await asUser(users[2], 'select title from public.ssbu_wishlist_items where member_id=$1', [
+        mids[6],
       ]),
     ).toHaveLength(0);
     await expect(
       cmd(users[2], 'wishlist_save', {
+        group_id: gids[0],
         id: items[0].id,
         title: 'stolen',
         description: '',
@@ -993,8 +995,15 @@ describe('database authorization and transactions', () => {
   });
   it('keeps the wishlist in the order its owner sets', async () => {
     const titles = (items: { title: string }[]) => items.map((i) => i.title);
-    await cmd(users[3], 'wishlist_save', { title: 'Socks', description: '', price: null, url: '' });
+    await cmd(users[3], 'wishlist_save', {
+      group_id: gids[0],
+      title: 'Socks',
+      description: '',
+      price: null,
+      url: '',
+    });
     const items = await cmd<{ id: string; title: string }[]>(users[3], 'wishlist_save', {
+      group_id: gids[0],
       title: 'Book',
       description: '',
       price: null,
@@ -1002,18 +1011,58 @@ describe('database authorization and transactions', () => {
     });
     expect(titles(items).slice(-2)).toEqual(['Socks', 'Book']);
     const ids = items.map((i) => i.id).reverse();
-    expect(titles(await cmd(users[3], 'wishlist_reorder', { ids }))).toEqual(
+    expect(titles(await cmd(users[3], 'wishlist_reorder', { group_id: gids[0], ids }))).toEqual(
       titles(items).reverse(),
     );
-    await expect(cmd(users[3], 'wishlist_reorder', { ids: ids.slice(1) })).rejects.toThrow(
-      'changed',
+    await expect(
+      cmd(users[3], 'wishlist_reorder', { group_id: gids[0], ids: ids.slice(1) }),
+    ).rejects.toThrow('changed');
+    await expect(cmd(users[4], 'wishlist_reorder', { group_id: gids[0], ids })).rejects.toThrow();
+    expect(JSON.stringify(await cmd(users[3], 'wishlist', { group_id: gids[0] }))).not.toContain(
+      'member_id',
     );
-    await expect(cmd(users[4], 'wishlist_reorder', { ids })).rejects.toThrow();
-    expect(JSON.stringify(await cmd(users[3], 'wishlist'))).not.toContain('discord_id');
+  });
+  it('keeps a separate wishlist in each server', async () => {
+    const place = randomUUID();
+    const save = (group_id: string, title: string, id?: string) =>
+      cmd<{ id: string; title: string }[]>(users[4], 'wishlist_save', {
+        group_id,
+        ...(id && { id }),
+        title,
+        description: '',
+        price: null,
+      });
+    // a server's list should be closed to someone who isn't in it, even the owner
+    await expect(save(gids[1], 'Early')).rejects.toThrow('denied');
+    await expect(cmd(owner, 'wishlist', { group_id: gids[1] })).rejects.toThrow('people list');
+    await db.query(
+      'insert into public.ssbu_group_members(id,group_id,discord_id,display_name) values($1,$2,$3,$4)',
+      [place, gids[1], dids[4], 'Member 4'],
+    );
+    const first = await save(gids[0], 'Only in the first');
+    const second = await save(gids[1], 'Only in the second');
+    expect(first.map((w) => w.title)).not.toContain('Only in the second');
+    expect(second.map((w) => w.title)).toEqual(['Only in the second']);
+    await expect(save(gids[0], 'Wrong list', second[0].id)).rejects.toThrow('not found');
+    // a Santa in one server should never see the other server's list
+    await expect(
+      asUser(users[6], 'select title from public.ssbu_wishlist_items where member_id=$1', [place]),
+    ).resolves.toEqual([]);
+    // leaving the server for good should take its list along
+    await db.query('delete from public.ssbu_group_members where id=$1', [place]);
+    const left = await db.query('select 1 from public.ssbu_wishlist_items where id=$1', [
+      second[0].id,
+    ]);
+    expect(left.rows).toEqual([]);
   });
   it('shows admins who has an empty wishlist and limits reminders to once an hour', async () => {
     const eid = await createExchange();
-    await cmd(users[1], 'wishlist_save', { title: 'Secret title', description: '', price: null });
+    await cmd(users[1], 'wishlist_save', {
+      group_id: gids[0],
+      title: 'Secret title',
+      description: '',
+      price: null,
+    });
     type Status = {
       people: { id: string; has_wishes: boolean }[];
       reminded_recently: boolean;
@@ -1126,6 +1175,7 @@ describe('database authorization and transactions', () => {
     const wish = async (uid: string) =>
       (
         await cmd<{ id: string }[]>(uid, 'wishlist_save', {
+          group_id: gids[0],
           title: 'Socks',
           description: '',
           url: '',
@@ -1170,7 +1220,7 @@ describe('database authorization and transactions', () => {
     const many = await Promise.allSettled([1, 2, 3, 4, 5].map((n) => ask(`Question ${n}`)));
     expect(many.filter((r) => r.status === 'fulfilled')).toHaveLength(3);
     // a picked wish that gets deleted should leave the gift picked
-    await cmd(receiver, 'wishlist_delete', { id: wanted });
+    await cmd(receiver, 'wishlist_delete', { group_id: gids[0], id: wanted });
     expect((await seen(santa)).plan).toEqual({ wish_id: null, picked: true, wrapped: false });
     // finishing the exchange closes the open questions, and deleting it removes everything
     await cmd(owner, 'exchange_status', { exchange_id: eid, status: 'completed' });

@@ -33,10 +33,10 @@ export function DeleteServer({ group }: { group: GroupDetail['group'] }) {
   return (
     <DeleteByName
       heading="Remove this server"
-      hint="Deletes its people, exchanges and history, and the bot leaves."
+      hint="Deletes its people, exchanges, history and wishlists, and the bot leaves."
       button="Remove server"
       name={group.name}
-      warning="This deletes the server’s people, exchanges, past years and matches from this site for good, and the bot leaves the Discord server. Wishlists stay with their owners. Nothing in Discord is deleted."
+      warning="This deletes the server’s people, exchanges, past years, matches and wishlists from this site for good, and the bot leaves the Discord server. Nothing in Discord is deleted."
       onDelete={async (confirm_name) => {
         const { left } = await api<{ left: boolean }>('group_delete', {
           group_id: group.id,

@@ -819,6 +819,7 @@ textarea {
   flex-wrap: wrap;
   border-bottom: 1px solid var(--line);
 }
+.subtabs a,
 .subtabs button {
   background: none;
   border: 0;
@@ -828,6 +829,7 @@ textarea {
   font-weight: 600;
   font-size: 14px;
 }
+.subtabs a[aria-current='page'],
 .subtabs button[aria-selected='true'] {
   color: var(--text);
   border-bottom-color: var(--primary);

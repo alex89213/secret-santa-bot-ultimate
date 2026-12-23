@@ -26,6 +26,12 @@ let accessToken = '',
   refreshToken = '';
 const discordId = '710000000000000001',
   otherIds = ['710000000000000002', '710000000000000003', '710000000000000004'];
+const otherGroupId = randomUUID();
+/** Removes a server that has people but no exchanges. */
+async function removeGroup(id: string) {
+  await pool.query('delete from public.ssbu_group_members where group_id=$1', [id]);
+  await pool.query('delete from public.ssbu_groups where id=$1', [id]);
+}
 test.beforeAll(async () => {
   if ((await pool.query('select count(*)::int n from public.ssbu_instance_roles')).rows[0].n)
     throw new Error(
@@ -58,6 +64,7 @@ test.beforeAll(async () => {
   refreshToken = session.data.session!.refresh_token;
 });
 test.afterAll(async () => {
+  await removeGroup(otherGroupId);
   if (groupId) {
     for (const table of ['ssbu_notification_deliveries', 'ssbu_draw_reports'])
       await pool.query(
@@ -80,9 +87,6 @@ test.afterAll(async () => {
     await pool.query('delete from public.ssbu_groups where id=$1', [groupId]);
   }
   if (uid) {
-    await pool.query('delete from public.ssbu_wishlist_items where discord_id=any($1)', [
-      [discordId, ...otherIds],
-    ]);
     await pool.query('delete from public.ssbu_instance_roles where user_id=$1', [uid]);
     await pool.query('delete from public.ssbu_profiles where id=$1', [uid]);
     await pool.query("delete from auth.identities where user_id=$1 and provider='discord'", [uid]);
@@ -501,7 +505,7 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
     .poll(async () =>
       (
         await pool.query(
-          'select title from public.ssbu_wishlist_items where discord_id=$1 order by position',
+          'select w.title from public.ssbu_wishlist_items w join public.ssbu_group_members m on m.id=w.member_id where m.discord_id=$1 order by w.position',
           [discordId],
         )
       ).rows.map((r) => r.title),
@@ -513,6 +517,29 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(wishes).toHaveText(['Board game', 'Cozy forest-green scarf']);
   await expect(page.getByText(/Top wish|Nice to have|Would love/)).toHaveCount(0);
+  // a second server should come with its own empty list
+  await pool.query(
+    'insert into public.ssbu_groups(id,name,guild_id,created_by) values($1,$2,$3,$4)',
+    [otherGroupId, 'The Book Club', '720000000000000002', uid],
+  );
+  await pool.query(
+    'insert into public.ssbu_group_members(group_id,discord_id,display_name) values($1,$2,$3)',
+    [otherGroupId, discordId, 'Alex Winter'],
+  );
+  await page.reload();
+  const servers = page.getByRole('navigation', { name: 'Servers' });
+  await expect(servers.getByRole('link', { name: 'The Fireside Club' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await servers.getByRole('link', { name: 'The Book Club' }).click();
+  await page.getByLabel('What would you love?').fill('Reading lamp');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(wishes).toHaveText(['Reading lamp']);
+  await page.screenshot({ path: 'output/playwright/wishlist-servers.png', fullPage: true });
+  await servers.getByRole('link', { name: 'The Fireside Club' }).click();
+  await expect(wishes).toHaveText(['Board game', 'Cozy forest-green scarf']);
+  await removeGroup(otherGroupId);
   // home should show the whole exchange, with the date the admin sets
   await page.goto(`/exchanges/${exchangeId}/manage`);
   await page.getByRole('button', { name: 'Add a date' }).click();
@@ -536,14 +563,14 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   // picking a wish should check off the gift, and both should survive a reload
   const recipient = (
     await pool.query(
-      'select r.discord_id, r.display_name from public.ssbu_assignments a join public.ssbu_group_members g on g.id=a.giver join public.ssbu_group_members r on r.id=a.recipient where a.exchange_id=$1 and g.discord_id=$2',
+      'select r.id, r.display_name from public.ssbu_assignments a join public.ssbu_group_members g on g.id=a.giver join public.ssbu_group_members r on r.id=a.recipient where a.exchange_id=$1 and g.discord_id=$2',
       [exchangeId, discordId],
     )
   ).rows[0];
   for (let i = 1; i <= 10; i++)
     await pool.query(
-      'insert into public.ssbu_wishlist_items(discord_id,title,position) values($1,$2,$3)',
-      [recipient.discord_id, `Wish ${i}`, i],
+      'insert into public.ssbu_wishlist_items(member_id,title,position) values($1,$2,$3)',
+      [recipient.id, `Wish ${i}`, i],
     );
   await page.reload();
   const letter = page.getByRole('region', { name: `${recipient.display_name}’s wishlist` });

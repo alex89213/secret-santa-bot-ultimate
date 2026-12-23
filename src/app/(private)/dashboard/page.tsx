@@ -38,7 +38,7 @@ function byImportance(a: ExchangeDetail, b: ExchangeDetail) {
 }
 export default async function Home() {
   const ctx = await pageContext();
-  const eligible = ctx.owner || ctx.groups.length > 0;
+  const joined = ctx.groups.filter((g) => g.own_member_id);
   const current = ctx.groups
     .flatMap((g) => g.exchanges)
     .filter((e) => !e.historical && e.status !== 'completed');
@@ -47,13 +47,19 @@ export default async function Home() {
     .filter((e) => !e.historical && e.status === 'completed')
     .sort((a, b) => b.sequence - a.sequence);
   // load each current exchange to get the person's match, there are only ever a few
-  const [open, details, wishes, questions] = await Promise.all([
+  const [open, details, lists, questions] = await Promise.all([
     openTags(),
     Promise.all(current.map((e) => resource<ExchangeDetail>('exchange', { exchange_id: e.id }))),
-    eligible ? resource<WishlistItem[]>('wishlist') : Promise.resolve([]),
+    Promise.all(joined.map((g) => resource<WishlistItem[]>('wishlist', { group_id: g.id }))),
     resource<SantaQuestion[]>('questions'),
   ]);
+  const wishlists = joined.map((group, i) => ({ group, items: lists[i] }));
   const [main, ...others] = details.sort(byImportance);
+  // the owner has no wishlist in a server they aren't part of
+  const own = wishlists.find((w) => w.group.id === main?.exchange.group_id);
+  const ownWishes = own && (
+    <OwnWishes groupId={own.group.id} items={own.items} status={main.exchange.status} />
+  );
   const serverToday = today(new Date(), true);
   return (
     <>
@@ -101,13 +107,13 @@ export default async function Home() {
               startOpen={open.has(main.exchange.id)}
               serverToday={serverToday}
             >
-              <OwnWishes items={wishes} status={main.exchange.status} />
+              {ownWishes}
             </MatchBoard>
           ) : (
             <div className="board waiting">
               <HatCard data={main} />
               <div className="board-side">
-                <OwnWishes items={wishes} status={main.exchange.status} />
+                {ownWishes}
                 <HowItWorks data={main} />
               </div>
             </div>
@@ -168,15 +174,35 @@ export default async function Home() {
                 <p className="muted">You’re not in any servers yet.</p>
               )}
             </section>
-            {eligible && (
+            {wishlists.length === 1 && (
               <section className="stack">
                 <div className="row between">
                   <h2 className="section-title">My wishlist</h2>
                   <Link className="btn link" href="/wishlist">
-                    {wishes.length ? 'Edit' : 'Add wishes'}
+                    {wishlists[0].items.length ? 'Edit' : 'Add wishes'}
                   </Link>
                 </div>
-                <WishlistList items={wishes.slice(0, 5)} compact />
+                <WishlistList items={wishlists[0].items.slice(0, 5)} compact />
+              </section>
+            )}
+            {wishlists.length > 1 && (
+              <section className="stack">
+                <h2 className="section-title">My wishlists</h2>
+                <ul className="plain-list">
+                  {wishlists.map(({ group, items }) => (
+                    <li key={group.id}>
+                      <Link className="row-link" href={`/wishlist?server=${group.id}`}>
+                        <span>
+                          <span className="name">{group.name}</span>
+                          <span className="meta">
+                            {' '}
+                            · {items.length ? plural(items.length, 'wish', 'wishes') : 'Empty'}
+                          </span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               </section>
             )}
           </div>

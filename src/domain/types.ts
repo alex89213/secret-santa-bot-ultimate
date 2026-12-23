@@ -45,6 +45,8 @@ export type Group = {
   name: string;
   guild_id: string;
   admin: boolean;
+  /** Null for the site's owner in a server they haven't been added to. */
+  own_member_id: string | null;
   member_count: number;
   exchanges: Exchange[];
 };

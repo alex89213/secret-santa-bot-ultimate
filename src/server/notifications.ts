@@ -35,11 +35,11 @@ export function notificationText(
   ].join('\n');
 }
 /** Writes the reminder DM for someone in an exchange whose wishlist is empty. */
-export function reminderText(exchange: { name: string }, origin: string) {
+export function reminderText(exchange: { name: string; group_id: string }, origin: string) {
   return [
     `🎁 **${dmTitle(exchange.name)}**`,
     "Your wishlist is empty. Add a few ideas so your Secret Santa knows what you'd like:",
-    `${origin}/wishlist`,
+    `${origin}/wishlist?server=${exchange.group_id}`,
   ].join('\n');
 }
 /** Removes characters that would format, mention or hide a link in what someone typed. */

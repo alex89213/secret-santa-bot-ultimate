@@ -63,7 +63,11 @@ export default async function ExchangePage({ params }: { params: Promise<{ id: s
           startOpen={(await openTags()).has(e.id)}
           serverToday={serverToday}
         >
-          <OwnWishes items={await resource<WishlistItem[]>('wishlist')} status={e.status} />
+          <OwnWishes
+            groupId={e.group_id}
+            items={await resource<WishlistItem[]>('wishlist', { group_id: e.group_id })}
+            status={e.status}
+          />
         </MatchBoard>
       ) : (
         <Empty title="No match here">{noMatch(data)}</Empty>

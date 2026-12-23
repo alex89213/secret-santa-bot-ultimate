@@ -19,11 +19,13 @@ import { useSlide } from './use-slide';
 const LIMIT = 100;
 /** How close to the edge of the window a dragged wish has to be to scroll the page, in pixels. */
 const EDGE = 70;
-/** Edits the signed-in person's wishlist. */
+/** Edits the signed-in person's wishlist in one server. */
 export function WishlistEditor({
+  groupId,
   initial,
   currency,
 }: {
+  groupId: string;
   initial: WishlistItem[];
   /** Shows prices in this currency. */
   currency?: string;
@@ -68,7 +70,11 @@ export function WishlistEditor({
     while (ids() !== saved.current.map((w) => w.id).join()) {
       const sent = order.current;
       const result = await action.run(
-        () => api<WishlistItem[]>('wishlist_reorder', { ids: sent.map((w) => w.id) }),
+        () =>
+          api<WishlistItem[]>('wishlist_reorder', {
+            group_id: groupId,
+            ids: sent.map((w) => w.id),
+          }),
         '',
       );
       if (!result) {
@@ -133,14 +139,20 @@ export function WishlistEditor({
                 onCancel={() => setEditing(null)}
                 onSave={async (wish) => {
                   const next = await action.run(
-                    () => api<WishlistItem[]>('wishlist_save', { id: item.id, ...wish }),
+                    () =>
+                      api<WishlistItem[]>('wishlist_save', {
+                        group_id: groupId,
+                        id: item.id,
+                        ...wish,
+                      }),
                     '',
                   );
                   if (accept(next)) setEditing(null);
                 }}
                 onRemove={async () => {
                   const next = await action.run(
-                    () => api<WishlistItem[]>('wishlist_delete', { id: item.id }),
+                    () =>
+                      api<WishlistItem[]>('wishlist_delete', { group_id: groupId, id: item.id }),
                     'Removed.',
                   );
                   if (accept(next)) setEditing(null);
@@ -206,6 +218,7 @@ export function WishlistEditor({
             const next = await action.run(
               () =>
                 api<WishlistItem[]>('wishlist_save', {
+                  group_id: groupId,
                   title,
                   description: '',
                   url: '',

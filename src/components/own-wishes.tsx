@@ -1,6 +1,6 @@
 /**
- * Description:  Card with the person's own wishlist as their Santa sees it, or a quick way to add a
- *               first wish.
+ * Description:  Card with the person's own wishlist in one server as their Santa sees it, or a quick
+ *               way to add a first wish.
  * Author:       Alex
  * Dependencies: react, next, domain/types.ts, components/api.ts, components/feedback.tsx
  * @packageDocumentation
@@ -12,11 +12,13 @@ import { useRouter } from 'next/navigation';
 import type { Exchange, WishlistItem } from '@/domain/types';
 import { api, useAction } from './api';
 import { Feedback } from './feedback';
-/** Shows the signed-in person's own wishlist, or a quick way to add a first wish. */
+/** Shows the signed-in person's wishlist in a server, or a quick way to add a first wish. */
 export function OwnWishes({
+  groupId,
   items,
   status,
 }: {
+  groupId: string;
   items: WishlistItem[];
   status: Exchange['status'];
 }) {
@@ -41,7 +43,14 @@ export function OwnWishes({
             ev.preventDefault();
             const title = field.current!.value;
             await action.run(
-              () => api('wishlist_save', { title, description: '', url: '', price: null }),
+              () =>
+                api('wishlist_save', {
+                  group_id: groupId,
+                  title,
+                  description: '',
+                  url: '',
+                  price: null,
+                }),
               '',
             );
             router.refresh();
@@ -82,7 +91,7 @@ export function OwnWishes({
           <li key={item.id}>{item.title}</li>
         ))}
       </ol>
-      <Link className="btn primary" href="/wishlist">
+      <Link className="btn primary" href={`/wishlist?server=${groupId}`}>
         {status === 'completed' ? 'Tidy my wishlist' : 'Add a wish'}
       </Link>
     </section>

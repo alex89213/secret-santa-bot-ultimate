@@ -38,6 +38,7 @@ const settingsInput = {
   recent_count: z.number().int().min(1).max(100),
 };
 const wishlistInput = z.object({
+  group_id,
   id: uuid.optional(),
   title: name.max(120),
   description: z.string().max(2000),
@@ -102,10 +103,10 @@ export const inputs = {
   }),
   question_ask: z.object({ exchange_id, question: name.max(200) }),
   question_answer: z.object({ question_id: uuid, answer: name.max(500) }),
-  wishlist: z.object({}),
+  wishlist: z.object({ group_id }),
   wishlist_save: wishlistInput,
-  wishlist_delete: z.object({ id: uuid }),
-  wishlist_reorder: z.object({ ids: z.array(uuid).max(100) }),
+  wishlist_delete: z.object({ group_id, id: uuid }),
+  wishlist_reorder: z.object({ group_id, ids: z.array(uuid).max(100) }),
   notifications_queue: z.object({ exchange_id }),
   notifications_retry: z.object({ exchange_id, acknowledge: z.literal(true) }),
   notifications_process: z.object({ exchange_id }),

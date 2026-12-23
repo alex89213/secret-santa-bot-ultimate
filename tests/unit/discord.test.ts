@@ -152,12 +152,14 @@ it('writes the DM with the budget as a currency symbol and no ping-able text', (
     ].join('\n'),
   );
 });
-it('writes the wishlist reminder with a link to the wishlist page', () => {
-  expect(reminderText({ name: 'Christmas @everyone' }, 'https://santa.example')).toBe(
+it('writes the wishlist reminder with a link to the wishlist in that server', () => {
+  expect(
+    reminderText({ name: 'Christmas @everyone', group_id: 'g' }, 'https://santa.example'),
+  ).toBe(
     [
       '🎁 **Christmas everyone**',
       "Your wishlist is empty. Add a few ideas so your Secret Santa knows what you'd like:",
-      'https://santa.example/wishlist',
+      'https://santa.example/wishlist?server=g',
     ].join('\n'),
   );
 });

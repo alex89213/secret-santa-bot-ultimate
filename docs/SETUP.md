@@ -175,7 +175,7 @@ Discord comes back to the new server's **People** tab. Check everyone who might 
 
 **Make admin** lets someone else run exchanges for that server. Admins can't add or remove servers, and they only see servers they've been added to.
 
-To add another server, go back to **Manage** and choose **Add to Discord** again. Each server has its own people, exchanges and history. Wishlists belong to the person, so they carry over between servers.
+To add another server, go back to **Manage** and choose **Add to Discord** again. Each server has its own people, exchanges, history and wishlists. Someone in two servers keeps a separate list in each, so their two Santas don't buy the same gift.
 
 ## 8. Run an exchange
 

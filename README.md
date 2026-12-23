@@ -1,6 +1,6 @@
 # Secret Santa Bot Ultimate
 
-A self-hosted Secret Santa site for Discord communities. Admins draw names on the website, everyone keeps a wishlist that carries over from year to year, and a Discord bot DMs each person their match.
+A self-hosted Secret Santa site for Discord communities. Admins draw names on the website, everyone keeps a wishlist, and a Discord bot DMs each person their match.
 
 ![The home page, with a match on a gift tag and their wishlist below it](docs/images/home.png)
 
@@ -8,7 +8,7 @@ A self-hosted Secret Santa site for Discord communities. Admins draw names on th
 - **Remembers past years.** Never repeat a match, avoid the last few exchanges, or allow repeats only when there's no other way. Years from before the site can be added too, including people who have left the server.
 - **No spoilers for admins.** Admins can check a draw one match at a time. The whole list stays hidden unless they ask for it.
 - **A party page.** Spin a wreath to pick who opens a gift next, then open the box to reveal who it's from.
-- **Reusable wishlists.** A numbered list, most wanted first. Only its owner and whoever drew their name can see it.
+- **Reusable wishlists.** A numbered list for each server, most wanted first. It carries over from year to year, and only its owner and whoever drew their name can see it.
 - **Anonymous questions.** Ask a match about sizes or colors. The bot passes it on without saying who asked, and they answer on their wishlist page.
 - **DMs that pick up where they left off.** Sending respects Discord's rate limits, can be resumed, and asks before retrying anything that might send twice.
 - **One site for many servers.** One website, one Supabase project and one Discord bot, all run by the same person. There's no central service, no slash commands and no bot process to keep running.

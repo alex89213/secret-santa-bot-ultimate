@@ -204,7 +204,7 @@ const handlers: Handlers = {
   async wishlist_remind(user, payload) {
     // the database checks the admin and the hourly limit, then returns who to remind
     const round = await operation<{
-      exchange: { id: string; name: string };
+      exchange: { id: string; name: string; group_id: string };
       people: { id: string; discord_id: string; display_name: string }[];
     }>('wishlist_reminder', user.id, payload);
     const rest = new DiscordRest(),
