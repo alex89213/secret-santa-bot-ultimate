@@ -8,7 +8,7 @@ Wishlists are ideas, not reservations. Everyone chooses their own gifts, and arr
 
 - **One gift circle.** Everyone gives once and receives once, in a single loop with no pairs or smaller groups.
 - **Remembers past years.** Never repeat a match, avoid the last few exchanges, or allow repeats only when there's no other way. Years from before the site can be added too, including people who have left the server.
-- **No spoilers for admins.** Admins can check a draw one match at a time. The whole list stays hidden unless they ask for it.
+- **No spoilers for admins.** Admins can check a draw one match at a time. Anything that gives away the whole circle needs a second confirmation.
 - **A party page.** Spin a wreath to pick who opens a gift next, then open the box to reveal who it's from.
 - **Keeping people apart.** Couples, siblings or anyone else can be set to never draw each other.
 - **A look back.** Once an exchange is marked as done, everyone sees who had them, how the whole circle fit together, and their own matches from past years.
@@ -16,6 +16,7 @@ Wishlists are ideas, not reservations. Everyone chooses their own gifts, and arr
 - **Wishlist DMs.** The bot tells a Santa when their match adds, changes or removes a wish.
 - **Anonymous questions.** Ask a match about sizes or colors. The bot passes it on without saying who asked, and they answer on their wishlist page.
 - **DMs that pick up where they left off.** Sending respects Discord's rate limits, can be resumed, and asks before retrying anything that might send twice.
+- **Animations are optional.** The site follows each device's reduced motion setting, and a menu at the bottom of every page can override it.
 - **One site for many servers.** One website, one Supabase project and one Discord bot, all run by the same person. There's no central service, no slash commands and no bot process to keep running.
 
 ## How it works

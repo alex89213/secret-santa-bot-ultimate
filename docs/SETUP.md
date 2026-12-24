@@ -186,7 +186,7 @@ To add another server, go back to **Servers** and choose **Add to Discord** agai
 1. If the group has done this before, open the server and choose **Add a past year** first. Draws can then avoid repeating old matches.
    If some people shouldn't draw each other, like a couple or siblings, choose **Keep people apart** on the same page. Don't add them as a past year, since people see their own past matches once an exchange is done.
 2. Choose **Start an exchange**, then pick who's in. **Servers** always shows the next step from here.
-3. Choose **Draw names**. **Check matches** shows part of the draw without giving away the rest.
+3. Choose **Draw names**. **Check matches** shows part of the draw, and asks first when that's enough to work out the rest.
 4. Choose **Lock in matches**. This is permanent.
 5. Choose **Send everyone their match**. Each person gets a DM with their match and a link to the site.
 
@@ -198,7 +198,7 @@ After that, everyone sees their match and that person's wishlist on **Home**. An
 
 ![The home page, with a match on a gift tag, their wishlist, and everyone as snowmen on a mountain](images/home.png)
 
-At the party, choose **Open the party page** on a shared screen. Spin the wreath to pick the next person and open their box when they’re ready to see who gave them their gift. Each visit starts a fresh party; turns are not saved, and refreshing starts over.
+At the party, choose **Open the party page** on a shared screen. Spin the wreath to pick the next person, then open their box to see who their gift is from. Turns aren't saved, so leaving or refreshing the page starts over.
 
 Once every gift is open, choose **Mark as done** on the **Manage** page. **Home** then shows everyone in the server who gave to whom. This can't be undone.
 
@@ -206,7 +206,9 @@ Once every gift is open, choose **Mark as done** on the **Manage** page. **Home*
 
 The **Wishlist** page is where everyone writes their own list and answers questions from their Secret Santa. The bot sends a DM with a link when there's a new question.
 
-Once matches are sent, changing a wishlist also DMs that person's Secret Santa. Changes made within ten minutes go in the same DM. Removing someone’s site access takes them out of drafts and future draws, but never changes a locked match. To start over with a different group of people, delete the exchange and create a new one. Tell everyone to ignore old match DMs and check whether gifts have already been bought.
+Once matches are sent, changing a wishlist also DMs that person's Secret Santa. Changes made within ten minutes go in the same DM.
+
+**Remove access** on the **People** page takes someone out of draws that aren't locked in, and out of future ones. It never changes a locked-in match, so their Santa keeps them. To draw again without that person, delete the exchange and start a new one. Tell everyone to ignore their old match, and check if anyone has already bought a gift.
 
 ![The wishlist page, with a list written as a letter to Santa and a question to answer](images/wishlist.png)
 
@@ -225,9 +227,17 @@ npx vercel deploy --prod
 
 Keep that order. New code can depend on new tables, so the database goes first. `db push` lists anything new and asks before running it. Add `--dry-run` to only see the list.
 
-Keep applied migration files in the repository. The `20261224000000_keep_apart.sql` migration was previously folded into the initial schema; it is retained here so existing installs from before that change can still upgrade. An install that already ran it should not run it twice. Fresh installs safely encounter the same objects again. If your remote migration history differs, inspect `npx supabase migration list --linked` and the schema before making any repairs.
+If `db push` says the remote migration history doesn't match, run `npx supabase migration list --linked` and compare it with `supabase/migrations` before repairing anything.
 
-For the review hardening update, pause notification workers before applying the migrations. Completed exchanges stop sending pending match DMs; already sent DMs cannot be recalled. Removing access always keeps locked matches intact, even for a two-person exchange. If a match DM has already been claimed, it may still arrive, but the removed user no longer has group access and a failed send cannot be retried until access is restored. It does not automatically remove people who leave Discord. Wishlist prices saved before this update have no recorded currency until their owner sets one. Apply the database update before deploying the new site, and avoid removing members during that rollout.
+### Updating to the December 24, 2026 version
+
+This update has three migrations. The first, `20261224000000_keep_apart.sql`, is also part of the main schema file. It's there for sites set up before that, and is safe to run on a site that already has those tables.
+
+Don't send matches or remove anyone between `db push` and the deploy. Afterwards:
+
+- Marking an exchange as done cancels any match DMs that weren't sent. This also applies to exchanges that are already done.
+- Removing someone no longer changes locked-in matches.
+- Wishlist prices now keep their own currency. Older prices say "currency not recorded" until their owner picks one.
 
 ## Changing a setting
 
@@ -277,9 +287,11 @@ A free Supabase project is paused when nothing uses it for a while. If the whole
 
 ### Sending DMs
 
-| Status                   | What it means                                 | What to do                                                           |
-| ------------------------ | --------------------------------------------- | -------------------------------------------------------------------- |
-| DMs closed               | The person blocks DMs from server members     | Ask them to allow DMs in that server, then **Try failed ones again** |
-| Discord asked us to wait | Discord is limiting how fast the bot can send | Nothing. Sending continues on its own                                |
-| might have been sent     | Discord didn't confirm the message            | Ask the person before retrying, so they don't get it twice           |
-| Discord unavailable      | Discord is down, or the bot token is wrong    | Check `DISCORD_BOT_TOKEN`, then retry                                |
+| Status                        | What it means                                 | What to do                                                           |
+| ----------------------------- | --------------------------------------------- | -------------------------------------------------------------------- |
+| DMs closed                    | The person blocks DMs from server members     | Ask them to allow DMs in that server, then **Try failed ones again** |
+| Discord asked us to wait      | Discord is limiting how fast the bot can send | Nothing. Sending continues on its own                                |
+| might have been sent          | Discord didn't confirm the message            | Ask the person before retrying, so they don't get it twice           |
+| access removed                | The person was removed from the server's list | Restore their access, then **Try failed ones again**                 |
+| exchange ended before sending | The exchange was marked as done first         | Nothing. It can't be sent anymore                                    |
+| Discord unavailable           | Discord is down, or the bot token is wrong    | Check `DISCORD_BOT_TOKEN`, then retry                                |
