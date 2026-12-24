@@ -50,6 +50,7 @@ const wishlistInput = z.object({
       .refine((s) => /^https?:\/\//.test(s), 'Use an http or https URL.'),
   ]),
   price: nullableMoney,
+  price_currency: z.enum(CURRENCIES).nullable().optional(),
 });
 /**
  * The input for every command the browser may send. A command that isn't listed here is refused, so
@@ -69,6 +70,7 @@ export const inputs = {
     display_name: name.max(100),
     role: z.enum(['member', 'admin']).optional(),
     active: z.boolean().optional(),
+    preserve_matches: z.boolean().optional(),
   }),
   past_member_add: z.object({
     group_id,

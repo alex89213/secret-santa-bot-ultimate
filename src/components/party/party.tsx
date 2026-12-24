@@ -3,7 +3,7 @@
  *               box to show who it's from, and repeat until everyone has had a turn.
  * Author:       Alex
  * Dependencies: react, next, lucide-react, domain/types.ts, domain/draw.ts, components/api.ts,
- *               components/avatar.tsx, components/feedback.tsx, components/garland.tsx,
+ *               components/avatar.tsx, components/feedback.tsx, components/confirm.tsx, components/garland.tsx,
  *               components/motion.ts, components/party
  * @packageDocumentation
  */
@@ -16,6 +16,7 @@ import type { Pair } from '@/domain/draw';
 import { api } from '../api';
 import { Avatar } from '../avatar';
 import { Feedback } from '../feedback';
+import { ConfirmButton } from '../confirm';
 import { Garland } from '../garland';
 import { sleep } from '../motion';
 import { Confetti } from './confetti';
@@ -62,8 +63,8 @@ export function Party({
   const main = useRef<HTMLButtonElement>(null);
   const place = `ssbu-party-${exchange.id}`;
   const find = (id: string) => people.find((p) => p.id === id)!;
-  // whoever's box is open counts right away, without waiting for the next spin
-  const opened = box === 'open' && picked ? [...done, picked.id] : done;
+  // the saved list includes everyone whose reveal has opened or been skipped
+  const opened = done;
   // move the keyboard to the next button, so the whole party can be run with the space bar
   useEffect(() => {
     if (!target) main.current?.focus({ preventScroll: true });
@@ -99,8 +100,6 @@ export function Party({
     } catch {
       // start from the beginning when the saved place can't be read
     }
-    // a finished party starts over
-    if (ids.length === people.length) ids = [];
     save(ids);
     next(ids);
   }
@@ -135,6 +134,7 @@ export function Party({
         sleep(900),
       ]);
       setSanta(find(result.giver));
+      save([...new Set([...done, picked!.id])]);
       setBox('open');
       setBurst((n) => n + 1);
       if (sound) cheer();
@@ -144,7 +144,7 @@ export function Party({
     }
   }
   function finishTurn() {
-    const ids = [...done, picked!.id];
+    const ids = [...new Set([...done, picked!.id])];
     save(ids);
     next(ids);
   }
@@ -170,17 +170,21 @@ export function Party({
         </Link>
         <span className="row">
           {step !== 'intro' && done.length > 0 && (
-            <button
+            <ConfirmButton
               className="btn quiet"
+              label="Start over"
+              title="Start the party over?"
+              body={
+                <p>This clears this device’s saved turns. Revealed matches cannot be unseen.</p>
+              }
+              confirmLabel="Start over"
               disabled={target !== null || box === 'shaking'}
-              onClick={() => {
+              onConfirm={() => {
                 save([]);
                 setCircle(null);
                 next([]);
               }}
-            >
-              Start over
-            </button>
+            />
           )}
           <button
             className="icon-btn"
@@ -274,7 +278,7 @@ export function Party({
               <Garland people={circle} closed stagger />
             ) : (
               <>
-                <p>All {people.length} gifts are open. See how it all fits together.</p>
+                <p>All {people.length} turns are finished. See how it all fits together.</p>
                 <button ref={main} className="btn primary big" onClick={() => void showCircle()}>
                   Show the whole circle
                 </button>
@@ -296,14 +300,14 @@ export function Party({
       {step !== 'intro' && (
         <div className="party-progress">
           <span className="meta">
-            {opened.length} of {people.length} opened
+            {opened.length} of {people.length} finished
           </span>
           <ul>
             {people.map((p) => (
               <li key={p.id} className={opened.includes(p.id) ? 'done' : undefined}>
                 <Avatar person={p} />
                 <span className="sr-only">
-                  {p.display_name}, {opened.includes(p.id) ? 'opened' : 'waiting'}
+                  {p.display_name}, {opened.includes(p.id) ? 'finished' : 'waiting'}
                 </span>
               </li>
             ))}

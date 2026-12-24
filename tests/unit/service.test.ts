@@ -119,7 +119,7 @@ it('binds draft review and finalization to the displayed candidate version', asy
     .mockResolvedValueOnce({ finalized: true });
   await execute(user, {
     operation: 'chain',
-    payload: { exchange_id: 'x', count: 1, candidate_created_at: stamp },
+    payload: { exchange_id: 'x', count: 1, acknowledgeFull: true, candidate_created_at: stamp },
   } as never);
   await execute(user, {
     operation: 'finalize',

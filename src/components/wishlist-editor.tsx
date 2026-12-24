@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { GripVertical } from 'lucide-react';
 import type { WishlistItem } from '@/domain/types';
-import { formatMoney } from '@/domain/money';
+import { CURRENCIES, currencyLabel, formatWishPrice } from '@/domain/money';
 import { api, useAction, formValues } from './api';
 import { Feedback } from './feedback';
 import { ConfirmButton } from './confirm';
@@ -30,7 +30,7 @@ export function WishlistEditor({
 }: {
   groupId: string;
   initial: WishlistItem[];
-  /** Shows prices in this currency. */
+  /** Suggests this currency for a new price, without changing saved prices. */
   currency?: string;
 }) {
   const [items, setItems] = useState(initial),
@@ -141,6 +141,7 @@ export function WishlistEditor({
             {editing === item.id ? (
               <WishForm
                 item={item}
+                currency={currency}
                 busy={action.busy}
                 onCancel={() => setEditing(null)}
                 onSave={async (wish) => {
@@ -189,7 +190,9 @@ export function WishlistEditor({
                 <div>
                   <b className="title">{item.title}</b>
                   {item.description && <p className="preserve">{item.description}</p>}
-                  {item.price !== null && <p>About {formatMoney(item.price, currency)}</p>}
+                  {item.price !== null && (
+                    <p>About {formatWishPrice(item.price, item.price_currency)}</p>
+                  )}
                   {item.url && (
                     <a href={item.url} target="_blank" rel="noopener noreferrer">
                       View item
@@ -251,16 +254,24 @@ export function WishlistEditor({
     </section>
   );
 }
-type Wish = { title: string; description: string; url: string; price: number | null };
+type Wish = {
+  title: string;
+  description: string;
+  url: string;
+  price: number | null;
+  price_currency: string | null;
+};
 /** Edits one wish where it sits in the list. */
 function WishForm({
   item,
+  currency,
   busy,
   onSave,
   onRemove,
   onCancel,
 }: {
   item: WishlistItem;
+  currency?: string;
   busy: boolean;
   onSave: (wish: Wish) => void;
   onRemove: () => void;
@@ -277,6 +288,8 @@ function WishForm({
           description: String(v.description),
           url: String(v.url),
           price: v.price === '' ? null : Number(v.price),
+          price_currency:
+            v.price === '' || v.price_currency === '' ? null : String(v.price_currency),
         });
       }}
     >
@@ -308,6 +321,20 @@ function WishForm({
           step="0.01"
           defaultValue={item.price ?? ''}
         />
+      </label>
+      <label className="field">
+        <span>Price currency</span>
+        <select
+          name="price_currency"
+          defaultValue={item.price === null ? (currency ?? 'USD') : (item.price_currency ?? '')}
+        >
+          <option value="">Not recorded</option>
+          {CURRENCIES.map((code) => (
+            <option value={code} key={code}>
+              {currencyLabel(code)} ({code})
+            </option>
+          ))}
+        </select>
       </label>
       <div className="row">
         <button className="ink-btn filled" disabled={busy}>

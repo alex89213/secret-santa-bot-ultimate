@@ -71,6 +71,8 @@ export type WishlistItem = {
   description: string;
   url: string | null;
   price: number | null;
+  /** Null (or missing in old snapshots) when the price predates saved currencies. */
+  price_currency?: string | null;
   /** 1 is the most wanted. */
   position: number;
   created_at: string;

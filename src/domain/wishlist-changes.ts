@@ -10,7 +10,7 @@ export type WishlistChange =
   | { kind: 'renamed'; title: string; was: string }
   /** `title` is the wish now at the top. */
   | { kind: 'reordered'; title: string };
-type Wish = Pick<WishlistItem, 'id' | 'title' | 'description' | 'url' | 'price'>;
+type Wish = Pick<WishlistItem, 'id' | 'title' | 'description' | 'url' | 'price' | 'price_currency'>;
 /** Lists what's different between two versions of a wishlist, or nothing when they match. */
 export function wishlistChanges(before: Wish[], now: Wish[]): WishlistChange[] {
   const old = new Map(before.map((w) => [w.id, w]));
@@ -24,7 +24,8 @@ export function wishlistChanges(before: Wish[], now: Wish[]): WishlistChange[] {
     else if (
       was.description !== wish.description ||
       was.url !== wish.url ||
-      was.price !== wish.price
+      was.price !== wish.price ||
+      (was.price_currency ?? null) !== (wish.price_currency ?? null)
     )
       changes.push({ kind: 'edited', title: wish.title });
   }

@@ -17,6 +17,8 @@ const STATUS: Record<Delivery['status'], string> = {
 };
 const REASON: Record<string, string> = {
   uncertain_delivery: 'might have been sent',
+  member_inactive: 'access removed',
+  exchange_completed: 'exchange ended before sending',
   dm_forbidden: 'DMs closed',
   rate_limited: 'Discord asked us to wait',
   discord_unavailable: 'Discord unavailable',

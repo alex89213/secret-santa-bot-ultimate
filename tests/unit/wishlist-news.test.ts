@@ -124,3 +124,15 @@ it('fits in one Discord message however much changed', async () => {
   expect(text.length).toBeLessThan(2000);
   expect(text).toContain('And 90 more');
 });
+
+it('counts a wishlist currency change as an edit, but treats an absent old currency as unknown', () => {
+  expect(
+    wishlistChanges(
+      [wish('a', { price: 10, price_currency: 'USD' })],
+      [wish('a', { price: 10, price_currency: 'CAD' })],
+    ),
+  ).toEqual([{ kind: 'edited', title: 'a' }]);
+  expect(
+    wishlistChanges([wish('a', { price: 10 })], [wish('a', { price: 10, price_currency: null })]),
+  ).toEqual([]);
+});

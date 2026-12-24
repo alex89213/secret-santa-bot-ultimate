@@ -6,6 +6,7 @@
  */
 'use client';
 import { useEffect, useRef } from 'react';
+import { reducedMotion } from '../motion';
 import { SNOWFLAKES } from '../snowflakes';
 const COLORS = ['--berry', '--gold', '--pine', '--cream'];
 /** Throws a new burst each time `burst` goes up. Nothing is drawn while it's 0. */
@@ -14,7 +15,7 @@ export function Confetti({ burst, amount = 130 }: { burst: number; amount?: numb
   useEffect(() => {
     const canvas = ref.current,
       ctx = canvas?.getContext('2d');
-    if (!burst || !canvas || !ctx) return;
+    if (!burst || !canvas || !ctx || reducedMotion()) return;
     const { width, height } = canvas.getBoundingClientRect(),
       dpr = Math.min(window.devicePixelRatio || 1, 2),
       style = getComputedStyle(canvas),
@@ -38,6 +39,10 @@ export function Confetti({ burst, amount = 130 }: { burst: number; amount?: numb
     let frame = 0,
       last = 0;
     const draw = (time: number) => {
+      if (reducedMotion()) {
+        ctx.clearRect(0, 0, width, height);
+        return;
+      }
       const dt = last ? Math.min(0.04, (time - last) / 1000) : 0;
       last = time;
       ctx.clearRect(0, 0, width, height);

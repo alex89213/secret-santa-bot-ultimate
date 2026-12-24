@@ -17,7 +17,13 @@ import { Garland } from './garland';
  * Shows the "Check matches" card. The server returns only the requested matches, and hiding them
  * clears them from the page.
  */
-export function ChainInspector({ data }: { data: ExchangeDetail }) {
+export function ChainInspector({
+  data,
+  embedded = false,
+}: {
+  data: ExchangeDetail;
+  embedded?: boolean;
+}) {
   const [open, setOpen] = useState(false),
     [pairs, setPairs] = useState<Pair[]>([]),
     [count, setCount] = useState(1),
@@ -37,7 +43,7 @@ export function ChainInspector({ data }: { data: ExchangeDetail }) {
     return { id, display_name, avatar: found?.avatar ?? null };
   };
   async function reveal(n: number) {
-    if (n === size && !fullAck) return;
+    if (n >= size - 1 && !fullAck) return;
     pending.current?.abort();
     const controller = new AbortController();
     pending.current = controller;
@@ -78,7 +84,7 @@ export function ChainInspector({ data }: { data: ExchangeDetail }) {
   }
   const blocked = !participating && (!start || !ack);
   return (
-    <section className="card" aria-label="Check matches">
+    <section className={embedded ? 'chain-review stack' : 'card'} aria-label="Check matches">
       <h2 className="section-title">Check matches</h2>
       <p className="muted">
         {draft
@@ -93,10 +99,10 @@ export function ChainInspector({ data }: { data: ExchangeDetail }) {
           style={{ justifySelf: 'start' }}
           onClick={() => {
             setOpen(true);
-            if (participating) void reveal(1);
+            if (participating && size > 2) void reveal(1);
           }}
         >
-          {participating ? 'Show my match' : 'Check matches'}
+          {participating && size > 2 ? 'Show my match' : 'Check matches'}
         </button>
       ) : (
         <>
@@ -159,14 +165,14 @@ export function ChainInspector({ data }: { data: ExchangeDetail }) {
               }}
             />
           </label>
-          {count === size && (
+          {count >= size - 1 && (
             <label className="choice">
               <input
                 type="checkbox"
                 checked={fullAck}
                 onChange={(e) => setFullAck(e.target.checked)}
               />
-              Show the whole circle. I understand this reveals every match.
+              I understand these matches reveal enough to work out the entire circle.
             </label>
           )}
           <div className="row">
@@ -175,7 +181,7 @@ export function ChainInspector({ data }: { data: ExchangeDetail }) {
               disabled={
                 busy ||
                 blocked ||
-                (count === size && !fullAck) ||
+                (count >= size - 1 && !fullAck) ||
                 !Number.isInteger(count) ||
                 count < 1 ||
                 count > size
@@ -184,7 +190,7 @@ export function ChainInspector({ data }: { data: ExchangeDetail }) {
             >
               Show {count}
             </button>
-            {count < size - 1 && (
+            {count < size - 2 && (
               <button
                 className="btn secondary"
                 disabled={busy || blocked}

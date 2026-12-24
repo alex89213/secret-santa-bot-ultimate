@@ -223,6 +223,10 @@ npx vercel deploy --prod
 
 Keep that order. New code can depend on new tables, so the database goes first. `db push` lists anything new and asks before running it. Add `--dry-run` to only see the list.
 
+Keep applied migration files in the repository. The `20261224000000_keep_apart.sql` migration was previously folded into the initial schema; it is retained here so existing installs from before that change can still upgrade. An install that already ran it should not run it twice. Fresh installs safely encounter the same objects again. If your remote migration history differs, inspect `npx supabase migration list --linked` and the schema before making any repairs.
+
+For the review hardening update, pause notification workers before applying the migrations. Completed exchanges stop sending pending match DMs; already sent DMs cannot be recalled. Removing access without changing locked matches keeps those assignments intact and requires the administrator to arrange gifts separately. It does not automatically remove people who leave Discord. Wishlist prices saved before this update have no recorded currency until their owner sets one.
+
 ## Changing a setting
 
 Edit `.env.production.local`, then send it and deploy again. Changes only take effect after a new deploy.

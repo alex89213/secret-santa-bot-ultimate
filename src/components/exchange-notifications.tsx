@@ -107,7 +107,7 @@ export function SendMatches({
 }) {
   const { status, send, busy, waiting, complete, error } = sending;
   const total = status.total || data.participants.length;
-  const retryable = status.deliveries.some((d) => d.status === 'failed' && d.attempts < 10);
+  const retryable = status.deliveries.some((d) => d.status === 'failed');
   const uncertain = status.deliveries.some((d) => d.error_code === 'uncertain_delivery');
   return (
     <>
@@ -134,8 +134,8 @@ export function SendMatches({
       </div>
       {status.failed > 0 && (
         <p className="notice">
-          Some DMs didn’t go through. People with DMs closed need to allow messages from server
-          members in Discord, then you can try again.
+          Some DMs didn’t go through. Check Discord message permissions or restore access for people
+          who should receive their match, then try again.
         </p>
       )}
       <div className="row">
@@ -177,7 +177,9 @@ export function SendMatches({
                   again could send those people a second copy.
                 </p>
               ) : (
-                <p>Only the DMs that didn’t go through are retried.</p>
+                <p>
+                  Only failed DMs for people with access are retried, with a fresh attempt limit.
+                </p>
               )
             }
             confirmLabel="Try again"

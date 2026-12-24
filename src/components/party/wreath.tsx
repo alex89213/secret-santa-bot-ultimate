@@ -7,6 +7,7 @@
  */
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { reducedMotion } from '../motion';
 import type { Face } from '@/domain/types';
 import { Avatar } from '../avatar';
 import { BellArt } from '../decor';
@@ -59,6 +60,10 @@ export function Wreath({
   const slot = 360 / guests.length;
   useEffect(() => {
     if (!target) return;
+    if (reducedMotion()) {
+      const frame = requestAnimationFrame(() => latest.current.onLand());
+      return () => cancelAnimationFrame(frame);
+    }
     const list = latest.current.guests,
       step = 360 / list.length,
       from = angle.current,
@@ -76,6 +81,11 @@ export function Wreath({
       swing = 0,
       speed = 0;
     const turn = (time: number) => {
+      if (reducedMotion()) {
+        if (bell.current) bell.current.style.rotate = '';
+        latest.current.onLand();
+        return;
+      }
       start ||= time;
       const dt = Math.min(0.04, (time - (last || time)) / 1000);
       last = time;

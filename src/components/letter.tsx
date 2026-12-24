@@ -9,7 +9,7 @@
 'use client';
 import { useState } from 'react';
 import type { AskedQuestion, Exchange, WishlistItem } from '@/domain/types';
-import { formatMoney } from '@/domain/money';
+import { formatWishPrice } from '@/domain/money';
 import { AskForm } from './ask-form';
 import { BlankLines } from './stationery';
 import { plural } from './ui';
@@ -85,7 +85,7 @@ export function Letter({
                   </a>
                 )}
               </div>
-              {item.price !== null && <b>{formatMoney(item.price, exchange.currency)}</b>}
+              {item.price !== null && <b>{formatWishPrice(item.price, item.price_currency)}</b>}
             </li>
           ))}
         </ol>

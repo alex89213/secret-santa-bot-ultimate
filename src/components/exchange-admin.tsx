@@ -63,9 +63,17 @@ export function ExchangeAdmin({
   return (
     <div className="grid-lead" role="region" aria-label="Exchange administration">
       {e.status === 'draft' ? (
-        <Drawing data={data} members={members} apart={apart} />
+        <Drawing
+          key={data.participants
+            .map((p) => p.id)
+            .sort()
+            .join(':')}
+          data={data}
+          members={members}
+          apart={apart}
+        />
       ) : (
-        <Matched key={e.id} data={data} wishlists={wishlists} />
+        <Matched key={`${e.id}:${e.status}:${e.revision}`} data={data} wishlists={wishlists} />
       )}
       <div className="stack loose">
         {e.status !== 'completed' && (
@@ -129,20 +137,16 @@ function Drawing({
   members: Member[];
   apart: ApartSet[];
 }) {
+  const saved = data.participants.map((p) => p.id);
+  const [selected, setSelected] = useState(saved);
+  const changed = selected.length !== saved.length || selected.some((id) => !saved.includes(id));
   return (
     <div className="stack loose">
       <section className="card status-card">
         <Steps done={stepsDone(data)} />
-        <DrawCard data={data} apart={apart} />
+        <DrawCard data={data} apart={apart} unsavedPeople={changed} />
       </section>
-      <PeoplePicker data={data} members={members} />
-      {data.candidate_available && (
-        // start over with nothing shown when there's a new draw
-        <ChainInspector
-          key={`${data.exchange.revision}:${data.validation?.created_at}`}
-          data={data}
-        />
-      )}
+      <PeoplePicker data={data} members={members} selected={selected} setSelected={setSelected} />
     </div>
   );
 }
@@ -191,7 +195,15 @@ function Matched({ data, wishlists }: { data: ExchangeDetail; wishlists: Wishlis
  * Draws names, redraws, and locks in the draw. Locking in sends the time of the draw on screen, so
  * it fails if someone redrew in the meantime.
  */
-function DrawCard({ data, apart }: { data: ExchangeDetail; apart: ApartSet[] }) {
+function DrawCard({
+  data,
+  apart,
+  unsavedPeople,
+}: {
+  data: ExchangeDetail;
+  apart: ApartSet[];
+  unsavedPeople: boolean;
+}) {
   const router = useRouter(),
     action = useAction();
   const { exchange: e } = data,
@@ -257,6 +269,19 @@ function DrawCard({ data, apart }: { data: ExchangeDetail; apart: ApartSet[] }) 
           </span>
         </p>
       )}
+      {unsavedPeople && (
+        <p className="notice">
+          Save or undo your changes to the people below before drawing or locking in matches.
+        </p>
+      )}
+      {data.candidate_available && !drawing && !unsavedPeople && (
+        // start over with nothing shown when there's a new draw
+        <ChainInspector
+          embedded
+          key={`${data.exchange.revision}:${data.validation?.created_at}`}
+          data={data}
+        />
+      )}
       <div className="row">
         {data.candidate_available && (
           <ConfirmButton
@@ -272,7 +297,7 @@ function DrawCard({ data, apart }: { data: ExchangeDetail; apart: ApartSet[] }) 
               </>
             }
             confirmLabel="Lock in"
-            disabled={action.busy || refreshing || !report?.valid}
+            disabled={action.busy || refreshing || unsavedPeople || !report?.valid}
             onConfirm={() =>
               run(
                 () =>
@@ -287,7 +312,9 @@ function DrawCard({ data, apart }: { data: ExchangeDetail; apart: ApartSet[] }) 
         )}
         <button
           className={data.candidate_available ? 'btn secondary' : 'btn primary'}
-          disabled={action.busy || refreshing || data.participants.length < 2 || !!tooMany}
+          disabled={
+            action.busy || refreshing || unsavedPeople || data.participants.length < 2 || !!tooMany
+          }
           onClick={async () => {
             setDrawing(true);
             await run(async () => {
@@ -309,18 +336,34 @@ function DrawCard({ data, apart }: { data: ExchangeDetail; apart: ApartSet[] }) 
   );
 }
 /** Picks who takes part. Saving a different group clears the current draw. */
-function PeoplePicker({ data, members }: { data: ExchangeDetail; members: Member[] }) {
+function PeoplePicker({
+  data,
+  members,
+  selected,
+  setSelected,
+}: {
+  data: ExchangeDetail;
+  members: Member[];
+  selected: string[];
+  setSelected: (ids: string[]) => void;
+}) {
   const router = useRouter(),
     action = useAction();
   const saved = data.participants.map((p) => p.id);
-  const [selected, setSelected] = useState(saved);
+  const [query, setQuery] = useState('');
   const eligible = members.filter((m) => m.active);
+  const visible = eligible.filter((m) =>
+    m.display_name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+  );
   const changed = selected.length !== saved.length || selected.some((id) => !saved.includes(id));
   return (
     <section className="card">
       <div className="row between">
         <h2 className="section-title">
-          People <span className="meta">· {selected.length}</span>
+          People{' '}
+          <span className="meta">
+            · {selected.length} of {eligible.length} selected
+          </span>
         </h2>
         <span className="row">
           <button
@@ -334,8 +377,20 @@ function PeoplePicker({ data, members }: { data: ExchangeDetail; members: Member
           </button>
         </span>
       </div>
+      {eligible.length >= 12 && (
+        <label className="field">
+          <span>Find someone</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search names"
+          />
+        </label>
+      )}
+      {visible.length === 0 && <p className="muted">No matching people.</p>}
       <div className="checklist">
-        {eligible.map((m) => (
+        {visible.map((m) => (
           <label className="choice" key={m.id}>
             <input
               type="checkbox"
@@ -394,7 +449,7 @@ function FinishUp({ exchange: e }: { exchange: Exchange }) {
           body={
             <p>
               Everyone in the server will see who gave to whom, so wait until every gift is open.
-              This can’t be undone.
+              This can’t be undone. Any unsent match DMs will be cancelled.
             </p>
           }
           confirmLabel="Mark as done"

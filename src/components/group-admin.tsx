@@ -76,7 +76,7 @@ export function People({ data, owner }: { data: GroupDetail; owner: boolean }) {
       await api('member_save', { group_id: data.group.id, ...payload });
       router.refresh();
     }, 'Saved.');
-  async function remove({ discord_id, display_name, locked_in }: Member) {
+  async function remove({ discord_id, display_name, locked_in }: Member, preserve = false) {
     const result = await save.run(
       () =>
         api<{ rematched: boolean; told: boolean }>('member_save', {
@@ -84,11 +84,12 @@ export function People({ data, owner }: { data: GroupDetail; owner: boolean }) {
           discord_id,
           display_name,
           active: false,
+          preserve_matches: preserve,
         }),
-      'Removed.',
+      preserve ? 'Access removed. Locked matches are unchanged.' : 'Removed.',
     );
     if (!result) return;
-    if (locked_in.length)
+    if (locked_in.length && !preserve)
       save.tell(
         !result.rematched
           ? 'Removed. Their Santa has a new match.'
@@ -129,28 +130,46 @@ export function People({ data, owner }: { data: GroupDetail; owner: boolean }) {
                   </button>
                 )}
                 {m.locked_in.length ? (
-                  <ConfirmButton
-                    className="btn quiet small"
-                    label="Remove"
-                    title={`Remove ${m.display_name}?`}
-                    body={
-                      <>
+                  <>
+                    <ConfirmButton
+                      className="btn quiet small"
+                      label="Remove access only"
+                      title={`Remove access for ${m.display_name}?`}
+                      body={
                         <p>
-                          Matches are locked in for {m.locked_in.join(' and ')}. Whoever has{' '}
-                          {m.display_name} will give to the person {m.display_name} had instead. If
-                          matches were already sent, they get a DM about it.
+                          They can no longer use this server on the site or join new draws. Locked
+                          matches stay unchanged; arrange their gifts separately. The instance owner
+                          retains owner access.
                         </p>
-                        <p>
-                          The new match might repeat one from a past year, or be someone they’re
-                          kept apart from. Restoring {m.display_name} later won’t undo it.
-                        </p>
-                      </>
-                    }
-                    confirmLabel="Remove"
-                    confirmClassName="btn danger"
-                    disabled={save.busy}
-                    onConfirm={() => remove(m)}
-                  />
+                      }
+                      confirmLabel="Remove access"
+                      disabled={save.busy}
+                      onConfirm={() => remove(m, true)}
+                    />
+                    <ConfirmButton
+                      className="btn quiet small"
+                      label="Remove"
+                      title={`Remove ${m.display_name}?`}
+                      body={
+                        <>
+                          <p>
+                            Matches are locked in for {m.locked_in.join(' and ')}. Whoever has{' '}
+                            {m.display_name} will give to the person {m.display_name} had instead.
+                            If matches were already sent, they get a DM about it.
+                          </p>
+                          <p>
+                            If the new match breaks a hard draw rule, removal is refused. Use
+                            “Remove access only” instead. Restoring {m.display_name} later won’t
+                            undo a changed match.
+                          </p>
+                        </>
+                      }
+                      confirmLabel="Remove"
+                      confirmClassName="btn danger"
+                      disabled={save.busy}
+                      onConfirm={() => remove(m)}
+                    />
+                  </>
                 ) : (
                   <button
                     className="btn quiet small"
@@ -166,11 +185,14 @@ export function People({ data, owner }: { data: GroupDetail; owner: boolean }) {
         </ul>
         {removed.length > 0 && (
           <>
-            <h3 className="section-title">Removed</h3>
+            <h3 className="section-title">Removed or without access</h3>
             <ul className="plain-list">
               {removed.map((m) => (
                 <li key={m.id}>
                   <Person person={m} />
+                  {m.locked_in.length > 0 && (
+                    <span className="meta">Still matched in {m.locked_in.join(' and ')}</span>
+                  )}
                   <button
                     className="btn quiet small"
                     disabled={save.busy}

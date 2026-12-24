@@ -343,6 +343,13 @@ describe('database authorization and transactions', () => {
     await candidate(a);
     await candidate(b);
     await finalize(owner, b);
+    const view = await cmd<{ candidate_available: boolean; validation: unknown }>(
+      owner,
+      'exchange',
+      { exchange_id: a },
+    );
+    expect(view.candidate_available).toBe(false);
+    expect(view.validation).toBeNull();
     await expect(finalize(owner, a)).rejects.toThrow('stale');
   });
   it('allows only own wishlist edits and own recipient reads', async () => {
@@ -502,6 +509,44 @@ describe('database authorization and transactions', () => {
         )
       ).rows[0].n,
     ).toBe(1);
+  });
+  it('allows explicit recovery at the attempt cap and stops unsent DMs when done', async () => {
+    const eid = await createExchange();
+    await candidate(eid);
+    await finalize(owner, eid);
+    await cmd(owner, 'notifications_queue', { exchange_id: eid });
+    await db.query(
+      "update public.ssbu_notification_deliveries set status='failed', attempts=10 where exchange_id=$1",
+      [eid],
+    );
+    await cmd(owner, 'notifications_retry', { exchange_id: eid, acknowledge: true });
+    expect(
+      (
+        await db.query(
+          'select distinct status, attempts from public.ssbu_notification_deliveries where exchange_id=$1',
+          [eid],
+        )
+      ).rows,
+    ).toEqual([{ status: 'pending', attempts: 0 }]);
+    await cmd(owner, 'exchange_status', { exchange_id: eid, status: 'completed' });
+    expect(
+      (
+        await db.query(
+          'select distinct status, error_code from public.ssbu_notification_deliveries where exchange_id=$1',
+          [eid],
+        )
+      ).rows,
+    ).toEqual([{ status: 'failed', error_code: 'exchange_completed' }]);
+    expect(
+      (await db.query('select public.ssbu_claim_delivery($1) job', [eid])).rows[0].job,
+    ).toBeNull();
+    await expect(cmd(owner, 'notifications_queue', { exchange_id: eid })).rejects.toThrow(
+      'unfinished',
+    );
+    await expect(
+      cmd(owner, 'notifications_retry', { exchange_id: eid, acknowledge: true }),
+    ).rejects.toThrow('unfinished');
+    await removeExchange(owner, eid);
   });
   it('requires administrator authorization and exact name confirmation to delete', async () => {
     const eid = await createExchange();
@@ -1508,6 +1553,44 @@ describe('database authorization and transactions', () => {
     await cmd(owner, 'member_save', { ...person, active: true });
     await removeExchange(owner, eid);
   });
+  it('refuses a locked match change that joins people kept apart', async () => {
+    const eid = await createExchange();
+    await candidate(eid);
+    await finalize(owner, eid);
+    const rows = async () =>
+      (
+        await db.query(
+          'select giver, recipient from public.ssbu_assignments where exchange_id=$1 order by giver',
+          [eid],
+        )
+      ).rows as Pair[];
+    const before = await rows(),
+      gone = mids[3];
+    const santa = before.find((p) => p.recipient === gone)!.giver;
+    const target = before.find((p) => p.giver === gone)!.recipient;
+    const { id: apartId } = await cmd<{ id: string }>(owner, 'apart_save', {
+      group_id: gids[0],
+      members: [santa, target],
+    });
+    try {
+      await expect(
+        cmd(owner, 'member_save', {
+          group_id: gids[0],
+          discord_id: dids[3],
+          display_name: 'Test 3',
+          active: false,
+        }),
+      ).rejects.toThrow('break a draw rule');
+      expect(await rows()).toEqual(before);
+      expect(
+        (await db.query('select active from public.ssbu_group_members where id=$1', [gone])).rows[0]
+          .active,
+      ).toBe(true);
+    } finally {
+      await cmd(owner, 'apart_delete', { group_id: gids[0], id: apartId });
+      await removeExchange(owner, eid);
+    }
+  });
   it('refuses to leave one person alone in an exchange', async () => {
     const { id } = await cmd<{ id: string }>(owner, 'exchange_create', {
       group_id: gids[0],
@@ -1522,6 +1605,26 @@ describe('database authorization and transactions', () => {
     await expect(cmd(owner, 'member_save', { ...person, active: false })).rejects.toThrow(
       'Just two would only have one person left',
     );
+    await cmd(owner, 'notifications_queue', { exchange_id: id });
+    await cmd(owner, 'member_save', { ...person, active: false, preserve_matches: true });
+    await expect(cmd(users[3], 'exchange', { exchange_id: id })).rejects.toThrow('access denied');
+    expect(
+      (
+        await db.query('select count(*)::int n from public.ssbu_assignments where exchange_id=$1', [
+          id,
+        ])
+      ).rows[0].n,
+    ).toBe(2);
+    expect(
+      (
+        await db.query(
+          'select status, error_code from public.ssbu_notification_deliveries where exchange_id=$1 and giver=$2',
+          [id, mids[3]],
+        )
+      ).rows[0],
+    ).toEqual({ status: 'failed', error_code: 'member_inactive' });
+    await cmd(owner, 'member_save', { ...person, active: true });
+    await cmd(owner, 'notifications_retry', { exchange_id: id, acknowledge: true });
     await removeExchange(owner, id, 'Just two');
   });
   it('says which exchanges a person is in, and reads each server from Discord once in a while', async () => {

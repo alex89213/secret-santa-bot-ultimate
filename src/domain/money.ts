@@ -66,3 +66,10 @@ export function formatMoney(amount: number, currency?: string): string {
     return new Intl.NumberFormat('en', options).format(amount);
   }
 }
+
+/** Wishlist prices belong to the wish, not to whichever exchange is currently open. */
+export function formatWishPrice(amount: number, currency?: string | null): string {
+  return currency
+    ? `${formatMoney(amount, currency)} ${currency}`
+    : `${formatMoney(amount)} (currency not recorded)`;
+}

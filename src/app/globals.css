@@ -16,12 +16,12 @@
   --raised: #1f3529;
   --field: #1c3229;
   --line: #2c4538;
-  --line-strong: #3d5c4b;
+  --line-strong: #698a76;
   --text: #f3ead8;
   --muted: #a3b5aa;
   --red: #ea5e52;
   --primary: #c8433a;
-  --primary-hover: #d5504a;
+  --primary-hover: #b83b32;
   --on-primary: #fff6ef;
   --good: #8fcf9f;
   --gold: #d9ad55;
@@ -54,8 +54,18 @@
   --spring: cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 
-/* animations always play, the site doesn't follow the device's reduced motion setting. they show what
-   just happened, and only the snow, lights and stockings move on their own */
+/* keep the end state of animated elements, without movement when the device asks for it */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 
 /* ---------- Base ---------- */
 * {
@@ -1844,7 +1854,10 @@ select {
   font-weight: 600;
 }
 .letter.own input,
-.letter.own textarea {
+.letter.own textarea,
+.letter.own select {
+  color: var(--ink);
+  color-scheme: light;
   background: var(--cream);
   border-color: var(--ink-soft);
 }
@@ -3355,4 +3368,11 @@ select {
     flex-wrap: nowrap;
     gap: 0;
   }
+}
+
+/* The optional spoiler check sits alongside the draw it reviews. */
+.chain-review {
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 16px 0;
 }

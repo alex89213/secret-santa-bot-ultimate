@@ -6,7 +6,13 @@
  * @packageDocumentation
  */
 import { expect, it } from 'vitest';
-import { CURRENCIES, currencyLabel, currencySymbol, formatMoney } from '@/domain/money';
+import {
+  CURRENCIES,
+  currencyLabel,
+  currencySymbol,
+  formatMoney,
+  formatWishPrice,
+} from '@/domain/money';
 it('shows symbols with thousands separators and cents only when needed', () => {
   expect(formatMoney(40, 'USD')).toBe('$40');
   expect(formatMoney(1250, 'USD')).toBe('$1,250');
@@ -25,4 +31,10 @@ it('gives every offered currency a real symbol instead of its code', () => {
   }
   expect(currencyLabel('USD')).toBe('$ US Dollar');
   expect(currencySymbol('SEK')).toBe('kr');
+});
+
+it('labels wishlist amounts with their own currency and does not guess a legacy price', () => {
+  expect(formatWishPrice(25, 'CAD')).toBe('$25 CAD');
+  expect(formatWishPrice(25, 'USD')).toBe('$25 USD');
+  expect(formatWishPrice(25, null)).toBe('25 (currency not recorded)');
 });

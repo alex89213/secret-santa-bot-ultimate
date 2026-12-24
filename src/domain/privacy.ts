@@ -11,8 +11,7 @@ export class AccessError extends Error {}
  * Gets part of a draw for an admin, one match after another, and nothing more than was asked for.
  *
  * An admin taking part has to start from their own match, so they can't look up someone else's. An
- * admin who isn't taking part picks a start and accepts a spoiler warning. Seeing the whole circle
- * needs a second confirmation.
+ * admin who isn't taking part picks a start and accepts a spoiler warning. Seeing enough edges to deduce the whole circle needs a second confirmation.
  *
  * @param input - The full match list, who is asking, and how many matches to show.
  * @returns The requested matches in giving order.
@@ -35,7 +34,7 @@ export function inspectChain(input: {
     throw new AccessError('Select a participant and acknowledge the spoiler warning.');
   if (input.ownMemberId && input.start && input.start !== input.ownMemberId)
     throw new AccessError('Participating administrators must start at themselves.');
-  if (input.count === input.pairs.length && !input.acknowledgeFull)
+  if (input.count >= input.pairs.length - 1 && !input.acknowledgeFull)
     throw new AccessError('Confirm before revealing the complete circle.');
   const result: Pair[] = [];
   let cursor = start;

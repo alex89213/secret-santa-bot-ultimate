@@ -7,6 +7,7 @@
  */
 'use client';
 import { useEffect, useRef } from 'react';
+import { reducedMotion } from './motion';
 import { pickDesign, type SnowColors, type SnowflakeDesign } from './snowflakes';
 type Flake = {
   design: SnowflakeDesign;
@@ -105,8 +106,16 @@ export function Snowfall({ density = 9000 }: { density?: number }) {
     });
     seen.observe(host);
     resize();
-    frame = requestAnimationFrame(tick);
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const motionChanged = () => {
+      cancelAnimationFrame(frame);
+      last = 0;
+      if (!reducedMotion()) frame = requestAnimationFrame(tick);
+    };
+    motionChanged();
+    preference.addEventListener('change', motionChanged);
     return () => {
+      preference.removeEventListener('change', motionChanged);
       cancelAnimationFrame(frame);
       sizes.disconnect();
       seen.disconnect();
