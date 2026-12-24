@@ -1,6 +1,7 @@
 /**
- * Description: Draw solver that forms one gift circle while following a repeat rule and keeping some
- *              people apart, plus the check that a set of matches is valid. IDs are plain strings.
+ * Description: Draw solver that forms one gift circle while following a repeat rule and keeping
+ *              some people apart, plus the check that a set of matches is valid. IDs are plain
+ *              strings.
  * Author:      Alex
  * @packageDocumentation
  */
@@ -150,8 +151,8 @@ export function validateDraw(
  * Draws names as one circle, so everyone gives once and receives once with no pairs or sub-groups.
  *
  * Searches random circles and backs up whenever one can't be finished. The `strict` and `recent`
- * rules are never relaxed, and neither is keeping people apart. In `minimize` mode it looks for the fewest repeats, and prefers older
- * ones.
+ * rules are never relaxed, and neither is keeping people apart. In `minimize` mode it looks for the
+ * fewest repeats, and prefers older ones.
  *
  * @param participants - The ids of 2 to 200 people.
  * @param history - Every known past match.

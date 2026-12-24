@@ -1,5 +1,5 @@
--- Description:  Lets admins keep people apart, such as a couple or siblings, so they never draw each
---               other whatever the exchange's repeat rule is.
+-- Description:  Lets admins keep people apart, such as a couple or siblings, so they never draw
+--               each other whatever the exchange's repeat rule is.
 -- Author:       Alex
 -- Dependencies: 20261114000000_ssbu_schema.sql
 -- Usage:        npx supabase db push
@@ -57,7 +57,9 @@ begin
   if sid is not null then
     select min(created_at) into since from ssbu_private.kept_apart where set_id = sid and group_id = gid;
     if since is null then raise exception 'These people aren''t kept apart anymore. Refresh the page'; end if;
-    delete from ssbu_private.kept_apart where set_id = sid;
+    -- anyone who was removed from the server can't be picked, so keep them in case they come back
+    delete from ssbu_private.kept_apart a using public.ssbu_group_members m
+      where a.set_id = sid and m.id = a.member_id and m.active;
   end if;
   sid := coalesce(sid, gen_random_uuid());
   insert into ssbu_private.kept_apart(set_id, group_id, member_id, created_at)

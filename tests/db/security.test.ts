@@ -909,6 +909,12 @@ describe('database authorization and transactions', () => {
     // changing a set replaces its people, and a set that's gone can't come back
     await save(owner, mids.slice(0, 3), id);
     expect((await sets())[0]).toEqual({ id, members: mids.slice(0, 3).sort() });
+    // someone who was removed can't be picked, but should still be in the set if they come back
+    const removed = { group_id: gids[0], discord_id: dids[2], display_name: 'Member 2' };
+    await cmd(owner, 'member_save', { ...removed, active: false });
+    await save(owner, [mids[0], mids[1], mids[3]], id);
+    await cmd(owner, 'member_save', removed);
+    expect((await sets())[0].members).toEqual(mids.slice(0, 4).sort());
     await cmd(owner, 'apart_delete', { group_id: gids[0], id });
     await expect(save(owner, mids.slice(0, 2), id)).rejects.toThrow('Refresh');
     await removeExchange(owner, eid);

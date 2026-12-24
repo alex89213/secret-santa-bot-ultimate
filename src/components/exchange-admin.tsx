@@ -253,6 +253,7 @@ function DrawCard({ data, apart }: { data: ExchangeDetail; apart: ApartSet[] }) 
             <Link className="btn link" href={`/servers/${e.group_id}#apart`}>
               {tooMany ? 'change who’s kept apart' : 'Change'}
             </Link>
+            {tooMany && '.'}
           </span>
         </p>
       )}
