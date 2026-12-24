@@ -154,18 +154,9 @@ const handlers: Handlers = {
   async member_save(user, payload) {
     const group = await adminGroup(user, payload.group_id);
     if (payload.active === false) {
-      const { notify } = await operation<{ notify: string[] }>('member_save', user.id, payload);
-      // whoever had this person has a new match now, so tell them
-      let told = true;
-      for (const exchangeId of notify) {
-        // the person is already removed, so a failed DM can't look like a failed removal
-        const { processed, sent } = await processDeliveries(exchangeId).catch(() => ({
-          processed: 0,
-          sent: 0,
-        }));
-        if (!processed || sent < processed) told = false;
-      }
-      return { saved: true, rematched: notify.length > 0, told };
+      // removing access never changes a locked match or triggers a replacement DM
+      await operation('member_save', user.id, payload);
+      return { saved: true };
     }
     // check with Discord that the person is in the server before adding or restoring them
     const member = await new DiscordRest().member(group.group.guild_id, payload.discord_id);

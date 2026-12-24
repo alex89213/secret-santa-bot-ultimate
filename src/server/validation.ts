@@ -70,7 +70,6 @@ export const inputs = {
     display_name: name.max(100),
     role: z.enum(['member', 'admin']).optional(),
     active: z.boolean().optional(),
-    preserve_matches: z.boolean().optional(),
   }),
   past_member_add: z.object({
     group_id,

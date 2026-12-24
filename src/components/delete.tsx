@@ -20,7 +20,7 @@ export function DeleteExchange({ exchange }: { exchange: Exchange }) {
       hint="Removes it and its matches for good."
       button={`Delete ${what}`}
       name={exchange.name}
-      warning={`This deletes the ${what}, its people list, its matches and its DM records. Its matches will no longer count when avoiding repeats. DMs already sent stay in Discord.`}
+      warning={`This deletes the ${what}, its people list, its matches and its DM records. Its matches will no longer count when avoiding repeats. DMs already sent stay in Discord.${exchange.status === 'finalized' && !exchange.historical ? ' If you start a new exchange, tell everyone to ignore their old match. Check whether anyone has already bought a gift.' : ''}`}
       onDelete={async (confirm_name) => {
         await api('exchange_delete', { exchange_id: exchange.id, confirm_name });
         return `/servers/${exchange.group_id}`;

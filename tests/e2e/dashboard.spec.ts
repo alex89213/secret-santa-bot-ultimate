@@ -102,6 +102,25 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await expect(page.getByRole('heading', { name: 'Secret Santa' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Sign in with Discord' })).toBeVisible();
   await page.screenshot({ path: 'output/playwright/login-desktop.png', fullPage: true });
+  // the device preference is the default, but the site can override it in either direction
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const motion = page.getByLabel('Animations', { exact: true });
+  const duration = () =>
+    page
+      .locator('.twinkle')
+      .first()
+      .evaluate((el) => Number.parseFloat(getComputedStyle(el).animationDuration));
+  await expect(motion).toHaveValue('system');
+  await expect.poll(duration).toBeLessThan(0.001);
+  await motion.selectOption('on');
+  await expect.poll(duration).toBe(4.15);
+  await page.reload();
+  await expect(motion).toHaveValue('on');
+  await expect.poll(duration).toBe(4.15);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await motion.selectOption('off');
+  await expect.poll(duration).toBeLessThan(0.001);
+  await motion.selectOption('system');
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await noSideScroll(page)).toBe(true);
   await page.screenshot({ path: 'output/playwright/login-mobile.png', fullPage: true });
@@ -405,7 +424,7 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   expect(reveals).toHaveLength(0);
   await page.getByRole('button', { name: 'Open the box', exact: true }).click();
   await expect(page.getByText(/’s Secret Santa was$/)).toBeVisible();
-  await expect(page.getByText('1 of 4 opened')).toBeVisible();
+  await expect(page.getByText('1 of 4 finished')).toBeVisible();
   expect(reveals).toHaveLength(1);
   expect(
     (
@@ -415,8 +434,7 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
       )
     ).rows[0].giver,
   ).toBe(reveals[0].giver);
-  await page.getByRole('button', { name: 'Next person' }).click();
-  // reloading should pick up where the party left off
+  // reloading before the next spin should remember the completed reveal
   await page.reload();
   await page.getByRole('button', { name: 'Start the party' }).click();
   for (const button of ['Spin', 'Spin', 'Last one']) {
@@ -730,23 +748,26 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await page.screenshot({ path: 'output/playwright/recap-mobile.png', fullPage: true });
   expect(await noSideScroll(page)).toBe(true);
   await setStatus('finalized');
-  // removing someone after matches are locked in should warn first, then close the gap
+  // removing access should preserve locked matches
   await page.goto(`/servers/${groupId}?tab=people`);
   await page
     .getByRole('listitem')
     .filter({ hasText: recipient.display_name })
-    .getByRole('button', { name: 'Remove', exact: true })
+    .getByRole('button', { name: 'Remove access', exact: true })
     .click();
   await expect(page.getByRole('dialog')).toContainText('locked in for Winter Exchange 2026');
-  await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
-  await expect(page.getByText(/Their Santa has a new match/i)).toBeVisible();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Remove access', exact: true })
+    .click();
+  await expect(page.getByText('Access removed. Locked matches are unchanged.')).toBeVisible();
   const [match] = (
     await pool.query(
       'select a.recipient from public.ssbu_assignments a join public.ssbu_group_members g on g.id=a.giver where a.exchange_id=$1 and g.discord_id=$2',
       [exchangeId, discordId],
     )
   ).rows;
-  expect(match.recipient).not.toBe(recipient.id);
+  expect(match.recipient).toBe(recipient.id);
   // deleting should require the exact name
   await page.goto(`/exchanges/${exchangeId}/manage`);
   await page.getByRole('button', { name: 'Open settings' }).click();

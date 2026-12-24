@@ -54,11 +54,20 @@
   --spring: cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 
-/* keep the end state of animated elements, without movement when the device asks for it */
+/* keep the end state of animations while honoring the site's choice over the device */
+:root[data-motion='off'] *,
+:root[data-motion='off'] *::before,
+:root[data-motion='off'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  :root:not([data-motion='on']) *,
+  :root:not([data-motion='on']) *::before,
+  :root:not([data-motion='on']) *::after {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
@@ -77,6 +86,9 @@ body {
 }
 body {
   margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-body);
@@ -272,7 +284,7 @@ p {
 
 /* ---------- App shell ---------- */
 .app-shell {
-  min-height: 100vh;
+  flex: 1;
   display: flex;
   flex-direction: column;
 }
@@ -2408,7 +2420,7 @@ select {
 /* ---------- Party page ---------- */
 .party {
   position: relative;
-  min-height: 100dvh;
+  flex: 1;
   overflow: hidden;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
@@ -3147,7 +3159,7 @@ select {
 /* ---------- Sign-in and standalone pages ---------- */
 .standalone {
   position: relative;
-  min-height: 100vh;
+  flex: 1;
   display: grid;
   place-items: center;
   padding: 80px max(20px, env(safe-area-inset-right, 0px)) 72px
@@ -3375,4 +3387,24 @@ select {
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
   padding: 16px 0;
+}
+
+/* ---------- Site footer ---------- */
+.site-footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 20px max(8px, env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 13px;
+}
+.site-footer select {
+  width: auto;
+  min-height: 36px;
+  padding-block: 5px;
+  font-size: inherit;
 }

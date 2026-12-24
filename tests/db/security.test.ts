@@ -1462,136 +1462,71 @@ describe('database authorization and transactions', () => {
     expect(seen).toBeGreaterThan(0);
     await removeExchange(owner, eid);
   });
-  it('closes the gap when someone is removed after matches are locked in', async () => {
-    const eid = await createExchange();
-    await finalize(owner, (await candidate(eid), eid));
-    await cmd(owner, 'notifications_queue', { exchange_id: eid });
-    await db.query(
-      "update public.ssbu_notification_deliveries set status='sent' where exchange_id=$1",
-      [eid],
-    );
-    const matches = async () =>
-      (
-        await db.query(
-          'select giver, recipient from public.ssbu_assignments where exchange_id=$1',
-          [eid],
-        )
-      ).rows as Pair[];
-    const before = await matches();
-    const gone = mids[3],
-      santa = before.find((p) => p.recipient === gone)!.giver,
-      target = before.find((p) => p.giver === gone)!.recipient;
-    const person = { group_id: gids[0], discord_id: dids[3], display_name: 'Test 3' };
-    type Detail = { members: { id: string; locked_in: string[] }[] };
-    const lockedIn = async (uid: string) =>
-      (await cmd<Detail>(uid, 'group', { group_id: gids[0] })).members.find((m) => m.id === gone)!
-        .locked_in;
-    expect(await lockedIn(owner)).toContain('Test exchange');
-    expect(await lockedIn(users[2])).toEqual([]);
-    // nothing should change while one of the DMs is on its way
-    const sending = (status: string) =>
-      db.query(
-        "update public.ssbu_notification_deliveries set status=$3, lease_until=now()+interval '1 minute' where exchange_id=$1 and giver=$2",
-        [eid, santa, status],
-      );
-    await sending('sending');
-    await expect(cmd(owner, 'member_save', { ...person, active: false })).rejects.toThrow(
-      'being sent',
-    );
-    expect(await matches()).toHaveLength(5);
-    await sending('sent');
-    const { notify } = await cmd<{ notify: string[] }>(owner, 'member_save', {
-      ...person,
-      active: false,
-    });
-    expect(notify).toContain(eid);
-    const after = await matches();
-    expect(after).toHaveLength(4);
-    expect(after).toContainEqual({ giver: santa, recipient: target });
-    // everyone else should keep their match, and only the Santa gets a new DM
-    for (const pair of before)
-      if (![santa, gone].includes(pair.giver)) expect(after).toContainEqual(pair);
-    expect(
-      (
-        await db.query(
-          "select giver, status, changed from public.ssbu_notification_deliveries where exchange_id=$1 and status<>'sent'",
-          [eid],
-        )
-      ).rows,
-    ).toEqual([{ giver: santa, status: 'pending', changed: true }]);
-    const { validation, participants } = await cmd<{
-      validation: { report: { valid: boolean } };
-      participants: { id: string }[];
-    }>(owner, 'exchange', { exchange_id: eid });
-    expect(validation.report.valid).toBe(true);
-    expect(participants.map((p) => p.id)).not.toContain(gone);
-    await cmd(owner, 'member_save', { ...person, active: true });
-    expect(await matches()).toHaveLength(4);
-    await removeExchange(owner, eid);
-  });
-  it('says a match changed only to a Santa who was told about the old one', async () => {
-    const eid = await createExchange();
-    await finalize(owner, (await candidate(eid), eid));
-    const person = { group_id: gids[0], discord_id: dids[3], display_name: 'Test 3' };
-    await cmd(owner, 'notifications_queue', { exchange_id: eid });
-    const { giver } = (
-      await db.query(
-        'select giver from public.ssbu_assignments where exchange_id=$1 and recipient=$2',
-        [eid, mids[3]],
-      )
-    ).rows[0];
-    // the first DM is still waiting, so the new match should read like a first one
-    await cmd(owner, 'member_save', { ...person, active: false });
-    expect(
-      (
-        await db.query(
-          'select status, changed from public.ssbu_notification_deliveries where exchange_id=$1 and giver=$2',
-          [eid, giver],
-        )
-      ).rows,
-    ).toEqual([{ status: 'pending', changed: false }]);
-    await cmd(owner, 'member_save', { ...person, active: true });
-    await removeExchange(owner, eid);
-  });
-  it('refuses a locked match change that joins people kept apart', async () => {
+  it('removes access without changing a single locked match or queuing new DMs', async () => {
     const eid = await createExchange();
     await candidate(eid);
     await finalize(owner, eid);
-    const rows = async () =>
+    await cmd(owner, 'notifications_queue', { exchange_id: eid });
+    const gone = mids[3];
+    const matches = async () =>
       (
         await db.query(
           'select giver, recipient from public.ssbu_assignments where exchange_id=$1 order by giver',
           [eid],
         )
       ).rows as Pair[];
-    const before = await rows(),
-      gone = mids[3];
-    const santa = before.find((p) => p.recipient === gone)!.giver;
-    const target = before.find((p) => p.giver === gone)!.recipient;
-    const { id: apartId } = await cmd<{ id: string }>(owner, 'apart_save', {
-      group_id: gids[0],
-      members: [santa, target],
+    const before = await matches();
+    const delivery = async () =>
+      (
+        await db.query(
+          'select id, status, error_code, changed from public.ssbu_notification_deliveries where exchange_id=$1 and giver=$2',
+          [eid, gone],
+        )
+      ).rows[0];
+    const queued = await delivery();
+    const lease = randomUUID();
+    await db.query(
+      "update public.ssbu_notification_deliveries set status='sending', lease_id=$2, lease_until=now()+interval '1 minute' where id=$1",
+      [queued.id, lease],
+    );
+    const person = { group_id: gids[0], discord_id: dids[3], display_name: 'Test 3' };
+    const { notify } = await cmd<{ notify: string[] }>(owner, 'member_save', {
+      ...person,
+      active: false,
     });
-    try {
-      await expect(
-        cmd(owner, 'member_save', {
-          group_id: gids[0],
-          discord_id: dids[3],
-          display_name: 'Test 3',
-          active: false,
-        }),
-      ).rejects.toThrow('break a draw rule');
-      expect(await rows()).toEqual(before);
-      expect(
-        (await db.query('select active from public.ssbu_group_members where id=$1', [gone])).rows[0]
-          .active,
-      ).toBe(true);
-    } finally {
-      await cmd(owner, 'apart_delete', { group_id: gids[0], id: apartId });
-      await removeExchange(owner, eid);
-    }
+    expect(notify).toEqual([]);
+    expect(await matches()).toEqual(before);
+    await expect(cmd(users[3], 'exchange', { exchange_id: eid })).rejects.toThrow('access denied');
+    const view = await cmd<{ participants: { id: string }[] }>(owner, 'exchange', {
+      exchange_id: eid,
+    });
+    expect(view.participants.map((p) => p.id)).toContain(gone);
+    // a claimed DM may finish, but a rate-limited send must not be queued again
+    expect((await delivery()).status).toBe('sending');
+    expect(
+      (
+        await db.query('select public.ssbu_finish_delivery($1,$2,$3::jsonb) ok', [
+          queued.id,
+          lease,
+          JSON.stringify({ status: 'pending', retry_after: 30 }),
+        ])
+      ).rows[0].ok,
+    ).toBe(true);
+    expect(await delivery()).toMatchObject({
+      id: queued.id,
+      status: 'failed',
+      error_code: 'member_inactive',
+      changed: false,
+    });
+    await cmd(owner, 'notifications_retry', { exchange_id: eid, acknowledge: true });
+    expect((await delivery()).status).toBe('failed');
+    await cmd(owner, 'member_save', { ...person, active: true });
+    await cmd(owner, 'notifications_retry', { exchange_id: eid, acknowledge: true });
+    expect((await delivery()).status).toBe('pending');
+    expect(await matches()).toEqual(before);
+    await removeExchange(owner, eid);
   });
-  it('refuses to leave one person alone in an exchange', async () => {
+  it('allows access removal even in a two-person exchange, which remains a locked circle', async () => {
     const { id } = await cmd<{ id: string }>(owner, 'exchange_create', {
       group_id: gids[0],
       name: 'Just two',
@@ -1601,12 +1536,9 @@ describe('database authorization and transactions', () => {
     await cmd(owner, 'participants_set', { exchange_id: id, members: [mids[2], mids[3]] });
     await candidate(id);
     await finalize(owner, id);
-    const person = { group_id: gids[0], discord_id: dids[3], display_name: 'Test 3' };
-    await expect(cmd(owner, 'member_save', { ...person, active: false })).rejects.toThrow(
-      'Just two would only have one person left',
-    );
     await cmd(owner, 'notifications_queue', { exchange_id: id });
-    await cmd(owner, 'member_save', { ...person, active: false, preserve_matches: true });
+    const person = { group_id: gids[0], discord_id: dids[3], display_name: 'Test 3' };
+    await cmd(owner, 'member_save', { ...person, active: false });
     await expect(cmd(users[3], 'exchange', { exchange_id: id })).rejects.toThrow('access denied');
     expect(
       (
@@ -1624,7 +1556,6 @@ describe('database authorization and transactions', () => {
       ).rows[0],
     ).toEqual({ status: 'failed', error_code: 'member_inactive' });
     await cmd(owner, 'member_save', { ...person, active: true });
-    await cmd(owner, 'notifications_retry', { exchange_id: id, acknowledge: true });
     await removeExchange(owner, id, 'Just two');
   });
   it('says which exchanges a person is in, and reads each server from Discord once in a while', async () => {

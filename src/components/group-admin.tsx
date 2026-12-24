@@ -76,28 +76,18 @@ export function People({ data, owner }: { data: GroupDetail; owner: boolean }) {
       await api('member_save', { group_id: data.group.id, ...payload });
       router.refresh();
     }, 'Saved.');
-  async function remove({ discord_id, display_name, locked_in }: Member, preserve = false) {
+  async function remove({ discord_id, display_name, locked_in }: Member) {
     const result = await save.run(
       () =>
-        api<{ rematched: boolean; told: boolean }>('member_save', {
+        api('member_save', {
           group_id: data.group.id,
           discord_id,
           display_name,
           active: false,
-          preserve_matches: preserve,
         }),
-      preserve ? 'Access removed. Locked matches are unchanged.' : 'Removed.',
+      locked_in.length ? 'Access removed. Locked matches are unchanged.' : 'Access removed.',
     );
-    if (!result) return;
-    if (locked_in.length && !preserve)
-      save.tell(
-        !result.rematched
-          ? 'Removed. Their Santa has a new match.'
-          : result.told
-            ? 'Removed. Their Santa has a new match and a DM about it.'
-            : 'Removed, and their Santa has a new match, but the DM didn’t go through. Open the exchange to try again.',
-      );
-    router.refresh();
+    if (result) router.refresh();
   }
   return (
     <div className="grid-2">
@@ -129,63 +119,34 @@ export function People({ data, owner }: { data: GroupDetail; owner: boolean }) {
                     {m.role === 'admin' ? 'Remove admin' : 'Make admin'}
                   </button>
                 )}
-                {m.locked_in.length ? (
-                  <>
-                    <ConfirmButton
-                      className="btn quiet small"
-                      label="Remove access only"
-                      title={`Remove access for ${m.display_name}?`}
-                      body={
+                <ConfirmButton
+                  className="btn quiet small"
+                  label="Remove access"
+                  title={`Remove access for ${m.display_name}?`}
+                  body={
+                    <>
+                      <p>They can no longer use this server on the site or join new draws.</p>
+                      {m.locked_in.length > 0 && (
                         <p>
-                          They can no longer use this server on the site or join new draws. Locked
-                          matches stay unchanged; arrange their gifts separately. The instance owner
-                          retains owner access.
+                          Matches are locked in for {m.locked_in.join(' and ')} and won’t change. To
+                          draw again without this person, delete the exchange and start a new one.
                         </p>
-                      }
-                      confirmLabel="Remove access"
-                      disabled={save.busy}
-                      onConfirm={() => remove(m, true)}
-                    />
-                    <ConfirmButton
-                      className="btn quiet small"
-                      label="Remove"
-                      title={`Remove ${m.display_name}?`}
-                      body={
-                        <>
-                          <p>
-                            Matches are locked in for {m.locked_in.join(' and ')}. Whoever has{' '}
-                            {m.display_name} will give to the person {m.display_name} had instead.
-                            If matches were already sent, they get a DM about it.
-                          </p>
-                          <p>
-                            If the new match breaks a hard draw rule, removal is refused. Use
-                            “Remove access only” instead. Restoring {m.display_name} later won’t
-                            undo a changed match.
-                          </p>
-                        </>
-                      }
-                      confirmLabel="Remove"
-                      confirmClassName="btn danger"
-                      disabled={save.busy}
-                      onConfirm={() => remove(m)}
-                    />
-                  </>
-                ) : (
-                  <button
-                    className="btn quiet small"
-                    disabled={save.busy}
-                    onClick={() => void remove(m)}
-                  >
-                    Remove
-                  </button>
-                )}
+                      )}
+                      {owner && <p>The instance owner retains owner access.</p>}
+                    </>
+                  }
+                  confirmLabel="Remove access"
+                  confirmClassName="btn danger"
+                  disabled={save.busy}
+                  onConfirm={() => remove(m)}
+                />
               </span>
             </li>
           ))}
         </ul>
         {removed.length > 0 && (
           <>
-            <h3 className="section-title">Removed or without access</h3>
+            <h3 className="section-title">Without access</h3>
             <ul className="plain-list">
               {removed.map((m) => (
                 <li key={m.id}>

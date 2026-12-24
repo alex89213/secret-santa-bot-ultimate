@@ -1,13 +1,13 @@
 /**
  * Description:  Canvas of falling snow that fills its parent and sits behind the page content.
  * Author:       Alex
- * Dependencies: react, components/snowflakes.ts
+ * Dependencies: react, components/snowflakes.ts, components/motion.ts
  * Usage:        <Snowfall /> inside a positioned element
  * @packageDocumentation
  */
 'use client';
 import { useEffect, useRef } from 'react';
-import { reducedMotion } from './motion';
+import { MOTION_CHANGE, reducedMotion } from './motion';
 import { pickDesign, type SnowColors, type SnowflakeDesign } from './snowflakes';
 type Flake = {
   design: SnowflakeDesign;
@@ -114,8 +114,10 @@ export function Snowfall({ density = 9000 }: { density?: number }) {
     };
     motionChanged();
     preference.addEventListener('change', motionChanged);
+    window.addEventListener(MOTION_CHANGE, motionChanged);
     return () => {
       preference.removeEventListener('change', motionChanged);
+      window.removeEventListener(MOTION_CHANGE, motionChanged);
       cancelAnimationFrame(frame);
       sizes.disconnect();
       seen.disconnect();

@@ -2,6 +2,8 @@
 
 A self-hosted Secret Santa site for Discord communities. Admins draw names on the website, everyone keeps a wishlist, and a Discord bot DMs each person their match.
 
+Wishlists are ideas, not reservations. Everyone chooses their own gifts, and arranging the exchange stays with the people in the Discord server.
+
 ![The home page, with a match on a gift tag, their wishlist, and everyone as snowmen on a mountain](docs/images/home.png)
 
 - **One gift circle.** Everyone gives once and receives once, in a single loop with no pairs or smaller groups.

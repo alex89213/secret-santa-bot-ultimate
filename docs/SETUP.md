@@ -204,7 +204,7 @@ Once every gift is open, choose **Mark as done** on the **Manage** page. **Home*
 
 The **Wishlist** page is where everyone writes their own list and answers questions from their Secret Santa. The bot sends a DM with a link when there's a new question.
 
-Once matches are sent, changing a wishlist also DMs that person's Secret Santa. Changes made within ten minutes go in the same DM. If an admin removes someone after matches are locked in, whoever had them gets a DM with a new match.
+Once matches are sent, changing a wishlist also DMs that person's Secret Santa. Changes made within ten minutes go in the same DM. Removing someone’s site access takes them out of drafts and future draws, but never changes a locked match. To start over with a different group of people, delete the exchange and create a new one. Tell everyone to ignore old match DMs and check whether gifts have already been bought.
 
 ![The wishlist page, with a list written as a letter to Santa and a question to answer](images/wishlist.png)
 
@@ -225,7 +225,7 @@ Keep that order. New code can depend on new tables, so the database goes first. 
 
 Keep applied migration files in the repository. The `20261224000000_keep_apart.sql` migration was previously folded into the initial schema; it is retained here so existing installs from before that change can still upgrade. An install that already ran it should not run it twice. Fresh installs safely encounter the same objects again. If your remote migration history differs, inspect `npx supabase migration list --linked` and the schema before making any repairs.
 
-For the review hardening update, pause notification workers before applying the migrations. Completed exchanges stop sending pending match DMs; already sent DMs cannot be recalled. Removing access without changing locked matches keeps those assignments intact and requires the administrator to arrange gifts separately. It does not automatically remove people who leave Discord. Wishlist prices saved before this update have no recorded currency until their owner sets one.
+For the review hardening update, pause notification workers before applying the migrations. Completed exchanges stop sending pending match DMs; already sent DMs cannot be recalled. Removing access always keeps locked matches intact, even for a two-person exchange. If a match DM has already been claimed, it may still arrive, but the removed user no longer has group access and a failed send cannot be retried until access is restored. It does not automatically remove people who leave Discord. Wishlist prices saved before this update have no recorded currency until their owner sets one. Apply the database update before deploying the new site, and avoid removing members during that rollout.
 
 ## Changing a setting
 
