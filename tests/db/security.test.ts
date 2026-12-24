@@ -1501,7 +1501,7 @@ describe('database authorization and transactions', () => {
       exchange_id: eid,
     });
     expect(view.participants.map((p) => p.id)).toContain(gone);
-    // a claimed DM may finish, but a rate-limited send must not be queued again
+    // a claimed DM should be able to finish, but a rate-limited one should not be queued again
     expect((await delivery()).status).toBe('sending');
     expect(
       (

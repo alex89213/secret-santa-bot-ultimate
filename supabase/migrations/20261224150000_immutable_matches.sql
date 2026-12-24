@@ -44,13 +44,14 @@ begin
         and d.giver = m.id and (d.status = 'pending' or
           (d.status = 'sending' and d.lease_until <= clock_timestamp()));
   end if;
-  -- old servers expect a list of changed matches; it is always empty now
+  -- older versions of the site expect a list of changed matches, which is always empty
   return '{"saved":true,"notify":[]}'::jsonb;
 end $$;
 
--- the old helper has no callers now; a locked circle is only removed by deleting its exchange
+-- nothing calls this anymore. a locked circle is only removed by deleting its exchange
 drop function ssbu_private.close_gaps(uuid);
 
+-- saves a send result, but only for the worker that still holds the lease
 create or replace function public.ssbu_finish_delivery(did uuid, lease uuid, outcome jsonb) returns boolean
 language plpgsql security definer set search_path = '' as $$
 declare changed int; accessible boolean;

@@ -1,7 +1,7 @@
 /**
  * Description:  Burst of paper strips, dots and snowflakes that falls over the party page.
  * Author:       Alex
- * Dependencies: react, components/snowflakes.ts
+ * Dependencies: react, components/motion.ts, components/snowflakes.ts
  * @packageDocumentation
  */
 'use client';

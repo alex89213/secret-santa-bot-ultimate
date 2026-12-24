@@ -10,6 +10,8 @@ update public.ssbu_notification_deliveries d
   from public.ssbu_exchanges e where e.id = d.exchange_id and e.status = 'completed'
     and d.status in ('pending', 'sending');
 
+-- takes a removed person out of the exchanges they're matched in. whoever had them now gives to the
+-- person they had, unless that breaks a draw rule. returns the exchanges with a new DM to send
 create or replace function ssbu_private.close_gaps(mid uuid) returns jsonb
 language plpgsql set search_path = '' as $$
 declare e record; santa uuid; target uuid; told boolean; pairs jsonb; notify jsonb := '[]'::jsonb;
@@ -22,7 +24,7 @@ begin
     if santa = target then
       raise exception '% would only have one person left. Mark it done or delete it first', e.name;
     end if;
-    -- check only the new edge: don't expose which rule or which people would be affected
+    -- check only the new match, and don't say which rule or which people it affects
     pairs := jsonb_build_array(jsonb_build_object('giver', santa, 'recipient', target));
     if ssbu_private.matches_apart(e.group_id, pairs) or ssbu_private.hard_repeats(e.id, pairs) > 0 then
       raise exception '% would break a draw rule. Remove access without changing matches instead', e.name;
@@ -59,6 +61,8 @@ begin
   return notify;
 end $$;
 
+-- adds, removes or restores a server member, and only the owner can change roles. removing someone
+-- also returns the exchanges with a new match to send, unless `preserve_matches` is set
 create or replace function public.ssbu_member_save(actor uuid, payload jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare gid uuid := (payload->>'group_id')::uuid; isowner boolean; m public.ssbu_group_members; notify jsonb := '[]'::jsonb;
@@ -106,6 +110,8 @@ begin
   return jsonb_build_object('saved', true, 'notify', notify);
 end $$;
 
+-- returns one exchange with only the actor's own match and questions, and draw details for admins.
+-- once it's done, everyone gets who gave to whom, and the match's wishlist is private again
 create or replace function public.ssbu_exchange(actor uuid, payload jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare eid uuid := (payload->>'exchange_id')::uuid; gid uuid; did text; e public.ssbu_exchanges;
@@ -152,6 +158,7 @@ begin
       from public.ssbu_notification_deliveries d where d.exchange_id = eid), '[]'::jsonb) else '[]'::jsonb end);
 end $$;
 
+-- marks a locked-in exchange as done, and cancels its match DMs that weren't sent
 create or replace function public.ssbu_exchange_status(actor uuid, payload jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare eid uuid := (payload->>'exchange_id')::uuid; gid uuid; e public.ssbu_exchanges;
@@ -177,6 +184,7 @@ begin
   return '{"saved":true}'::jsonb;
 end $$;
 
+-- queues one DM per giver, and running it twice adds nothing new
 create or replace function public.ssbu_notifications_queue(actor uuid, payload jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare eid uuid := (payload->>'exchange_id')::uuid; gid uuid; e public.ssbu_exchanges;
@@ -196,6 +204,7 @@ begin
   return '{"queued":true}'::jsonb;
 end $$;
 
+-- puts failed DMs back in the queue with a fresh attempt limit, only for people with access
 create or replace function public.ssbu_notifications_retry(actor uuid, payload jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare eid uuid := (payload->>'exchange_id')::uuid; gid uuid;
@@ -217,6 +226,7 @@ begin
   return '{"queued":true}'::jsonb;
 end $$;
 
+-- claims the next waiting DM with a two-minute lease and returns what the message needs
 create or replace function public.ssbu_claim_delivery(eid uuid default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare d public.ssbu_notification_deliveries; result jsonb;
@@ -248,6 +258,8 @@ begin
   return result;
 end $$;
 
+-- claims the next unsent changes to the actor's wishlists, or to anyone's when actor is null. the
+-- lease keeps two requests from sending the same DM
 create or replace function public.ssbu_claim_wishlist_news(actor uuid default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare n public.ssbu_wishlist_news; did text := ssbu_private.discord_id(actor);
@@ -277,10 +289,11 @@ begin
     where a.exchange_id = n.exchange_id and a.giver = n.giver);
 end $$;
 
--- legacy prices have no recorded currency. don't guess it from a later exchange
+-- older prices have no recorded currency. don't guess it from a later exchange
 alter table public.ssbu_wishlist_items add column price_currency text
   check (price_currency is null or (price is not null and price_currency ~ '^[A-Z]{3}$'));
 
+-- updates an item when payload has an id, otherwise adds a new item at the end of the list
 create or replace function public.ssbu_wishlist_save(actor uuid, payload jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare mid uuid; changed int;

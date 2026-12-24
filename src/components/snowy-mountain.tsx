@@ -26,7 +26,7 @@ const HAT_TILTS = [-8, 6, -10] as const;
 const round = (n: number) => Number(n.toFixed(1));
 type Point = { x: number; y: number };
 const path = (points: Point[]) => `M${points.map((p) => `${round(p.x)} ${round(p.y)}`).join('L')}`;
-/** Rounds only the silhouette corners; the snowy rock faces stay faceted. */
+/** Draws the outline with rounded corners. The snowy faces inside it keep their sharp edges. */
 function softOutline(points: Point[]) {
   const point = (p: Point) => `${round(p.x)} ${round(p.y)}`;
   const near = (a: Point, b: Point) => ({

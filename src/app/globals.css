@@ -2468,7 +2468,7 @@ select {
       transform 0.25s var(--spring);
   }
 }
-/* the collapse control belongs on the snowy foreground, not below it in empty sky */
+/* the button sits on the snowy foreground, not below it in empty sky */
 .mountain-controls {
   position: relative;
   display: none;
@@ -3612,7 +3612,7 @@ select {
   }
 }
 
-/* The optional spoiler check sits alongside the draw it reviews. */
+/* the optional spoiler check sits inside the card of the draw it reviews */
 .chain-review {
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);

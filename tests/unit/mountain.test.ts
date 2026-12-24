@@ -65,7 +65,7 @@ it('sets the summit guest on a rounded snowbank with room for the contact shadow
     const peak = outline.filter((p) => p.y === highest);
     expect(new Set(peak.map((p) => p.x))).toEqual(new Set([spots[0].x]));
     const foot = spots[0];
-    // the shadow is narrower than the snowbank at the person's feet
+    // the shadow should be narrower than the snowbank at the person's feet
     const edges = outline.flatMap((a, i) => {
       const b = outline[(i + 1) % outline.length];
       if (foot.y < Math.min(a.y, b.y) || foot.y >= Math.max(a.y, b.y)) return [];

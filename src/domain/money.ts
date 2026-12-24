@@ -67,7 +67,7 @@ export function formatMoney(amount: number, currency?: string): string {
   }
 }
 
-/** Wishlist prices belong to the wish, not to whichever exchange is currently open. */
+/** Formats a wish's price in the currency saved with it, or says that none was recorded. */
 export function formatWishPrice(amount: number, currency?: string | null): string {
   return currency
     ? `${formatMoney(amount, currency)} ${currency}`

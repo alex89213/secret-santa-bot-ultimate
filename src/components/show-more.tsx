@@ -33,7 +33,7 @@ export function ShowMore({
   const scene = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!riseOnView || !scene.current || typeof IntersectionObserver === 'undefined') return;
-    // the scene is always visible without JavaScript; the animation is just an enhancement
+    // the scene is already visible without this, so a missed entrance never hides it
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) return;

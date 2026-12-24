@@ -1,5 +1,5 @@
 /**
- * Description:  Top bar with the navigation and account menu, plus one continuous snowfall across every
+ * Description:  Top bar with the navigation and account menu, plus one snowfall behind every
  *               signed-in page.
  * Author:       Alex
  * Dependencies: next, domain/types.ts, domain/current.ts, components/avatar.tsx,

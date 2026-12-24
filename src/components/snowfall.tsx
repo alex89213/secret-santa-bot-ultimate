@@ -37,8 +37,9 @@ function spawn(width: number, height: number, anywhere: boolean): Flake {
   };
 }
 /**
- * Draws falling snow in the parent or across the viewport. Pauses when off-screen or in a hidden tab.
- * `density` is the area in square pixels for each flake, so a lower number means more snow.
+ * Draws falling snow in its parent, or across the whole screen when `viewport` is set. Pauses when
+ * off-screen or in a hidden tab. `density` is the area in square pixels for each flake, so a
+ * lower number means more snow.
  */
 export function Snowfall({
   density = 9000,

@@ -2,7 +2,7 @@
  * Description:  Wreath with people as its ornaments. It spins past a bell and stops on one of them.
  * Author:       Alex
  * Dependencies: react, domain/types.ts, components/avatar.tsx, components/decor.tsx,
- *               components/random.ts, components/party/sound.ts
+ *               components/motion.ts, components/random.ts, components/party/sound.ts
  * @packageDocumentation
  */
 'use client';

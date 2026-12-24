@@ -1,5 +1,5 @@
 /**
- * Description:  A site-wide choice for animations, saved to the current browser.
+ * Description:  Footer with a site-wide choice for animations, saved in the current browser.
  * Author:       Alex
  * Dependencies: react, components/motion.ts
  * @packageDocumentation

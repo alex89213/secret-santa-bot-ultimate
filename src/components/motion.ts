@@ -1,12 +1,13 @@
 /**
- * Description:  The site's animation preference and waiting helper for animations run from code.
- * Author:       Alex
+ * Description: Saves the site's animation preference, and has a waiting helper for animations that
+ *              run from code instead of css.
+ * Author:      Alex
  * @packageDocumentation
  */
 export type MotionPreference = 'system' | 'on' | 'off';
 const KEY = 'ssbu-motion';
 export const MOTION_CHANGE = 'ssbu-motion-change';
-/** Reads only one of the site's three supported preferences. */
+/** Turns a saved value into a preference. Anything unknown follows the device. */
 export function motionPreference(value: string | null | undefined): MotionPreference {
   return value === 'on' || value === 'off' ? value : 'system';
 }
