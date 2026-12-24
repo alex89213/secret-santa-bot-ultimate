@@ -12,9 +12,11 @@ type Point = { x: number; y: number };
 type Spot = Point & { size: number };
 /** Half the width something takes, then the room above and below the ground, at full size. */
 const ROOM = {
-  tree: [17, 58, 4],
+  tree: [19, 59, 4],
+  festiveTree: [19, 67, 4],
   cabin: [44, 62, 6],
   pond: [52, 16, 18],
+  drift: [30, 9, 8],
 } as const;
 export type Sight = Spot & { kind: keyof typeof ROOM };
 /** Room one snowman takes at full size, and the gap below its feet at any size. */
@@ -47,7 +49,8 @@ export function buildMountain({
   const between = (min: number, max: number) => min + random() * (max - min);
   const middle = width / 2,
     summit = size * 0.78,
-    top = SNOWMAN.height * summit + 8,
+    // leave a little snow behind the summit guest, rather than balancing them on a point
+    top = SNOWMAN.height * summit + 8 - 22,
     slope = Math.max(300, Math.min(width * 0.62, 460));
   // people get bigger on the way down, up to full size
   const sizeAt = (y: number) => summit + (size - summit) * Math.min(1, (y - top) / slope);
@@ -76,7 +79,7 @@ export function buildMountain({
       lower.y - upper.y < SNOWMAN.height * lower.size + SNOWMAN.gap
     );
   };
-  const spots: Spot[] = people > 0 ? [{ x: middle, y: top, size: summit }] : [];
+  const spots: Spot[] = people > 0 ? [{ x: middle, y: top + 22, size: summit }] : [];
   while (spots.length < people) {
     // look for gaps in the last few rows, everything higher up is full
     const start = Math.max(top + 70, Math.max(...spots.map((s) => s.y)) - 330 * size);
@@ -139,14 +142,17 @@ export function buildMountain({
   // the big ones go first, while there's still room
   scatter('cabin', Math.ceil(area / 6), top + slope * 0.6);
   scatter('pond', Math.ceil(area / 7), top + slope * 0.6);
-  scatter('tree', Math.ceil(area * 3.4), top + 50);
+  scatter('festiveTree', Math.max(1, Math.ceil(area / 4)), top + slope * 0.4);
+  scatter('tree', Math.ceil(area * 3.2), top + 50);
   // wide screens show more of the mountain than the part with people on it
   if (width > 900) scatter('tree', Math.ceil(area * 1.6), top + 50, width * 0.4);
+  // little wind-sculpted drifts fill some of the open snow, without crowding anyone
+  scatter('drift', Math.ceil(area * 2), top + 64, width > 900 ? width * 0.2 : 0);
   sights.sort((a, b) => a.y - b.y);
 
   // rolling hills down the slope, each one in front of the last
   const hills: Point[][] = [];
-  for (let y = top + slope * 0.72; y < height - 60; y += between(170, 270)) {
+  for (let y = top + slope * 0.56; y < height - 60; y += between(140, 210)) {
     const [tall, small] = [between(14, 34), between(6, 14)],
       [long, short] = [between(0.9, 1.6), between(2.2, 3.4)],
       [shift, wobble] = [between(0, 6.3), between(0, 6.3)];

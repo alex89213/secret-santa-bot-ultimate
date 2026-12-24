@@ -653,6 +653,8 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   // everyone in the exchange should be standing on the mountain
   const mountain = page.locator('.mountain');
   await expect(mountain.getByRole('listitem')).toHaveCount(4);
+  await mountain.scrollIntoViewIfNeeded();
+  await expect(mountain).toHaveClass(/arrived/);
   await expect(page.getByRole('button', { name: /^Show all/ })).toBeHidden();
   // a name should only show while its snowman is pointed at
   const person = mountain.getByRole('listitem').last();

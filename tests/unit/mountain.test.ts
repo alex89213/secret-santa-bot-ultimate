@@ -52,14 +52,23 @@ it('keeps trees, cabins and ponds away from people', () => {
       }
   }
 });
-it('comes to a rounded peak right under the person at the summit', () => {
+it('sets the summit guest on a rounded snowbank with room for the contact shadow', () => {
   for (const layout of cases) {
     const { spots, outline } = buildMountain(layout);
     const highest = Math.min(...outline.map((p) => p.y));
-    expect(highest).toBe(spots[0].y);
+    expect(highest).toBeCloseTo(spots[0].y - 22);
     // only one place should be that high, so the top is never flat
     const peak = outline.filter((p) => p.y === highest);
     expect(new Set(peak.map((p) => p.x))).toEqual(new Set([spots[0].x]));
+    const foot = spots[0];
+    // the shadow is narrower than the snowbank at the person's feet
+    const edges = outline.flatMap((a, i) => {
+      const b = outline[(i + 1) % outline.length];
+      if (foot.y < Math.min(a.y, b.y) || foot.y >= Math.max(a.y, b.y)) return [];
+      return [a.x + ((b.x - a.x) * (foot.y - a.y)) / (b.y - a.y)];
+    });
+    expect(Math.min(...edges)).toBeLessThan(foot.x - 34 * foot.size);
+    expect(Math.max(...edges)).toBeGreaterThan(foot.x + 34 * foot.size);
   }
 });
 it('handles nobody at all', () => {

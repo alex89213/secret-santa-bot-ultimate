@@ -25,11 +25,33 @@ const LAYOUTS = [
 ] as const;
 const HAT_TILTS = [-8, 6, -10] as const;
 const round = (n: number) => Number(n.toFixed(1));
-const path = (points: { x: number; y: number }[]) =>
-  `M${points.map((p) => `${round(p.x)} ${round(p.y)}`).join('L')}`;
-/** Picks any color that shows up on snow, but none as bright as neon next to the hats. */
-const scarfColor = (random: () => number) =>
-  `hsl(${Math.round(random() * 360)} ${Math.round(42 + random() * 24)}% ${Math.round(34 + random() * 14)}%)`;
+type Point = { x: number; y: number };
+const path = (points: Point[]) => `M${points.map((p) => `${round(p.x)} ${round(p.y)}`).join('L')}`;
+/** Rounds only the silhouette corners; the snowy rock faces stay faceted. */
+function softOutline(points: Point[]) {
+  const point = (p: Point) => `${round(p.x)} ${round(p.y)}`;
+  const near = (a: Point, b: Point) => ({
+    x: a.x + (b.x - a.x) * 0.14,
+    y: a.y + (b.y - a.y) * 0.14,
+  });
+  return `M${point(near(points[0], points.at(-1)!))}${points
+    .map((p, i) => {
+      const previous = points[(i + points.length - 1) % points.length],
+        next = points[(i + 1) % points.length];
+      return `L${point(near(p, previous))}Q${point(p)} ${point(near(p, next))}`;
+    })
+    .join('')}Z`;
+}
+
+/** The same colors as the rest of the site, with one winter blue among the Christmas colors. */
+const SCARVES = [
+  'var(--berry)',
+  'var(--pine)',
+  'var(--gold)',
+  'var(--ice)',
+  'var(--ink)',
+  'var(--ink-red)',
+] as const;
 /** Shows everyone in an exchange on a mountain. The same seed always gives the same one. */
 export function SnowyMountain({
   people,
@@ -45,8 +67,10 @@ export function SnowyMountain({
   const random = seededRandom(seed);
   // mix everyone up, so the summit isn't always the first name on the list
   const mixed = people
-    .map((person) => ({ person, order: random(), scarf: scarfColor(random) }))
+    .map((person) => ({ person, order: random() }))
     .sort((a, b) => a.order - b.order);
+  // start with the three Christmas colors, then use the rest before repeating
+  const firstScarf = Math.floor(random() * 3);
   const layouts = LAYOUTS.map((layout) => {
     const mountain = buildMountain({
       seed,
@@ -71,6 +95,7 @@ export function SnowyMountain({
       <ShowMore
         className={['mountain', ...layouts.map((l) => (l.long ? `long-${l.name}` : ''))].join(' ')}
         more={`Show all ${people.length}`}
+        riseOnView
       >
         <Drawings id={id} />
         {layouts.map(({ name, width, mountain }) => (
@@ -81,7 +106,9 @@ export function SnowyMountain({
           <Snowfall density={16000} />
         </div>
         <ul>
-          {mixed.map(({ person, scarf }, i) => {
+          {mixed.map(({ person }, i) => {
+            const index = i % SCARVES.length;
+            const scarf = SCARVES[index < 3 ? (firstScarf + index) % 3 : index];
             const spots = layouts.map(({ name, width, mountain }) => {
               const spot = mountain.spots[i];
               return {
@@ -95,7 +122,12 @@ export function SnowyMountain({
                 key={person.id}
                 // lets the name show for a tap or the tab key too
                 tabIndex={0}
-                style={Object.assign({ '--scarf': scarf }, ...spots) as CSSProperties}
+                style={
+                  Object.assign(
+                    { '--scarf': scarf, '--arrival-delay': `${100 + Math.min(i, 7) * 45}ms` },
+                    ...spots,
+                  ) as CSSProperties
+                }
               >
                 <span className="snowman">
                   <svg viewBox="-52 0 104 146" aria-hidden="true" focusable="false">
@@ -131,7 +163,8 @@ function Scenery({
   mountain: ReturnType<typeof buildMountain>;
   id: string;
 }) {
-  const clip = `${id}-${name}`;
+  const clip = `${id}-${name}`,
+    ground = softOutline(outline);
   return (
     <svg className={`scenery on-${name}`} height={height} aria-hidden="true" focusable="false">
       {/* the ground stretches with the page, but the trees and cabins only move apart */}
@@ -142,12 +175,12 @@ function Scenery({
         preserveAspectRatio="none"
       >
         <clipPath id={clip}>
-          <path d={`${path(outline)}Z`} />
+          <path d={ground} />
         </clipPath>
-        <path className="ground" fill={`url(#${id}-ground)`} d={`${path(outline)}Z`} />
-        <path className="snowcap" d={`${path(cap)}Z`} />
-        <path className="shade" d={`${path(shade)}Z`} />
+        <path className="ground" fill={`url(#${id}-ground)`} d={ground} />
         <g clipPath={`url(#${clip})`}>
+          <path className="snowcap" d={`${path(cap)}Z`} />
+          <path className="shade" d={`${path(shade)}Z`} />
           {hills.map((hill) => (
             <g key={hill[0].y}>
               <path
@@ -173,28 +206,36 @@ function Drawings({ id }: { id: string }) {
     <svg className="drawings" width="0" height="0" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id={`${id}-ground`} x1="0" x2="0" y1="0" y2="1">
-          <stop className="stop-light" />
-          <stop className="stop-shaded" offset="0.6" />
+          <stop className="stop-bright" />
+          <stop className="stop-light" offset="0.32" />
+          <stop className="stop-shaded" offset="0.72" />
           <stop className="stop-light" offset="1" />
         </linearGradient>
         <linearGradient id={`${id}-hill`} x1="0" x2="0" y1="0" y2="1">
           <stop className="stop-bright" stopOpacity="0.85" />
           <stop className="stop-bright" offset="1" stopOpacity="0" />
         </linearGradient>
+        <radialGradient id={`${id}-snowball`} cx="0.32" cy="0.2" r="0.9">
+          <stop className="stop-white" offset="0.4" />
+          <stop className="stop-bright" offset="0.72" />
+          <stop className="stop-shaded" offset="1" />
+        </radialGradient>
         <g id={`${id}-body`}>
-          <ellipse className="shadow" cx="7" cy="141" rx="50" ry="8" />
+          <ellipse className="contact-shadow" cx="2" cy="141" rx="34" ry="5" />
+          <ellipse className="contact-shadow core" cx="1" cy="141" rx="22" ry="2.7" />
           <path className="twig" d="M-26 92L-44 78M-38 83L-47 86M26 92L44 78M38 83L47 86" />
-          <path className="snow" d="M-42 141C-28 128 28 128 42 141Z" />
-          <circle className="snow outlined" cy="106" r="33" />
-          <path className="snow-shade" d="M12 76A33 33 0 0 1 4 138.5A38 38 0 0 0 12 76Z" />
+          <path className="snowbank" d="M-32 141Q-23 133 -10 136Q7 132 32 141Q0 146 -32 141Z" />
+          <circle className="outlined" fill={`url(#${id}-snowball)`} cy="106" r="33" />
           <circle className="button" cy="100" r="2.6" />
           <circle className="button" cy="111" r="2.6" />
           <circle className="button" cy="122" r="2.6" />
-          <circle className="snow outlined" cy="53" r="27" />
+          <circle className="outlined" fill={`url(#${id}-snowball)`} cy="53" r="27" />
         </g>
         <g id={`${id}-scarf`}>
-          <path className="scarf-end" d="M10 82L17 104L25 101L19 80Z" />
+          <path className="scarf-end" d="M10 82Q14 96 17 107L27 103Q21 92 19 79Z" />
+          <path className="scarf-stitch" d="M15 98L23 95M17 103L25 100" />
           <path className="scarf" d="M-22 71C-12 80 12 80 22 71L25 79C13 90 -13 90 -25 79Z" />
+          <path className="scarf-stitch" d="M-23 76Q0 94 23 76" />
         </g>
         <g id={`${id}-hat`}>
           <path
@@ -208,12 +249,12 @@ function Drawings({ id }: { id: string }) {
         <g id={`${id}-tree`}>
           <ellipse className="shadow" cx="4" rx="19" ry="4" />
           <rect className="fill-trunk" x="-3" y="-9" width="6" height="9" />
-          <path className="fill-pine" d="M0 -36L18 -7H-18Z" />
+          <path className="tree-green" d="M0 -36L18 -7H-18Z" />
           <path
             className="snow"
             d="M0 -38L15 -13Q11 -8.5 7.5 -13Q3.5 -8 0 -13Q-3.5 -8 -7.5 -13Q-11 -8.5 -15 -13Z"
           />
-          <path className="fill-pine" d="M0 -47L14 -23H-14Z" />
+          <path className="tree-green" d="M0 -47L14 -23H-14Z" />
           <path
             className="snow"
             d="M0 -49L11.5 -28Q8 -23.5 4 -28Q0 -23 -4 -28Q-8 -23.5 -11.5 -28Z"
@@ -221,22 +262,39 @@ function Drawings({ id }: { id: string }) {
           <path className="fill-pine" d="M0 -57L10 -39H-10Z" />
           <path className="snow" d="M0 -59L8 -44Q4 -39.5 0 -44Q-4 -39.5 -8 -44Z" />
         </g>
+        <g id={`${id}-festiveTree`}>
+          <use href={`#${id}-tree`} />
+          <path className="fill-gold" d="M0 -67L2 -61L8 -59L2 -57L0 -51L-2 -57L-8 -59L-2 -61Z" />
+          <circle className="fill-berry" cx="-4" cy="-38" r="2.3" />
+          <circle className="fill-gold" cx="7" cy="-23" r="2.3" />
+          <circle className="fill-berry" cx="-10" cy="-11" r="2.3" />
+          <circle className="fill-gold" cx="10" cy="-11" r="2.3" />
+        </g>
+        <g id={`${id}-drift`}>
+          <path className="snow-ripple-shade" d="M-29 2Q-10 -9 12 -3Q22 0 29 2Q4 10 -29 2Z" />
+          <path className="snow-ripple" d="M-26 1Q-7 -8 19 -1" />
+        </g>
         <g id={`${id}-cabin`}>
           <ellipse className="shadow" cx="6" rx="42" ry="6" />
           <rect className="log" x="14" y="-58" width="9" height="20" />
+          <rect className="snow" x="13" y="-60" width="11" height="4" rx="2" />
           <rect className="fill-trunk" x="-30" y="-32" width="60" height="32" />
           <path className="log-line" d="M-30 -21H30M-30 -10H30" />
           <path
             className="snow outlined"
             d="M-42 -27Q-42 -31 -38 -33L0 -60L38 -33Q42 -31 42 -27Q35 -23 28 -27Q21 -23 14 -27Q7 -23 0 -27Q-7 -23 -14 -27Q-21 -23 -28 -27Q-35 -23 -42 -27Z"
           />
-          <rect className="fill-gold" x="-21" y="-22" width="15" height="13" />
-          <path className="log-line" d="M-13.5 -22V-9M-21 -15.5H-6" />
+          <rect className="fill-gold" x="-22" y="-23" width="17" height="15" rx="1" />
+          <path className="window-light" d="M-20 -21H-14V-17H-20ZM-12 -14H-7V-10H-12Z" />
+          <path className="log-line" d="M-13.5 -23V-8M-22 -15.5H-5" />
+          <path className="snow" d="M-23 -8H-4V-6H-23Z" />
           <rect className="door" x="6" y="-23" width="13" height="23" />
+          <circle className="fill-gold" cx="16" cy="-11" r="1.3" />
         </g>
         <g id={`${id}-pond`}>
           <ellipse className="snow" rx="50" ry="15" />
-          <ellipse className="ice" cy="1" rx="45" ry="12" />
+          <ellipse className="pond-edge" cy="1" rx="46" ry="12" />
+          <ellipse className="ice" cy="2" rx="42" ry="9" />
           <path className="ice-shine" d="M-26 -2L-8 -5M4 5L24 1" />
         </g>
       </defs>

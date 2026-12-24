@@ -2119,6 +2119,27 @@ select {
   height: var(--phone-height);
   margin-top: 12px;
 }
+/* the scene rises once, without moving the surrounding content in the layout */
+.mountain.arrived {
+  animation: mountain-rise 0.8s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+.mountain.arrived li:nth-child(-n + 12) .snowman {
+  transform-origin: 50% 96%;
+  animation: snowman-rise 0.55s var(--spring) var(--arrival-delay) backwards;
+}
+@keyframes mountain-rise {
+  from {
+    translate: 0 32px;
+    opacity: 0.55;
+  }
+}
+@keyframes snowman-rise {
+  from {
+    scale: 0.84;
+    translate: 0 10px;
+    opacity: 0.65;
+  }
+}
 /* fades out the end of a tall mountain until it's opened */
 .mountain::after {
   content: '';
@@ -2146,6 +2167,9 @@ select {
 .scenery:not(.on-phone) {
   display: none;
 }
+.mountain .stop-white {
+  stop-color: var(--drift-white);
+}
 .mountain .stop-light {
   stop-color: var(--drift);
 }
@@ -2160,12 +2184,13 @@ select {
 }
 .shade {
   fill: var(--drift-shadow);
-  opacity: 0.22;
+  opacity: 0.18;
 }
 .ridge {
   fill: none;
   stroke: var(--drift-white);
-  stroke-width: 3;
+  stroke-width: 2;
+  stroke-opacity: 0.8;
   vector-effect: non-scaling-stroke;
 }
 .snow {
@@ -2175,9 +2200,36 @@ select {
   stroke: var(--drift-line);
   stroke-width: 1.6;
 }
-.snow-shade {
-  fill: var(--drift-shaded);
-  opacity: 0.6;
+.snowbank {
+  fill: var(--drift-bright);
+}
+.contact-shadow {
+  fill: var(--drift-shadow);
+  opacity: 0.19;
+}
+.contact-shadow.core {
+  opacity: 0.24;
+}
+.tree-green {
+  fill: color-mix(in srgb, var(--pine) 82%, var(--ink));
+}
+.snow-ripple-shade {
+  fill: var(--drift-shadow);
+  opacity: 0.07;
+}
+.snow-ripple {
+  fill: none;
+  stroke: var(--drift-white);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+.window-light {
+  fill: var(--cream);
+  opacity: 0.7;
+}
+.pond-edge {
+  fill: var(--drift-line);
 }
 .shadow {
   fill: var(--drift-shadow);
@@ -2197,6 +2249,12 @@ select {
 }
 .scarf-end {
   fill: color-mix(in srgb, var(--scarf) 78%, var(--ink));
+}
+.scarf-stitch {
+  fill: none;
+  stroke: color-mix(in srgb, var(--scarf) 24%, var(--cream));
+  stroke-width: 1.8;
+  stroke-linecap: round;
 }
 .hat-fold {
   fill: none;
