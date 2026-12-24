@@ -198,6 +198,8 @@ After that, everyone sees their match and that person's wishlist on **Home**. An
 
 ![The home page, with a match on a gift tag, their wishlist, and everyone as snowmen on a mountain](images/home.png)
 
+At the party, choose **Open the party page** on a shared screen. Spin the wreath to pick the next person and open their box when they’re ready to see who gave them their gift. Each visit starts a fresh party; turns are not saved, and refreshing starts over.
+
 Once every gift is open, choose **Mark as done** on the **Manage** page. **Home** then shows everyone in the server who gave to whom. This can't be undone.
 
 ![Home after the party, with who gave to whom in a circle](images/after.png)

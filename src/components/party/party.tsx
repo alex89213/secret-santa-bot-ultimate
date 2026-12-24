@@ -3,7 +3,7 @@
  *               box to show who it's from, and repeat until everyone has had a turn.
  * Author:       Alex
  * Dependencies: react, next, lucide-react, domain/types.ts, domain/draw.ts, components/api.ts,
- *               components/avatar.tsx, components/feedback.tsx, components/confirm.tsx, components/garland.tsx,
+ *               components/avatar.tsx, components/feedback.tsx, components/garland.tsx,
  *               components/motion.ts, components/party
  * @packageDocumentation
  */
@@ -16,7 +16,6 @@ import type { Pair } from '@/domain/draw';
 import { api } from '../api';
 import { Avatar } from '../avatar';
 import { Feedback } from '../feedback';
-import { ConfirmButton } from '../confirm';
 import { Garland } from '../garland';
 import { sleep } from '../motion';
 import { Confetti } from './confetti';
@@ -37,8 +36,8 @@ function shuffled<T>(items: T[]): T[] {
 type Step = 'intro' | 'wreath' | 'box' | 'end';
 /**
  * Runs the party page: spin the wreath to pick a person, then open their box to see who their gift
- * is from. The server sends one giver at a time, only when a box is opened. This device remembers
- * who has had a turn, so a reload picks up where it left off.
+ * is from. The server sends one giver at a time, only when a box is opened. Turns are kept in
+ * memory for this party only, so returning to the page or reloading starts a new party.
  */
 export function Party({
   exchange,
@@ -61,23 +60,11 @@ export function Party({
     [sound, setSound] = useState(true),
     [error, setError] = useState('');
   const main = useRef<HTMLButtonElement>(null);
-  const place = `ssbu-party-${exchange.id}`;
   const find = (id: string) => people.find((p) => p.id === id)!;
-  // the saved list includes everyone whose reveal has opened or been skipped
-  const opened = done;
   // move the keyboard to the next button, so the whole party can be run with the space bar
   useEffect(() => {
     if (!target) main.current?.focus({ preventScroll: true });
   }, [step, target, box]);
-  function save(ids: string[]) {
-    setDone(ids);
-    try {
-      // only who has had a turn is kept, never who gave to whom
-      localStorage.setItem(place, JSON.stringify(ids));
-    } catch {
-      // the party still works, it just can't pick up where it left off
-    }
-  }
   /** Goes to the wreath with whoever is left, or to the end when nobody is. */
   function next(ids: string[]) {
     const waiting = people.filter((p) => !ids.includes(p.id));
@@ -93,21 +80,14 @@ export function Party({
     }
   }
   function start() {
-    let ids: string[] = [];
-    try {
-      const saved: unknown = JSON.parse(localStorage.getItem(place) ?? '[]');
-      if (Array.isArray(saved)) ids = people.map((p) => p.id).filter((id) => saved.includes(id));
-    } catch {
-      // start from the beginning when the saved place can't be read
-    }
-    save(ids);
-    next(ids);
+    setDone([]);
+    next([]);
   }
   async function landed() {
     const winner = find(target!);
     if (sound) land();
     // hold on the name for a moment before the box drops in
-    await sleep(1100);
+    await sleep(650);
     setPicked(winner);
     setTarget(null);
     setStep('box');
@@ -134,7 +114,7 @@ export function Party({
         sleep(900),
       ]);
       setSanta(find(result.giver));
-      save([...new Set([...done, picked!.id])]);
+      setDone((ids) => [...new Set([...ids, picked!.id])]);
       setBox('open');
       setBurst((n) => n + 1);
       if (sound) cheer();
@@ -145,7 +125,7 @@ export function Party({
   }
   function finishTurn() {
     const ids = [...new Set([...done, picked!.id])];
-    save(ids);
+    setDone(ids);
     next(ids);
   }
   async function showCircle() {
@@ -168,33 +148,14 @@ export function Party({
         <Link className="btn quiet" href={`/exchanges/${exchange.id}/manage`}>
           Leave the party
         </Link>
-        <span className="row">
-          {step !== 'intro' && done.length > 0 && (
-            <ConfirmButton
-              className="btn quiet"
-              label="Start over"
-              title="Start the party over?"
-              body={
-                <p>This clears this device’s saved turns. Revealed matches cannot be unseen.</p>
-              }
-              confirmLabel="Start over"
-              disabled={target !== null || box === 'shaking'}
-              onConfirm={() => {
-                save([]);
-                setCircle(null);
-                next([]);
-              }}
-            />
-          )}
-          <button
-            className="icon-btn"
-            aria-label="Sound"
-            aria-pressed={sound}
-            onClick={() => setSound(!sound)}
-          >
-            {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
-          </button>
-        </span>
+        <button
+          className="icon-btn"
+          aria-label="Sound"
+          aria-pressed={sound}
+          onClick={() => setSound(!sound)}
+        >
+          {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
+        </button>
       </div>
       <div className="party-stage" data-step={step}>
         {step === 'intro' && (
@@ -208,7 +169,8 @@ export function Party({
               Start the party
             </button>
             <p className="meta">
-              Everyone who can see this screen will find out who gave to whom, one person at a time.
+              Everyone who can see this screen will find out who gave to whom. Leaving or refreshing
+              starts a new party.
             </p>
           </div>
         )}
@@ -250,7 +212,7 @@ export function Party({
             <div className="party-actions">
               {box === 'open' ? (
                 <button ref={main} className="btn primary big" onClick={finishTurn}>
-                  {opened.length < people.length ? 'Next person' : 'Finish'}
+                  {done.length < people.length ? 'Next person' : 'Finish'}
                 </button>
               ) : (
                 <>
@@ -299,19 +261,21 @@ export function Party({
       </div>
       {step !== 'intro' && (
         <div className="party-progress">
-          <span className="meta">
-            {opened.length} of {people.length} finished
+          <span className="party-count">
+            {done.length} of {people.length} finished
           </span>
-          <ul>
-            {people.map((p) => (
-              <li key={p.id} className={opened.includes(p.id) ? 'done' : undefined}>
-                <Avatar person={p} />
-                <span className="sr-only">
-                  {p.display_name}, {opened.includes(p.id) ? 'finished' : 'waiting'}
-                </span>
-              </li>
-            ))}
-          </ul>
+          {people.length <= PLACES && (
+            <ul>
+              {people.map((p) => (
+                <li key={p.id} className={done.includes(p.id) ? 'done' : undefined}>
+                  <Avatar person={p} />
+                  <span className="sr-only">
+                    {p.display_name}, {done.includes(p.id) ? 'finished' : 'waiting'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
       <Confetti burst={burst} />

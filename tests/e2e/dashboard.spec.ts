@@ -434,16 +434,29 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
       )
     ).rows[0].giver,
   ).toBe(reveals[0].giver);
-  // reloading before the next spin should remember the completed reveal
-  await page.reload();
-  await page.getByRole('button', { name: 'Start the party' }).click();
-  for (const button of ['Spin', 'Spin', 'Last one']) {
-    await page.getByRole('button', { name: button, exact: true }).click();
+  // finish the current party without repeating the person whose box was opened
+  await page.getByRole('button', { name: 'Next person' }).click();
+  const remaining = page.getByRole('list', { name: 'Still to open a gift' }).locator('li');
+  for (const count of [3, 2, 1]) {
+    await expect(remaining).toHaveCount(count);
+    await page
+      .getByRole('button', { name: count === 1 ? 'Last one' : 'Spin', exact: true })
+      .click();
     await page.getByRole('button', { name: 'Skip the reveal' }).click({ timeout: 15000 });
   }
   await page.getByRole('button', { name: 'Show the whole circle' }).click();
   await expect(page.locator('.garland .tied')).toHaveCount(4);
   expect(reveals).toHaveLength(1);
+  // a reload starts a new party, not a saved replay of completed turns
+  await page.reload();
+  await page.getByRole('button', { name: 'Start the party' }).click();
+  await expect(page.getByText('0 of 4 finished')).toBeVisible();
+  await expect(remaining).toHaveCount(4);
+  expect(
+    await page.evaluate(() =>
+      Object.keys(localStorage).filter((key) => key.startsWith('ssbu-party-')),
+    ),
+  ).toEqual([]);
   // a past year should accept someone who is no longer in the server
   await page.goto(`/servers/${groupId}`);
   await expect(page.getByRole('link', { name: 'Go to the party' })).toBeVisible();

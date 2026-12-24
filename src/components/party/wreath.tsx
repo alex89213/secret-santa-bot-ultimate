@@ -70,9 +70,9 @@ export function Wreath({
       // stop a little off center, the way a real wheel would
       off = (Math.random() - 0.5) * Math.min(step * 0.5, 10),
       stop = -list.findIndex((g) => g.id === target) * step + off,
-      turns = 5 + Math.floor(Math.random() * 2),
+      turns = 3 + Math.floor(Math.random() * 2),
       to = from - ((((from - stop) % 360) + 360) % 360) - turns * 360,
-      length = 5200 + Math.random() * 900;
+      length = 3500 + Math.random() * 800;
     let frame = 0,
       start = 0,
       last = 0,
@@ -91,7 +91,7 @@ export function Wreath({
       last = time;
       const t = Math.min(1, (time - start) / length);
       angle.current = from + (to - from) * (1 - (1 - t) ** 3.4);
-      if (ring.current) ring.current.style.rotate = `${angle.current}deg`;
+      if (ring.current) ring.current.style.setProperty('--ring-angle', `${angle.current}deg`);
       const now = ((Math.round(-angle.current / step) % list.length) + list.length) % list.length;
       if (now !== under) {
         under = now;
@@ -151,7 +151,7 @@ export function Wreath({
             <li
               key={g.id}
               className={g.id === passing && target ? 'near' : undefined}
-              style={{ transform: `rotate(${i * slot}deg) translateY(-36.3cqw)` }}
+              style={{ '--slot-angle': `${i * slot}deg` } as React.CSSProperties}
             >
               <Avatar person={g} size="large" />
               <span className="sr-only">{g.display_name}</span>
