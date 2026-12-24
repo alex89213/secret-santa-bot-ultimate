@@ -186,7 +186,8 @@ export function People({ data, owner }: { data: GroupDetail; owner: boolean }) {
           </>
         )}
         <p className="meta">
-          Removing someone takes them out of any exchange still going, and keeps the finished ones.
+          Removing someone takes them out of draws that aren’t locked in. Locked-in matches stay the
+          same.
         </p>
         <Feedback {...save} />
       </section>
