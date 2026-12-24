@@ -1,6 +1,6 @@
 /**
- * Description: Draw solver that forms one gift circle while following a repeat rule, plus the check
- *              that a set of matches is valid. IDs are plain strings.
+ * Description: Draw solver that forms one gift circle while following a repeat rule and keeping some
+ *              people apart, plus the check that a set of matches is valid. IDs are plain strings.
  * Author:      Alex
  * @packageDocumentation
  */
@@ -19,6 +19,8 @@ export type DrawMode = 'strict' | 'recent' | 'minimize';
 export type DrawOptions = {
   mode: DrawMode;
   recentCount?: number;
+  /** Sets of people who never draw each other, whatever the mode is. */
+  apart?: string[][];
   maxNodes?: number;
   maxMilliseconds?: number;
   random?: () => number;
@@ -70,6 +72,21 @@ export function restrictedHistory(history: HistoryPair[], options: DrawOptions):
     .slice(0, n)
     .map(([id]) => id);
   return history.filter((h) => latest.includes(h.exchange));
+}
+
+/**
+ * Finds a set of people that's too big to keep apart. In a circle, someone else has to sit between
+ * every two of them, so they can't be more than half of everyone taking part.
+ *
+ * @returns The set's people who are taking part, or null when every set fits.
+ */
+export function tooManyApart(participants: string[], apart: string[][]): string[] | null {
+  const taking = new Set(participants);
+  return (
+    apart
+      .map((set) => set.filter((id) => taking.has(id)))
+      .find((set) => set.length > 1 && set.length * 2 > participants.length) ?? null
+  );
 }
 
 /**
@@ -133,7 +150,7 @@ export function validateDraw(
  * Draws names as one circle, so everyone gives once and receives once with no pairs or sub-groups.
  *
  * Searches random circles and backs up whenever one can't be finished. The `strict` and `recent`
- * rules are never relaxed. In `minimize` mode it looks for the fewest repeats, and prefers older
+ * rules are never relaxed, and neither is keeping people apart. In `minimize` mode it looks for the fewest repeats, and prefers older
  * ones.
  *
  * @param participants - The ids of 2 to 200 people.
@@ -160,6 +177,10 @@ export function generateDraw(participants: string[], history: HistoryPair[], opt
   const restricted = new Set(
     restrictedHistory(history, options).map((p) => edge(p.giver, p.recipient)),
   );
+  const apart = options.apart ?? [];
+  if (tooManyApart(participants, apart))
+    throw new DrawError('IMPOSSIBLE', 'Too many of these people are kept apart from each other.');
+  const separate = new Set(apart.flatMap((set) => set.flatMap((a) => set.map((b) => edge(a, b)))));
   const allHistory = new Set(history.map((p) => edge(p.giver, p.recipient)));
   const orders = [...new Set(history.map((h) => h.order))].sort((a, b) => a - b);
   const recency = new Map<string, number>();
@@ -174,10 +195,25 @@ export function generateDraw(participants: string[], history: HistoryPair[], opt
   const cost = (a: string, b: string) =>
     allHistory.has(edge(a, b)) ? repeatWeight + (recency.get(edge(a, b)) ?? 0) : 0;
   const allowed = (a: string, b: string) =>
-    a !== b && (options.mode === 'minimize' || !restricted.has(edge(a, b)));
+    a !== b &&
+    !separate.has(edge(a, b)) &&
+    (options.mode === 'minimize' || !restricted.has(edge(a, b)));
   const start = participants[0],
     path = [start],
     remaining = new Set(participants.slice(1));
+  const sets = apart.map((set) => new Set(set));
+  /**
+   * Checks that the people left can still be spread out enough to keep every set apart. Without
+   * this, big sets would leave the search stuck near the end of the circle over and over.
+   */
+  const spreads = () =>
+    sets.every((set) => {
+      const left = [...remaining].filter((id) => set.has(id)).length;
+      // the spots right after the current person and right before the first one may be off limits
+      const spots =
+        remaining.size - Number(set.has(path[path.length - 1])) - Number(set.has(start));
+      return left <= Math.ceil(spots / 2);
+    });
   let best: string[] | undefined,
     bestCost = Infinity,
     nodes = 0,
@@ -211,9 +247,11 @@ export function generateDraw(participants: string[], history: HistoryPair[], opt
       remaining.delete(next.id);
       path.push(next.id);
       // make sure every remaining person can still give to someone left or back to the start
-      const feasible = [...remaining].every(
-        (id) => allowed(id, start) || [...remaining].some((other) => allowed(id, other)),
-      );
+      const feasible =
+        spreads() &&
+        [...remaining].every(
+          (id) => allowed(id, start) || [...remaining].some((other) => allowed(id, other)),
+        );
       if (feasible) search(score + next.cost);
       path.pop();
       remaining.add(next.id);
@@ -224,8 +262,8 @@ export function generateDraw(participants: string[], history: HistoryPair[], opt
     throw new DrawError(
       limited ? 'LIMIT' : 'IMPOSSIBLE',
       limited
-        ? 'Search budget exhausted. Try again or change restrictions.'
-        : 'No single circle satisfies these restrictions.',
+        ? 'Couldn’t find a draw in time. Try again, or loosen the repeat rule.'
+        : 'No draw fits these rules. Allow repeats, or keep fewer people apart.',
     );
   const pairs = best.map((giver, i) => ({ giver, recipient: best![(i + 1) % best!.length] }));
   const report = validateDraw(participants, pairs, history);

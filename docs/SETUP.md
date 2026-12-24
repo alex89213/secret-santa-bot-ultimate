@@ -177,13 +177,14 @@ Discord comes back to the new server's **People** page. Check everyone who might
 
 A server's own page shows what's going on, its past years and its people. Come back to it any time from **Servers**.
 
-![A server's page, with the current exchange, past years and people](images/server.png)
+![A server's page, with the current exchange, past years, people and who's kept apart](images/server.png)
 
 To add another server, go back to **Servers** and choose **Add to Discord** again. Each server has its own people, exchanges, history and wishlists. Someone in two servers keeps a separate list in each, so their two Santas don't buy the same gift.
 
 ## 8. Run an exchange
 
 1. If the group has done this before, open the server and choose **Add a past year** first. Draws can then avoid repeating old matches.
+   If some people shouldn't draw each other, like a couple or siblings, choose **Keep people apart** on the same page. Don't add them as a past year, since people see their own past matches once an exchange is done.
 2. Choose **Start an exchange**, then pick who's in. **Servers** always shows the next step from here.
 3. Choose **Draw names**. **Check matches** shows part of the draw without giving away the rest.
 4. Choose **Lock in matches**. This is permanent.

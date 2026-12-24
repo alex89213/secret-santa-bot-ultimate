@@ -141,8 +141,8 @@ export function People({ data, owner }: { data: GroupDetail; owner: boolean }) {
                           matches were already sent, they get a DM about it.
                         </p>
                         <p>
-                          The new match might repeat one from a past year, and restoring{' '}
-                          {m.display_name} later won’t undo it.
+                          The new match might repeat one from a past year, or be someone they’re
+                          kept apart from. Restoring {m.display_name} later won’t undo it.
                         </p>
                       </>
                     }

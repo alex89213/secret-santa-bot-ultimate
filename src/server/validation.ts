@@ -75,6 +75,12 @@ export const inputs = {
     display_name: name.max(100),
     discord_id: z.union([z.literal(''), snowflake]).optional(),
   }),
+  apart_save: z.object({
+    group_id,
+    id: uuid.optional(),
+    members: z.array(uuid).min(2, 'Pick at least two people.').max(200),
+  }),
+  apart_delete: z.object({ group_id, id: uuid }),
   exchange_create: z.object({ group_id, ...settingsInput, ...eventInput }),
   exchange_settings: z.object({ exchange_id, ...settingsInput }),
   exchange_event: z.object({ exchange_id, ...eventInput }),

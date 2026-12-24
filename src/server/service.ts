@@ -15,7 +15,7 @@ import { operation, rpc, displayName, discordId, ownAvatar, AppError } from './s
 import { appUrl } from './env';
 import { generateDraw, type HistoryPair, type Pair } from '@/domain/draw';
 import { inspectChain } from '@/domain/privacy';
-import type { Exchange, GroupDetail, DeliveryProgress } from '@/domain/types';
+import type { ApartSet, Exchange, GroupDetail, DeliveryProgress } from '@/domain/types';
 import {
   DiscordRest,
   DiscordError,
@@ -108,6 +108,8 @@ const handlers: Handlers = {
   group: forward('group'),
   exchange: forward('exchange'),
   past_member_add: forward('past_member_add'),
+  apart_save: forward('apart_save'),
+  apart_delete: forward('apart_delete'),
   exchange_create: forward('exchange_create'),
   exchange_settings: forward('exchange_settings'),
   exchange_event: forward('exchange_event'),
@@ -180,10 +182,12 @@ const handlers: Handlers = {
       group_revision: number;
       participants: string[];
       history: HistoryPair[];
+      apart: ApartSet[];
     }>('draw_context', user.id, payload);
     const draw = generateDraw(ctx.participants, ctx.history, {
       mode: ctx.exchange.mode,
       recentCount: ctx.exchange.recent_count,
+      apart: ctx.apart.map((set) => set.members),
       random: () => randomInt(0, 2 ** 32) / 2 ** 32,
     });
     return operation('candidate_save', user.id, {

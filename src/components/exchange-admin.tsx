@@ -6,7 +6,7 @@
  *               components/confirm.tsx, components/delete.tsx, components/chain-inspector.tsx,
  *               components/event-editor.tsx, components/exchange-notifications.tsx,
  *               components/exchange-settings.tsx, components/past-year-editor.tsx,
- *               components/people-table.tsx, components/steps.tsx,
+ *               components/people-table.tsx, components/steps.tsx, components/ui.tsx,
  *               components/wishlist-reminder.tsx, components/avatar.tsx, components/hat-draw.tsx,
  *               components/motion.ts, domain/draw.ts, domain/progress.ts
  * @packageDocumentation
@@ -15,8 +15,8 @@
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { Exchange, ExchangeDetail, Member, WishlistStatus } from '@/domain/types';
-import type { Pair } from '@/domain/draw';
+import type { ApartSet, Exchange, ExchangeDetail, Member, WishlistStatus } from '@/domain/types';
+import { tooManyApart, type Pair } from '@/domain/draw';
 import { stepsDone } from '@/domain/progress';
 import { api, useAction } from './api';
 import { Feedback } from './feedback';
@@ -32,6 +32,7 @@ import { ExchangeSettings } from './exchange-settings';
 import { PastYearEditor } from './past-year-editor';
 import { PeopleTable } from './people-table';
 import { Steps } from './steps';
+import { nameList } from './ui';
 import { WishlistReminder } from './wishlist-reminder';
 const repeatText = (n: number) => (n === 1 ? '1 match repeats' : `${n} matches repeat`);
 /**
@@ -42,6 +43,7 @@ export function ExchangeAdmin({
   data,
   members,
   exchanges,
+  apart,
   wishlists,
   hasMatch,
 }: {
@@ -49,6 +51,8 @@ export function ExchangeAdmin({
   data: ExchangeDetail;
   members: Member[];
   exchanges: Exchange[];
+  /** People in this server who never draw each other. */
+  apart: ApartSet[];
   /** Wishlist status for a running exchange, or null once it's done. */
   wishlists: WishlistStatus | null;
   /** True when the admin has a match of their own to link to. */
@@ -59,7 +63,7 @@ export function ExchangeAdmin({
   return (
     <div className="grid-lead" role="region" aria-label="Exchange administration">
       {e.status === 'draft' ? (
-        <Drawing data={data} members={members} />
+        <Drawing data={data} members={members} apart={apart} />
       ) : (
         <Matched key={e.id} data={data} wishlists={wishlists} />
       )}
@@ -116,12 +120,20 @@ export function ExchangeAdmin({
   );
 }
 /** Shows picking people and drawing names. */
-function Drawing({ data, members }: { data: ExchangeDetail; members: Member[] }) {
+function Drawing({
+  data,
+  members,
+  apart,
+}: {
+  data: ExchangeDetail;
+  members: Member[];
+  apart: ApartSet[];
+}) {
   return (
     <div className="stack loose">
       <section className="card status-card">
         <Steps done={stepsDone(data)} />
-        <DrawCard data={data} />
+        <DrawCard data={data} apart={apart} />
       </section>
       <PeoplePicker data={data} members={members} />
       {data.candidate_available && (
@@ -179,7 +191,7 @@ function Matched({ data, wishlists }: { data: ExchangeDetail; wishlists: Wishlis
  * Draws names, redraws, and locks in the draw. Locking in sends the time of the draw on screen, so
  * it fails if someone redrew in the meantime.
  */
-function DrawCard({ data }: { data: ExchangeDetail }) {
+function DrawCard({ data, apart }: { data: ExchangeDetail; apart: ApartSet[] }) {
   const router = useRouter(),
     action = useAction();
   const { exchange: e } = data,
@@ -187,6 +199,12 @@ function DrawCard({ data }: { data: ExchangeDetail }) {
     // the old draw stays on screen until the page has the new one, so keep it from being locked in
     [refreshing, refresh] = useTransition(),
     [drawing, setDrawing] = useState(false);
+  const names = new Map(data.participants.map((p) => [p.id, p.display_name]));
+  const sets = apart
+      .map((set) => [...names.keys()].filter((id) => set.members.includes(id)))
+      .filter((set) => set.length > 1),
+    tooMany = tooManyApart([...names.keys()], sets);
+  const listed = (ids: string[]) => nameList(ids.map((id) => names.get(id)!));
   const run = async (fn: () => Promise<unknown>, message: string) => {
     await action.run(fn, message);
     refresh(() => router.refresh());
@@ -225,6 +243,19 @@ function DrawCard({ data }: { data: ExchangeDetail }) {
             : `Draw names for ${data.participants.length} people. You can check the draw before locking it in.`}
         </p>
       )}
+      {sets.length > 0 && (
+        <p className={tooMany ? 'check-line warn' : 'meta'}>
+          {tooMany && <i aria-hidden="true">!</i>}
+          <span>
+            {tooMany
+              ? `${listed(tooMany)} are kept apart, but they’re more than half of this exchange. Add more people, or `
+              : `Kept apart: ${sets.map(listed).join('; ')}. `}
+            <Link className="btn link" href={`/servers/${e.group_id}#apart`}>
+              {tooMany ? 'change who’s kept apart' : 'Change'}
+            </Link>
+          </span>
+        </p>
+      )}
       <div className="row">
         {data.candidate_available && (
           <ConfirmButton
@@ -255,7 +286,7 @@ function DrawCard({ data }: { data: ExchangeDetail }) {
         )}
         <button
           className={data.candidate_available ? 'btn secondary' : 'btn primary'}
-          disabled={action.busy || refreshing || data.participants.length < 2}
+          disabled={action.busy || refreshing || data.participants.length < 2 || !!tooMany}
           onClick={async () => {
             setDrawing(true);
             await run(async () => {

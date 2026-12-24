@@ -8,6 +8,7 @@ A self-hosted Secret Santa site for Discord communities. Admins draw names on th
 - **Remembers past years.** Never repeat a match, avoid the last few exchanges, or allow repeats only when there's no other way. Years from before the site can be added too, including people who have left the server.
 - **No spoilers for admins.** Admins can check a draw one match at a time. The whole list stays hidden unless they ask for it.
 - **A party page.** Spin a wreath to pick who opens a gift next, then open the box to reveal who it's from.
+- **Keeping people apart.** Couples, siblings or anyone else can be set to never draw each other.
 - **A look back.** Once an exchange is marked as done, everyone sees who had them, how the whole circle fit together, and their own matches from past years.
 - **Reusable wishlists.** A numbered list for each server, most wanted first. It carries over from year to year, and only its owner and whoever drew their name can see it.
 - **Wishlist DMs.** The bot tells a Santa when their match adds, changes or removes a wish.

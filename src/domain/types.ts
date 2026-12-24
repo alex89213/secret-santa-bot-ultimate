@@ -80,8 +80,11 @@ export type GroupDetail = {
   group: ServerFace & { id: string; guild_id: string };
   admin: boolean;
   members: Member[];
+  /** Sets of people who never draw each other, by member ID. Only admins get them. */
+  apart: ApartSet[];
   exchanges: Exchange[];
 };
+export type ApartSet = { id: string; members: string[] };
 export type Delivery = {
   id: string;
   giver: string;

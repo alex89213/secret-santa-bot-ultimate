@@ -269,6 +269,14 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
     .click();
   await expect(page).toHaveURL(new RegExp(`/servers/${groupId}$`));
   await expect(page.getByText('Robin Pine')).toBeVisible();
+  // keeping two people apart should stick, and show up when names are drawn
+  await page.getByRole('button', { name: 'Keep people apart' }).click();
+  await page.getByRole('button', { name: 'Alex Winter', exact: true }).click();
+  await page.getByRole('button', { name: 'Jordan Frost', exact: true }).click();
+  await page.getByRole('button', { name: 'Keep 2 apart' }).click();
+  await expect(page.getByText('Alex Winter and Jordan Frost', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Alex Winter and Jordan Frost', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Start an exchange' }).click();
   await expect(page.getByRole('heading', { name: 'New exchange' })).toBeVisible();
   expect(await page.locator('form [placeholder]').count()).toBe(0);
@@ -287,6 +295,7 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await expect(
     page.getByText('Everyone gives and gets one gift, with no repeats from past years.'),
   ).toBeVisible();
+  await expect(page.getByText('Kept apart: Alex Winter and Jordan Frost.')).toBeVisible();
   // check matches should reveal only what was asked for
   const chainResponses: unknown[] = [];
   page.on('response', async (response) => {

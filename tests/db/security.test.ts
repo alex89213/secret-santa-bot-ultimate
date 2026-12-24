@@ -849,6 +849,70 @@ describe('database authorization and transactions', () => {
       'in this exchange',
     );
   });
+  it('never saves or locks in a match between people who are kept apart', async () => {
+    type Sets = { apart: { id: string; members: string[] }[] };
+    const sets = async (uid = owner) =>
+      (await cmd<Sets>(uid, 'group', { group_id: gids[0] })).apart;
+    const save = (uid: string, members: string[], id?: string) =>
+      cmd<{ id: string }>(uid, 'apart_save', { group_id: gids[0], members, id });
+    const eid = await createExchange();
+    const first = await candidate(eid);
+    const { giver, recipient } = first.pairs[0];
+    // only admins can change it or see it, and only with people from their own server
+    await expect(save(users[2], mids.slice(0, 2))).rejects.toThrow('administrator');
+    await expect(save(owner, [mids[0]])).rejects.toThrow('at least two');
+    await expect(save(owner, [mids[0], mids[0]])).rejects.toThrow('at least two');
+    await expect(save(owner, [mids[0], mids[6]])).rejects.toThrow('at least two');
+    const { id } = await save(owner, [giver, recipient]);
+    expect((await sets())[0].members.sort()).toEqual([giver, recipient].sort());
+    expect(await sets(users[2])).toEqual([]);
+    await expect(asUser(users[0], 'select * from ssbu_private.kept_apart')).rejects.toThrow(
+      'permission denied',
+    );
+    // the draw from before has to be done again
+    const draft = await cmd<{ candidate_available: boolean }>(owner, 'exchange', {
+      exchange_id: eid,
+    });
+    expect(draft.candidate_available).toBe(false);
+    const ctx = await cmd<{
+      exchange: { revision: number };
+      group_revision: number;
+      apart: { members: string[] }[];
+    }>(owner, 'draw_context', { exchange_id: eid });
+    expect(ctx.apart).toHaveLength(1);
+    const again = {
+      exchange_id: eid,
+      pairs: first.pairs,
+      optimal: true,
+      revision: ctx.exchange.revision,
+      group_revision: ctx.group_revision,
+    };
+    await expect(cmd(owner, 'candidate_save', again)).rejects.toThrow('kept apart');
+    // the other direction counts too
+    const reversed = first.pairs.map((p) => ({ giver: p.recipient, recipient: p.giver }));
+    await expect(cmd(owner, 'candidate_save', { ...again, pairs: reversed })).rejects.toThrow(
+      'kept apart',
+    );
+    // locking in checks again, even when the draw was saved without the rule
+    await cmd(owner, 'apart_delete', { group_id: gids[0], id });
+    expect(await sets()).toEqual([]);
+    await candidate(eid);
+    const { rows } = await db.query<{ pairs: Pair[] }>(
+      'select pairs from ssbu_private.candidates where exchange_id=$1',
+      [eid],
+    );
+    await db.query(
+      'insert into ssbu_private.kept_apart(set_id,group_id,member_id) select $1,$2,unnest($3::uuid[])',
+      [id, gids[0], [rows[0].pairs[0].giver, rows[0].pairs[0].recipient]],
+    );
+    await expect(finalize(owner, eid)).rejects.toThrow('kept apart');
+    // changing a set replaces its people, and a set that's gone can't come back
+    await save(owner, mids.slice(0, 3), id);
+    expect((await sets())[0]).toEqual({ id, members: mids.slice(0, 3).sort() });
+    await cmd(owner, 'apart_delete', { group_id: gids[0], id });
+    await expect(save(owner, mids.slice(0, 2), id)).rejects.toThrow('Refresh');
+    await removeExchange(owner, eid);
+  });
   it('shows everyone who gave to whom only once an exchange is done', async () => {
     type Seen = {
       recap: { matches: Pair[]; years: { name: string; gave_to: unknown; santa: unknown }[] };

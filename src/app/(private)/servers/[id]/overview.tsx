@@ -1,9 +1,11 @@
 /**
- * Description:  A server at a glance for its admins: what's going on, earlier years and people.
+ * Description:  A server at a glance for its admins: what's going on, earlier years, people
+ *               and who's kept apart.
  * Author:       Alex
  * Dependencies: next, server/pages.ts, domain/types.ts, domain/current.ts, domain/event.ts,
  *               domain/progress.ts, domain/recap.ts, components/ui.tsx, components/avatar.tsx,
- *               components/decor.tsx, components/delete.tsx, components/running-exchange.tsx
+ *               components/decor.tsx, components/delete.tsx, components/keep-apart.tsx,
+ *               components/running-exchange.tsx
  * @packageDocumentation
  */
 import Link from 'next/link';
@@ -13,10 +15,11 @@ import { isRunning, runningIn } from '@/domain/current';
 import { today } from '@/domain/event';
 import { nextStep } from '@/domain/progress';
 import { yearOf } from '@/domain/recap';
-import { PageHeading, YearBadge, plural } from '@/components/ui';
+import { PageHeading, YearBadge, nameList, plural } from '@/components/ui';
 import { Avatar, ServerIcon } from '@/components/avatar';
 import { TreeArt } from '@/components/decor';
 import { DeleteServer } from '@/components/delete';
+import { KeepApart } from '@/components/keep-apart';
 import { Dated, RunningExchange } from '@/components/running-exchange';
 /** How many people show before the rest are only counted. */
 const SHOWN = 10;
@@ -91,31 +94,34 @@ export async function Overview({ data, owner }: { data: GroupDetail; owner: bool
         )}
       </div>
       <div className="board server-board">
-        {past.length ? (
-          <section className="stack">
-            <div className="row between">
-              <h2 className="section-title">Past years</h2>
+        <div className="server-side">
+          {past.length ? (
+            <section className="stack">
+              <div className="row between">
+                <h2 className="section-title">Past years</h2>
+                <Link className="btn secondary" href={`${page}?tab=year`}>
+                  Add a past year
+                </Link>
+              </div>
+              <ul className="plain-list years">
+                {past.map((e) => (
+                  <PastYear key={e.id} exchange={e} />
+                ))}
+              </ul>
+              <p className="muted">Draws use these to avoid repeats.</p>
+            </section>
+          ) : (
+            <section className="no-years">
+              <TreeArt />
+              <h2 className="section-title">Has your group done this before?</h2>
+              <p className="muted">Add those years, and draws can avoid the same matches.</p>
               <Link className="btn secondary" href={`${page}?tab=year`}>
                 Add a past year
               </Link>
-            </div>
-            <ul className="plain-list years">
-              {past.map((e) => (
-                <PastYear key={e.id} exchange={e} />
-              ))}
-            </ul>
-            <p className="muted">Draws use these to avoid repeats.</p>
-          </section>
-        ) : (
-          <section className="no-years">
-            <TreeArt />
-            <h2 className="section-title">Has your group done this before?</h2>
-            <p className="muted">Add those years, and draws can avoid the same matches.</p>
-            <Link className="btn secondary" href={`${page}?tab=year`}>
-              Add a past year
-            </Link>
-          </section>
-        )}
+            </section>
+          )}
+          {people.length > 2 && <KeepApart groupId={group.id} people={people} sets={data.apart} />}
+        </div>
         <PeopleCard people={people} page={page} />
       </div>
       {owner && <DeleteServer group={group} />}
@@ -160,7 +166,11 @@ export function PeopleCard({
   return (
     <section className="card">
       <h2 className="section-title">People</h2>
-      {admins.length > 0 && <p className="muted">{nameList(admins)} can manage this server.</p>}
+      {admins.length > 0 && (
+        <p className="muted">
+          {nameList(admins.map((m) => m.display_name))} can manage this server.
+        </p>
+      )}
       {people.length > 0 && (
         <ul className="face-grid">
           {shown.map((m) => (
@@ -193,10 +203,4 @@ export function PeopleCard({
       )}
     </section>
   );
-}
-/** Writes up to three names, such as "Alex and Taylor" or "Alex, Taylor and 2 others". */
-function nameList(people: Member[]) {
-  const names = people.map((m) => m.display_name);
-  const listed = names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} others`] : names;
-  return new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(listed);
 }

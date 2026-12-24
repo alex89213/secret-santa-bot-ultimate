@@ -82,6 +82,11 @@ export function ServerName({ server, meta }: { server: ServerFace; meta: string 
     </span>
   );
 }
+/** Writes names as a list, such as "Alex and Taylor" or "Alex, Taylor and 2 others". */
+export function nameList(names: string[]) {
+  const listed = names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} others`] : names;
+  return new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(listed);
+}
 /** Shows an exchange's year in a circle, or a tree when it isn't known. */
 export function YearBadge({ year }: { year: string | null }) {
   return <span className="year">{year ?? <TreeArt />}</span>;

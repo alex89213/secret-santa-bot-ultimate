@@ -48,6 +48,7 @@ export default async function ManagePage({ params }: { params: Promise<{ id: str
         data={data}
         members={group.members}
         exchanges={group.exchanges}
+        apart={group.apart}
         wishlists={wishlists}
         hasMatch={recipient !== null}
       />

@@ -43,7 +43,6 @@
   --ink-soft: #4d5b4e;
   --ink-red: #a92f28;
   --paper: #efe4cc;
-  --paper-fold: #e8dbbe;
   --paper-line: #cdbd98;
   --drift: #d3e0e0;
   --drift-shaded: #adc4c7;
@@ -1578,16 +1577,8 @@ select {
   margin: -26px 14px 0 26px;
   padding: 48px 28px 16px;
   color: var(--ink);
-  /* a sheet that was folded in three, cut with a wavy edge at the bottom */
+  /* cut with a wavy edge at the bottom */
   background:
-    linear-gradient(
-        transparent calc(33.3% - 14px),
-        var(--paper-fold) 33.3%,
-        transparent calc(33.3% + 1px) calc(66.6% - 1px),
-        var(--paper-fold) 66.6%,
-        transparent calc(66.6% + 14px)
-      )
-      0 0 / 100% calc(100% - 7px) no-repeat,
     linear-gradient(var(--paper), var(--paper)) 0 0 / 100% calc(100% - 7px) no-repeat,
     radial-gradient(circle at 50% 0, var(--paper) 6.5px, transparent 7px) 0 100% / 16px 7px repeat-x;
 }
@@ -2919,9 +2910,13 @@ select {
 .server-board {
   gap: 28px 36px;
 }
+.server-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+}
 /* takes the place of past years until there are some */
 .no-years {
-  align-self: stretch;
   display: grid;
   justify-items: center;
   align-content: center;
@@ -2936,6 +2931,16 @@ select {
 }
 .no-years p {
   max-width: 40ch;
+}
+/* each row is a set of people who never draw each other */
+.apart > li {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px 14px;
+}
+.apart .name {
+  flex: 1 1 140px;
+  overflow-wrap: anywhere;
 }
 .years .year svg {
   width: 30px;
