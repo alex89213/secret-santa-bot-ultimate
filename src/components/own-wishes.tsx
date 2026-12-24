@@ -1,6 +1,6 @@
 /**
- * Description:  The person's own wishlist in one server as a letter in an envelope, with a quick way
- *               to add a wish.
+ * Description:  The person's own wishlist in one server as a letter in an envelope, with a quick
+ *               way to add a wish.
  * Author:       Alex
  * Dependencies: react, next, domain/types.ts, components/api.ts, components/feedback.tsx,
  *               components/stationery.tsx

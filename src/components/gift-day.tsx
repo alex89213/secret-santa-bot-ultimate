@@ -1,6 +1,6 @@
 /**
- * Description:  Calendar page with the days left until gifts are opened, and where. Also used in
- *               parts.
+ * Description:  Calendar page with the days left until gifts are opened, and where. The page and the
+ *               countdown can also be used on their own.
  * Author:       Alex
  * Dependencies: react, domain/event.ts, components/use-today.ts
  * @packageDocumentation

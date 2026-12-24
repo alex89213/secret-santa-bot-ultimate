@@ -1,9 +1,10 @@
-/*
- * Description:  Shows everyone in the server who gave to whom once an exchange is marked done, with
- *               the person's own matches from earlier years.
- * Author:       Alex
- */
+-- Description:  Shows everyone in the server who gave to whom once an exchange is marked done, with
+--               the person's own matches from earlier years.
+-- Author:       Alex
+-- Dependencies: 20261114000000_ssbu_schema.sql
+-- Usage:        npx supabase db push
 
+-- returns just enough of a person to show their picture and name, or null when `mid` is null
 create function ssbu_private.face(mid uuid) returns jsonb
 language sql stable set search_path = '' as $$
   select jsonb_build_object('display_name', m.display_name, 'avatar', ssbu_private.member_avatar(m))

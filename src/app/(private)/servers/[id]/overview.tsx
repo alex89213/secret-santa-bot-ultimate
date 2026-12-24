@@ -3,8 +3,7 @@
  * Author:       Alex
  * Dependencies: next, server/pages.ts, domain/types.ts, domain/current.ts, domain/event.ts,
  *               domain/progress.ts, domain/recap.ts, components/ui.tsx, components/avatar.tsx,
- *               components/decor.tsx, components/delete.tsx,
- *               components/running-exchange.tsx
+ *               components/decor.tsx, components/delete.tsx, components/running-exchange.tsx
  * @packageDocumentation
  */
 import Link from 'next/link';

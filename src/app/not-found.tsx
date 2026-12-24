@@ -1,8 +1,8 @@
 /**
  * Description:  Page shown for missing pages and for pages the person can't access.
  * Author:       Alex
- * Dependencies: next, components/decor.tsx, components/random.ts,
- *               components/light-string.tsx, components/snowfall.tsx
+ * Dependencies: next, components/decor.tsx, components/random.ts, components/light-string.tsx,
+ *               components/snowfall.tsx
  * @packageDocumentation
  */
 import Link from 'next/link';

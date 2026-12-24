@@ -6,8 +6,7 @@
  *               domain/money.ts, components/ui.tsx, components/avatar.tsx, components/decor.tsx,
  *               components/gift-day.tsx, components/match-board.tsx, components/own-wishes.tsx,
  *               components/keep-first.tsx, components/random.ts, components/snowy-mountain.tsx,
- *               components/switcher.tsx,
- *               app/(private)/recap-view.tsx
+ *               components/switcher.tsx, app/(private)/recap-view.tsx
  * @packageDocumentation
  */
 import Link from 'next/link';

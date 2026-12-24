@@ -7,9 +7,8 @@
  *               components/event-editor.tsx, components/exchange-notifications.tsx,
  *               components/exchange-settings.tsx, components/past-year-editor.tsx,
  *               components/people-table.tsx, components/steps.tsx,
- *               components/wishlist-reminder.tsx,
- *               components/avatar.tsx, components/hat-draw.tsx, components/motion.ts,
- *               domain/draw.ts, domain/progress.ts
+ *               components/wishlist-reminder.tsx, components/avatar.tsx, components/hat-draw.tsx,
+ *               components/motion.ts, domain/draw.ts, domain/progress.ts
  * @packageDocumentation
  */
 'use client';

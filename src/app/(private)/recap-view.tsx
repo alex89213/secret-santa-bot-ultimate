@@ -3,9 +3,9 @@
  *               their own matches from earlier years. Home shows it until something new starts.
  * Author:       Alex
  * Dependencies: next, react, domain/types.ts, domain/event.ts, domain/recap.ts, components/ui.tsx,
- *               components/avatar.tsx, components/decor.tsx, components/garland.tsx, components/gift-day.tsx,
- *               components/keep-first.tsx, components/random.ts, components/show-more.tsx,
- *               components/snowy-mountain.tsx
+ *               components/avatar.tsx, components/decor.tsx, components/garland.tsx,
+ *               components/gift-day.tsx, components/keep-first.tsx, components/random.ts,
+ *               components/show-more.tsx, components/snowy-mountain.tsx
  * @packageDocumentation
  */
 import Link from 'next/link';
@@ -72,7 +72,7 @@ export function RecapView({
       )}
     </section>
   );
-  // goes in whichever column is shorter
+  // past years fill the left column, so this goes on the right when there are any
   const next = canStart && (
     <section className="card">
       <h2 className="section-title">Next time</h2>

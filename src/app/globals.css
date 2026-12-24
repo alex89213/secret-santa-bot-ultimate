@@ -834,8 +834,6 @@ select {
   color: var(--gold);
 }
 
-/* ---------- Server page tabs ---------- */
-
 /* ---------- Exchange admin ---------- */
 .steps {
   display: grid;

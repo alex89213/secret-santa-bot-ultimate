@@ -264,7 +264,7 @@ Restore into a new Supabase project first, never straight over the live one. Res
 | The sign-in page says the site isn't connected to its database | The three Supabase settings, then send them and deploy again                                                 |
 | Home says the site has no owner yet                            | The signed-in account owns the bot, and `DISCORD_BOT_TOKEN` is that bot's token. Reload Home after fixing it |
 | Adding a server fails                                          | The bot joined the server, and **Requires OAuth2 Code Grant** is off (step 3)                                |
-| The People tab can't list anyone                               | **Server Members Intent** is on (step 3)                                                                     |
+| The People page can't list anyone                              | **Server Members Intent** is on (step 3)                                                                     |
 
 A free Supabase project is paused when nothing uses it for a while. If the whole site stops working after a quiet stretch, open the project in the Supabase dashboard and restore it.
 

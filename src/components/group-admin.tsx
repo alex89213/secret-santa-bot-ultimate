@@ -2,9 +2,9 @@
  * Description:  Admin forms for a server: a new exchange, its people, and a past year.
  * Author:       Alex
  * Dependencies: next, domain/types.ts, components/api.ts, components/feedback.tsx,
- *               components/confirm.tsx, components/avatar.tsx, components/discord-member-picker.tsx,
- *               components/event-editor.tsx, components/exchange-settings.tsx,
- *               components/past-year-editor.tsx
+ *               components/confirm.tsx, components/avatar.tsx,
+ *               components/discord-member-picker.tsx, components/event-editor.tsx,
+ *               components/exchange-settings.tsx, components/past-year-editor.tsx
  * @packageDocumentation
  */
 'use client';

@@ -1,6 +1,5 @@
 /**
- * Description:  Shared page pieces: headings, status pills, exchange lists, wishlists and text
- *               helpers.
+ * Description:  Shared page pieces: headings, status pills, exchange lists and text helpers.
  * Author:       Alex
  * Dependencies: next, domain/types.ts, domain/money.ts, components/avatar.tsx, components/decor.tsx
  * @packageDocumentation
@@ -134,19 +133,12 @@ export function Empty({ title, children }: { title: string; children?: React.Rea
   );
 }
 /** Lists exchanges or past years, each linking to its page. */
-export function ExchangeList({
-  exchanges,
-  manage = false,
-}: {
-  exchanges: Exchange[];
-  /** Links to the admin tools instead of the person's own match. */
-  manage?: boolean;
-}) {
+export function ExchangeList({ exchanges }: { exchanges: Exchange[] }) {
   return (
     <ul className="plain-list">
       {exchanges.map((e) => (
         <li key={e.id}>
-          <Link className="row-link" href={`/exchanges/${e.id}${manage ? '/manage' : ''}`}>
+          <Link className="row-link" href={`/exchanges/${e.id}`}>
             <span className="two-lines">
               <span className="name">{e.name}</span>
               {budgetText(e) && <span className="meta">{budgetText(e)}</span>}

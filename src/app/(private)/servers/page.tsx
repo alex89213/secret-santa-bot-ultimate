@@ -139,7 +139,5 @@ async function ServerCard({ group }: { group: Group }) {
 function lastTime({ exchanges }: Group) {
   const last = [...exchanges].sort((a, b) => b.sequence - a.sequence)[0];
   const year = last && yearOf(last);
-  return !last
-    ? 'No exchanges yet.'
-    : `The last exchange was ${year ? `in ${year}` : `${last.name}`}.`;
+  return !last ? 'No exchanges yet.' : `The last exchange was ${year ? `in ${year}` : last.name}.`;
 }
