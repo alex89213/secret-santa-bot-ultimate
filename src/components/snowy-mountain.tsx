@@ -125,25 +125,52 @@ export function SnowyMountain({
                 // lets the name show for a tap or the tab key too
                 tabIndex={0}
                 data-low={low || undefined}
-                style={
-                  Object.assign(
-                    { '--scarf': scarf, '--arrival-delay': `${100 + Math.min(i, 7) * 45}ms` },
-                    ...spots,
-                  ) as CSSProperties
-                }
+                style={Object.assign({ '--scarf': scarf }, ...spots) as CSSProperties}
               >
                 <span className="snowman">
-                  <svg viewBox="-52 0 104 146" aria-hidden="true" focusable="false">
-                    <use href={`#${id}-body`} />
+                  <svg
+                    className="snowman-ground"
+                    viewBox="-52 0 104 146"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <use href={`#${id}-snowman-ground`} />
                   </svg>
-                  <Avatar person={person} />
-                  <svg viewBox="-52 0 104 146" aria-hidden="true" focusable="false">
-                    <use href={`#${id}-scarf`} />
-                    <use
-                      href={`#${id}-hat`}
-                      transform={`translate(0 53)${i % 3 === 1 ? ' scale(-1 1)' : ''} rotate(${-Math.abs(HAT_TILTS[i % 3])})`}
-                    />
-                  </svg>
+                  <span className="snowman-piece snowman-arm-left">
+                    <svg viewBox="-52 0 104 146" aria-hidden="true" focusable="false">
+                      <use href={`#${id}-arm-left`} />
+                    </svg>
+                  </span>
+                  <span className="snowman-piece snowman-arm-right">
+                    <svg viewBox="-52 0 104 146" aria-hidden="true" focusable="false">
+                      <use href={`#${id}-arm-right`} />
+                    </svg>
+                  </span>
+                  <span className="snowman-piece snowman-body">
+                    <svg viewBox="-52 0 104 146" aria-hidden="true" focusable="false">
+                      <use href={`#${id}-body`} />
+                    </svg>
+                  </span>
+                  <span className="snowman-piece snowman-head">
+                    <svg viewBox="-52 0 104 146" aria-hidden="true" focusable="false">
+                      <use href={`#${id}-head`} />
+                    </svg>
+                    <Avatar person={person} />
+                  </span>
+                  {/* the scarf moves with the body, but stays in front of the head */}
+                  <span className="snowman-piece snowman-body snowman-scarf">
+                    <svg viewBox="-52 0 104 146" aria-hidden="true" focusable="false">
+                      <use href={`#${id}-scarf`} />
+                    </svg>
+                  </span>
+                  <span className="snowman-piece snowman-hat">
+                    <svg viewBox="-52 0 104 146" aria-hidden="true" focusable="false">
+                      <use
+                        href={`#${id}-hat`}
+                        transform={`translate(0 53)${i % 3 === 1 ? ' scale(-1 1)' : ''} rotate(${-Math.abs(HAT_TILTS[i % 3])})`}
+                      />
+                    </svg>
+                  </span>
                 </span>
                 <span className="name">{person.display_name}</span>
               </li>
@@ -223,15 +250,24 @@ function Drawings({ id }: { id: string }) {
           <stop className="stop-bright" offset="0.72" />
           <stop className="stop-shaded" offset="1" />
         </radialGradient>
-        <g id={`${id}-body`}>
+        <g id={`${id}-snowman-ground`}>
           <ellipse className="contact-shadow" cx="2" cy="141" rx="34" ry="5" />
           <ellipse className="contact-shadow core" cx="1" cy="141" rx="22" ry="2.7" />
-          <path className="twig" d="M-26 92L-44 78M-38 83L-47 86M26 92L44 78M38 83L47 86" />
           <path className="snowbank" d="M-32 141Q-23 133 -10 136Q7 132 32 141Q0 146 -32 141Z" />
+        </g>
+        <g id={`${id}-arm-left`}>
+          <path className="twig" d="M-26 92L-44 78M-38 83L-47 86" />
+        </g>
+        <g id={`${id}-arm-right`}>
+          <path className="twig" d="M26 92L44 78M38 83L47 86" />
+        </g>
+        <g id={`${id}-body`}>
           <circle className="outlined" fill={`url(#${id}-snowball)`} cy="106" r="33" />
           <circle className="button" cy="100" r="2.6" />
           <circle className="button" cy="111" r="2.6" />
           <circle className="button" cy="122" r="2.6" />
+        </g>
+        <g id={`${id}-head`}>
           <circle className="outlined" fill={`url(#${id}-snowball)`} cy="53" r="27" />
         </g>
         <g id={`${id}-scarf`}>

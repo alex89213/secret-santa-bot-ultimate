@@ -673,6 +673,12 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await mountain.scrollIntoViewIfNeeded();
   await expect(mountain).toHaveClass(/arrived/);
   await expect(page.getByRole('button', { name: /^Show all/ })).toBeHidden();
+  // each of the original snowman pieces should assemble when the snowman comes into view
+  const summit = mountain.locator('.snowman').first();
+  await summit.scrollIntoViewIfNeeded();
+  await expect(summit).toHaveClass(/assembling/);
+  await expect(summit.locator('.snowman-piece')).toHaveCount(6);
+  await expect(summit.locator('.snowman-hat')).toHaveCSS('animation-name', 'snowman-pop');
   // a name should only show while its snowman is pointed at
   const person = mountain.getByRole('listitem').last();
   await expect(person.locator('.name')).toHaveCSS('opacity', '0');

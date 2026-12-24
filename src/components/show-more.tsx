@@ -6,7 +6,7 @@
  */
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { reducedMotion } from './motion';
+import { MOTION_CHANGE, reducedMotion } from './motion';
 /**
  * Shows its content up to a set height until it's opened. The styles for `className` decide that
  * height and when the button is needed, using the `open` class. Tabbing to something that's cut off
@@ -34,6 +34,7 @@ export function ShowMore({
   useEffect(() => {
     if (!riseOnView || !scene.current || typeof IntersectionObserver === 'undefined') return;
     // the scene is already visible without this, so a missed entrance never hides it
+    const mountain = scene.current;
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) return;
@@ -42,8 +43,43 @@ export function ShowMore({
       },
       { rootMargin: '0px 0px 24px 0px' },
     );
-    observer.observe(scene.current);
-    return () => observer.disconnect();
+    observer.observe(mountain);
+    // each snowman assembles once when enough of it is in view, even after opening a long scene
+    const snowmen = [...mountain.querySelectorAll<HTMLElement>('.snowman')];
+    const assembly = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const snowman = entry.target;
+          snowman.classList.remove('waiting');
+          if (!reducedMotion() && !snowman.closest('li')?.contains(document.activeElement))
+            snowman.classList.add('assembling');
+          assembly.unobserve(snowman);
+        }
+      },
+      { rootMargin: '0px 0px -48px 0px', threshold: 0.25 },
+    );
+    if (!reducedMotion()) {
+      for (const snowman of snowmen) {
+        snowman.classList.add('waiting');
+        assembly.observe(snowman);
+      }
+    }
+    const motionChanged = () => {
+      if (!reducedMotion()) return;
+      assembly.disconnect();
+      for (const snowman of snowmen) snowman.classList.remove('waiting', 'assembling');
+    };
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    preference.addEventListener('change', motionChanged);
+    window.addEventListener(MOTION_CHANGE, motionChanged);
+    return () => {
+      observer.disconnect();
+      assembly.disconnect();
+      preference.removeEventListener('change', motionChanged);
+      window.removeEventListener(MOTION_CHANGE, motionChanged);
+      for (const snowman of snowmen) snowman.classList.remove('waiting', 'assembling');
+    };
   }, [riseOnView]);
   const toggle = (
     <button

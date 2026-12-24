@@ -2168,21 +2168,103 @@ select {
 .mountain.arrived {
   animation: mountain-rise 0.8s cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
-.mountain.arrived li:nth-child(-n + 12) .snowman {
-  transform-origin: 50% 96%;
-  animation: snowman-rise 0.55s var(--spring) var(--arrival-delay) backwards;
-}
 @keyframes mountain-rise {
   from {
     translate: 0 32px;
     opacity: 0.55;
   }
 }
-@keyframes snowman-rise {
-  from {
-    scale: 0.84;
-    translate: 0 10px;
-    opacity: 0.65;
+/* the pieces bounce mostly upwards, with the hat lifting off and the arms swinging into place */
+.snowman-piece {
+  position: absolute;
+  inset: 0;
+  --apart-x: 0px;
+  --apart-y: 0px;
+  --apart-angle: 0deg;
+  pointer-events: none;
+}
+.snowman-head {
+  --apart-y: -15px;
+  --apart-angle: -2deg;
+  transform-origin: 50% 36.3%;
+}
+.snowman-hat {
+  --apart-y: -35px;
+  --apart-angle: 5deg;
+  transform-origin: 50% 18%;
+}
+.snowman-body {
+  --apart-y: 2px;
+  transform-origin: 50% 73%;
+}
+.snowman-arm-left {
+  --apart-x: -4px;
+  --apart-y: -3px;
+  --apart-angle: -14deg;
+  transform-origin: 25% 63%;
+}
+.snowman-arm-right {
+  --apart-x: 4px;
+  --apart-y: -3px;
+  --apart-angle: 14deg;
+  transform-origin: 75% 63%;
+}
+.snowman.waiting {
+  opacity: 0;
+}
+.mountain li:focus-within .snowman.waiting {
+  opacity: 1;
+}
+.snowman.assembling .snowman-piece {
+  animation: snowman-pop 0.68s both;
+}
+.snowman.assembling .snowman-ground {
+  animation: snowman-shadow-pop 0.68s both;
+}
+@keyframes snowman-pop {
+  0% {
+    opacity: 0;
+    transform: translate(0, calc(8px * var(--size))) scale(0.76);
+    animation-timing-function: cubic-bezier(0.15, 0.8, 0.3, 1);
+  }
+  25%,
+  32% {
+    opacity: 1;
+    transform: translate(calc(var(--apart-x) * var(--size)), calc(var(--apart-y) * var(--size)))
+      rotate(var(--apart-angle)) scale(1.02);
+    animation-timing-function: cubic-bezier(0.75, 0, 0.26, 1);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(
+        calc(-0.1 * var(--apart-x) * var(--size)),
+        calc(-0.13 * var(--apart-y) * var(--size))
+      )
+      rotate(calc(-0.12 * var(--apart-angle))) scale(0.97);
+    animation-timing-function: ease-out;
+  }
+  80% {
+    opacity: 1;
+    transform: translate(
+        calc(0.05 * var(--apart-x) * var(--size)),
+        calc(0.05 * var(--apart-y) * var(--size))
+      )
+      scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes snowman-shadow-pop {
+  0% {
+    opacity: 0;
+  }
+  36% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 1;
   }
 }
 /* fades out the end of a tall mountain until it's opened */
