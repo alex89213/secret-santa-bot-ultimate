@@ -1,5 +1,5 @@
 /**
- * Description:  Top bar with the navigation and account menu, plus the falling snow behind every
+ * Description:  Top bar with the navigation and account menu, plus one continuous snowfall across every
  *               signed-in page.
  * Author:       Alex
  * Dependencies: next, domain/types.ts, domain/current.ts, components/avatar.tsx,
@@ -83,7 +83,7 @@ export function Shell({
         <LightString seed={lights} />
       </header>
       <main id="main" className="app-main">
-        <Snowfall density={11000} />
+        <Snowfall density={11000} viewport />
         <div className="page">{children}</div>
       </main>
     </div>

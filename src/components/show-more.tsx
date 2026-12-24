@@ -16,6 +16,7 @@ export function ShowMore({
   className,
   more,
   riseOnView = false,
+  footerClassName,
   children,
 }: {
   className: string;
@@ -23,6 +24,8 @@ export function ShowMore({
   more: string;
   /** Plays the entrance once, just before the scene scrolls into view. */
   riseOnView?: boolean;
+  /** Wraps the button when the scene needs a background beneath it. */
+  footerClassName?: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false),
@@ -42,6 +45,16 @@ export function ShowMore({
     observer.observe(scene.current);
     return () => observer.disconnect();
   }, [riseOnView]);
+  const toggle = (
+    <button
+      type="button"
+      className="btn secondary show-more"
+      aria-expanded={open}
+      onClick={() => setOpen(!open)}
+    >
+      {open ? 'Show fewer' : more}
+    </button>
+  );
   return (
     <>
       <div
@@ -54,14 +67,7 @@ export function ShowMore({
       >
         {children}
       </div>
-      <button
-        type="button"
-        className="btn secondary show-more"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        {open ? 'Show fewer' : more}
-      </button>
+      {footerClassName ? <div className={footerClassName}>{toggle}</div> : toggle}
     </>
   );
 }

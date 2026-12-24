@@ -1,5 +1,5 @@
 /**
- * Description:  Canvas of falling snow that fills its parent and sits behind the page content.
+ * Description:  Canvas of falling snow that fills its parent or the viewport.
  * Author:       Alex
  * Dependencies: react, components/snowflakes.ts, components/motion.ts
  * Usage:        <Snowfall /> inside a positioned element
@@ -37,10 +37,16 @@ function spawn(width: number, height: number, anywhere: boolean): Flake {
   };
 }
 /**
- * Draws falling snow behind its parent's content. Pauses when off-screen or in a hidden tab.
+ * Draws falling snow in the parent or across the viewport. Pauses when off-screen or in a hidden tab.
  * `density` is the area in square pixels for each flake, so a lower number means more snow.
  */
-export function Snowfall({ density = 9000 }: { density?: number }) {
+export function Snowfall({
+  density = 9000,
+  viewport = false,
+}: {
+  density?: number;
+  viewport?: boolean;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current,
@@ -69,7 +75,7 @@ export function Snowfall({ density = 9000 }: { density?: number }) {
       }
     };
     const resize = () => {
-      const box = host.getBoundingClientRect(),
+      const box = canvas.getBoundingClientRect(),
         dpr = Math.min(window.devicePixelRatio || 1, 2);
       width = box.width;
       height = box.height;
@@ -99,12 +105,12 @@ export function Snowfall({ density = 9000 }: { density?: number }) {
       frame = requestAnimationFrame(tick);
     };
     const sizes = new ResizeObserver(resize);
-    sizes.observe(host);
+    sizes.observe(canvas);
     const seen = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       last = 0;
     });
-    seen.observe(host);
+    seen.observe(canvas);
     resize();
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const motionChanged = () => {
@@ -122,6 +128,8 @@ export function Snowfall({ density = 9000 }: { density?: number }) {
       sizes.disconnect();
       seen.disconnect();
     };
-  }, [density]);
-  return <canvas ref={ref} className="snowfall" aria-hidden="true" />;
+  }, [density, viewport]);
+  return (
+    <canvas ref={ref} className={viewport ? 'snowfall viewport' : 'snowfall'} aria-hidden="true" />
+  );
 }

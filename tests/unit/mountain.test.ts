@@ -29,8 +29,12 @@ it('gives the same mountain for the same seed and a different one for another', 
 it.each(cases)('fits $people people on $width pixels with seed $seed', (layout) => {
   const { spots, height, outline } = buildMountain(layout);
   expect(spots).toHaveLength(layout.people);
-  expect(height).toBeLessThan(700 + layout.people * 60);
-  expect(Math.max(...outline.map((p) => p.y))).toBeLessThanOrEqual(height);
+  expect(height).toBeLessThan(880 + layout.people * 60);
+  expect(Math.max(...outline.map((p) => p.y))).toBe(height);
+  const base = outline.filter((p) => p.y === height);
+  expect(Math.min(...base.map((p) => p.x))).toBeLessThan(-layout.width);
+  expect(Math.max(...base.map((p) => p.x))).toBeGreaterThan(layout.width * 2);
+  expect(height - Math.max(...spots.map((p) => p.y))).toBeGreaterThanOrEqual(120);
   spots.forEach((a, i) => {
     // arms should stay on the page, and nobody should stand past the end of the snow
     expect(a.x - 48 * a.size).toBeGreaterThanOrEqual(0);

@@ -3,7 +3,7 @@
  *               for a face and a name that shows up when they're pointed at.
  * Author:       Alex
  * Dependencies: react, domain/types.ts, components/avatar.tsx, components/mountain.ts,
- *               components/random.ts, components/show-more.tsx, components/snowfall.tsx
+ *               components/random.ts, components/show-more.tsx
  * @packageDocumentation
  */
 import { useId, type CSSProperties } from 'react';
@@ -12,7 +12,6 @@ import { Avatar } from './avatar';
 import { buildMountain } from './mountain';
 import { seededRandom } from './random';
 import { ShowMore } from './show-more';
-import { Snowfall } from './snowfall';
 /**
  * The page is built before the screen's size is known, so it carries a mountain for phones, tablets
  * and computers, and the styles pick one. Each fits its `width` or anything wider, up to the next.
@@ -95,16 +94,13 @@ export function SnowyMountain({
       <ShowMore
         className={['mountain', ...layouts.map((l) => (l.long ? `long-${l.name}` : ''))].join(' ')}
         more={`Show all ${people.length}`}
+        footerClassName="mountain-controls"
         riseOnView
       >
         <Drawings id={id} />
         {layouts.map(({ name, width, mountain }) => (
           <Scenery key={name} name={name} width={width} mountain={mountain} id={id} />
         ))}
-        {/* falls in front of the mountain but behind everyone, so it never covers a face */}
-        <div className="mountain-snow">
-          <Snowfall density={16000} />
-        </div>
         <ul>
           {mixed.map(({ person }, i) => {
             const index = i % SCARVES.length;
@@ -185,7 +181,7 @@ function Scenery({
             <g key={hill[0].y}>
               <path
                 fill={`url(#${id}-hill)`}
-                d={`${path(hill)}V${round(hill[0].y + 230)}H${round(hill[0].x)}Z`}
+                d={`${path(hill)}V${round(Math.min(height, hill[0].y + 230))}H${round(hill[0].x)}Z`}
               />
               <path className="ridge" d={path(hill)} />
             </g>
@@ -278,6 +274,7 @@ function Drawings({ id }: { id: string }) {
           <ellipse className="shadow" cx="6" rx="42" ry="6" />
           <rect className="log" x="14" y="-58" width="9" height="20" />
           <rect className="snow" x="13" y="-60" width="11" height="4" rx="2" />
+          <path className="chimney-smoke" d="M19 -64Q13 -68 20 -72Q24 -76 20 -79" />
           <rect className="fill-trunk" x="-30" y="-32" width="60" height="32" />
           <path className="log-line" d="M-30 -21H30M-30 -10H30" />
           <path
@@ -290,6 +287,35 @@ function Drawings({ id }: { id: string }) {
           <path className="snow" d="M-23 -8H-4V-6H-23Z" />
           <rect className="door" x="6" y="-23" width="13" height="23" />
           <circle className="fill-gold" cx="16" cy="-11" r="1.3" />
+        </g>
+        <g id={`${id}-fence`}>
+          <ellipse className="contact-shadow" cx="2" rx="38" ry="3" />
+          <path className="fence-rail" d="M-36 -14H36M-36 -7H36" />
+          {[-34, 0, 34].map((x) => (
+            <g key={x}>
+              <rect className="fill-trunk" x={x - 2.6} y="-22" width="5.2" height="24" rx="1" />
+              <path className="snow" d={`M${x - 3.6} -22q3.6 -4 7.2 0v2h-7.2Z`} />
+            </g>
+          ))}
+          <path className="fence-snow" d="M-35 -16H35" />
+        </g>
+        <g id={`${id}-sled`}>
+          <ellipse className="contact-shadow" cx="2" cy="1" rx="25" ry="4" />
+          <path
+            className="sled-runner"
+            d="M-23 -6Q-24 1 -15 0H19Q25 0 26 -7M-18 -3V-11M16 -2V-11"
+          />
+          <path className="fill-berry" d="M-19 -14L21 -17L24 -11L-18 -8Z" />
+          <path className="sled-slat" d="M-10 -14L-8 -9M1 -15L3 -10M12 -16L14 -11" />
+          <path className="sled-rope" d="M23 -15Q31 -22 27 -12" />
+        </g>
+        <g id={`${id}-tracks`}>
+          {[-2, -1, 0, 1, 2].map((i) => (
+            <g key={i} transform={`translate(${i * 9} ${i * i - 6}) rotate(${i * 13 - 15})`}>
+              <ellipse className="footprint" cx="-2.5" cy="1" rx="1.8" ry="3.5" />
+              <ellipse className="footprint" cx="2.5" cy="-3" rx="1.8" ry="3.5" />
+            </g>
+          ))}
         </g>
         <g id={`${id}-pond`}>
           <ellipse className="snow" rx="50" ry="15" />

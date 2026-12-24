@@ -14,9 +14,12 @@ type Spot = Point & { size: number };
 const ROOM = {
   tree: [19, 59, 4],
   festiveTree: [19, 67, 4],
-  cabin: [44, 62, 6],
+  cabin: [44, 80, 6],
   pond: [52, 16, 18],
   drift: [30, 9, 8],
+  fence: [42, 24, 5],
+  sled: [32, 22, 6],
+  tracks: [27, 18, 13],
 } as const;
 export type Sight = Spot & { kind: keyof typeof ROOM };
 /** Room one snowman takes at full size, and the gap below its feet at any size. */
@@ -103,14 +106,20 @@ export function buildMountain({
     if (best) spots.push(best);
   }
   spots.sort((a, b) => a.y - b.y);
-  const height = Math.ceil(Math.max(top + slope, ...spots.map((s) => s.y + SNOWMAN.gap)) + 60);
+  const foot = Math.ceil(Math.max(top + slope, ...spots.map((s) => s.y + SNOWMAN.gap)) + 32),
+    height = foot + Math.round(Math.max(120, Math.min(188, width * 0.18)));
+  /** Spreads the lower banks beyond the sides of the page, without moving anyone uphill. */
+  const bankEdge = (side: 'left' | 'right', y: number) => {
+    const progress = Math.max(0, Math.min(1, (y - foot) / (height - foot - 34)));
+    return edge(side, y) + (side === 'left' ? -1 : 1) * width * 1.7 * progress ** 1.6;
+  };
 
   const sights: Sight[] = [];
   const free = (s: Sight) => {
     const [half, above, below] = ROOM[s.kind].map((n) => n * s.size);
     return (
-      s.x - half > edge('left', s.y) &&
-      s.x + half < edge('right', s.y) &&
+      s.x - half > bankEdge('left', s.y) &&
+      s.x + half < bankEdge('right', s.y) &&
       spots.every(
         (p) =>
           Math.abs(p.x - s.x) > 50 * p.size + half ||
@@ -140,12 +149,15 @@ export function buildMountain({
   };
   const area = (width * height) / 100_000;
   // the big ones go first, while there's still room
-  scatter('cabin', Math.ceil(area / 6), top + slope * 0.6);
+  scatter('cabin', Math.ceil(area / 4.8), top + slope * 0.6, width > 900 ? width * 0.13 : 0);
   scatter('pond', Math.ceil(area / 7), top + slope * 0.6);
-  scatter('festiveTree', Math.max(1, Math.ceil(area / 4)), top + slope * 0.4);
-  scatter('tree', Math.ceil(area * 3.2), top + 50);
+  scatter('fence', Math.ceil(area / 3.4), top + slope * 0.62, width > 900 ? width * 0.25 : 0);
+  scatter('sled', Math.ceil(area / 4), top + slope * 0.55);
+  scatter('festiveTree', Math.max(1, Math.ceil(area / 3)), top + slope * 0.4);
+  scatter('tree', Math.ceil(area * 3.65), top + 50);
   // wide screens show more of the mountain than the part with people on it
   if (width > 900) scatter('tree', Math.ceil(area * 1.6), top + 50, width * 0.4);
+  scatter('tracks', Math.ceil(area * 0.9), top + slope * 0.5, width > 900 ? width * 0.2 : 0);
   // little wind-sculpted drifts fill some of the open snow, without crowding anyone
   scatter('drift', Math.ceil(area * 2), top + 64, width > 900 ? width * 0.2 : 0);
   sights.sort((a, b) => a.y - b.y);
@@ -157,8 +169,8 @@ export function buildMountain({
       [long, short] = [between(0.9, 1.6), between(2.2, 3.4)],
       [shift, wobble] = [between(0, 6.3), between(0, 6.3)];
     hills.push(
-      Array.from({ length: 61 }, (_, i) => {
-        const t = -1 + i / 20;
+      Array.from({ length: 101 }, (_, i) => {
+        const t = -2 + i / 20;
         return {
           x: t * width,
           y:
@@ -170,10 +182,11 @@ export function buildMountain({
     );
   }
 
-  const down = Array.from(
-    { length: Math.ceil((height - 24 - top) / STEP) },
-    (_, i) => top + i * STEP,
-  );
+  const down = [
+    ...Array.from({ length: Math.ceil((height - 34 - top) / STEP) }, (_, i) => top + i * STEP),
+    height - 34,
+    height,
+  ];
   // the top curves over into the first corner of each side
   const side = (name: 'left' | 'right') => {
     const corner = edge(name, top + STEP);
@@ -181,27 +194,10 @@ export function buildMountain({
       x: middle + ((corner - middle) * i) / 12,
       y: top + STEP * (i / 12) ** 1.6,
     }));
-    return [...curve, ...down.slice(1).map((y) => ({ x: edge(name, y), y }))];
+    return [...curve, ...down.slice(1).map((y) => ({ x: bankEdge(name, y), y }))];
   };
   const left = side('left'),
     right = side('right');
-  // ends in a snowdrift that tapers off at both sides
-  const from = right.at(-1)!.x,
-    to = left.at(-1)!.x,
-    bend = between(0, 6.3);
-  const drift = Array.from({ length: 41 }, (_, i) => {
-    const t = i / 40,
-      swell = Math.sin(Math.PI * t);
-    return {
-      x: from + (to - from) * t,
-      // starts level with the last corner of the side it meets
-      y:
-        down.at(-1)! +
-        (height - 26 - down.at(-1)!) * Math.min(1, swell * 3) +
-        18 * swell ** 0.5 +
-        5 * swell * Math.sin(t * 17 + bend),
-    };
-  });
   // bright snow on the peak, with a jagged lower edge, and one side of the peak in the shade
   const line = top + 104,
     [start, end] = [edge('left', line), edge('right', line)];
@@ -220,7 +216,7 @@ export function buildMountain({
     spots,
     sights,
     hills,
-    outline: [...[...left].reverse(), ...right, ...drift],
+    outline: [...[...left].reverse(), ...right],
     cap: [...peak(left).reverse(), ...peak(right), ...jagged],
     shade: [
       { x: middle + 6, y: top },

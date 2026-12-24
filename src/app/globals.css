@@ -278,7 +278,12 @@ p {
   z-index: 0;
   display: block;
 }
-.app-main .snowfall {
+.snowfall.viewport {
+  position: fixed;
+  width: 100%;
+  height: 100dvh;
+}
+.app-main > .snowfall {
   opacity: 0.6;
 }
 
@@ -291,6 +296,7 @@ p {
 
 .topbar {
   position: relative;
+  z-index: 3;
   background: var(--surface);
 }
 .topbar-inner {
@@ -389,6 +395,7 @@ p {
   background: var(--chip);
 }
 .app-main {
+  --snow-edge: var(--drift-line);
   position: relative;
   flex: 1;
   /* the mountain on Home is wider than the page */
@@ -404,6 +411,27 @@ p {
   display: grid;
   gap: 32px;
   align-content: start;
+}
+
+/* the mountain pages end in snow, with the page snowfall in front of the scene */
+.app-main:has(> .page > .whos-in:last-child) {
+  display: flex;
+  flex-direction: column;
+}
+.app-main:has(> .page > .whos-in:last-child) > .snowfall {
+  z-index: 1;
+}
+.page:has(> .whos-in:last-child) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding-bottom: 0;
+  z-index: auto;
+}
+.page:has(> .whos-in:last-child) > :not(.whos-in) {
+  z-index: 2;
 }
 
 /* ---------- Headings ---------- */
@@ -2113,11 +2141,28 @@ select {
 .whos-in {
   container: whos-in / inline-size;
   min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 .mountain {
+  --land-height: var(--phone-height);
   position: relative;
-  height: var(--phone-height);
+  flex: 1 0 auto;
+  height: var(--land-height);
   margin-top: 12px;
+}
+/* fill any extra space below the illustrated scene on a tall screen */
+.mountain::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: calc(var(--land-height) - 1px);
+  bottom: 0;
+  width: 100vw;
+  transform: translateX(-50%);
+  background: var(--drift);
+  pointer-events: none;
 }
 /* the scene rises once, without moving the surrounding content in the layout */
 .mountain.arrived {
@@ -2150,7 +2195,8 @@ select {
   width: 100vw;
   height: 150px;
   transform: translateX(-50%);
-  background: linear-gradient(transparent, var(--bg));
+  background: linear-gradient(transparent, var(--drift));
+  pointer-events: none;
 }
 .mountain svg {
   overflow: visible;
@@ -2273,6 +2319,44 @@ select {
 .door {
   fill: var(--ink-red);
 }
+.chimney-smoke {
+  stroke: var(--drift-shadow);
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  fill: none;
+  opacity: 0.22;
+}
+.fence-rail {
+  stroke: var(--trunk);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.fence-snow {
+  stroke: var(--drift-white);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.sled-runner {
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sled-slat,
+.sled-rope {
+  fill: none;
+  stroke: var(--cream);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.sled-rope {
+  stroke: var(--gold);
+}
+.footprint {
+  fill: var(--drift-shadow);
+  opacity: 0.23;
+}
 .ice {
   fill: var(--ice);
 }
@@ -2364,27 +2448,34 @@ select {
     transform: translate(var(--shift), 0);
   }
 }
-.mountain-snow {
-  --snow: var(--drift-white);
-  --snow-edge: var(--drift-line);
+/* the collapse control belongs on the snowy foreground, not below it in empty sky */
+.mountain-controls {
+  position: relative;
+  display: none;
+  justify-content: center;
+  padding: 14px 0 16px;
+  isolation: isolate;
+}
+.mountain-controls::before {
+  content: '';
   position: absolute;
-  top: 0;
+  inset: 0;
   left: 50%;
   width: 100vw;
-  height: min(100%, 900px);
   transform: translateX(-50%);
-  pointer-events: none;
-  mask: linear-gradient(transparent, black 60px 75%, transparent);
+  background: var(--drift);
+  z-index: -1;
 }
-.app-main .mountain-snow .snowfall {
-  opacity: 0.9;
+.mountain-controls .show-more {
+  display: flex;
+  margin: 0;
 }
 .show-more {
   display: none;
   margin: 14px auto 0;
 }
 @container whos-in (max-width: 599.98px) {
-  .long-phone + .show-more {
+  .long-phone + .mountain-controls {
     display: flex;
   }
   .long-phone:not(.open) {
@@ -2415,7 +2506,7 @@ select {
 }
 @container whos-in (min-width: 600px) and (max-width: 959.98px) {
   .mountain {
-    height: var(--tablet-height);
+    --land-height: var(--tablet-height);
   }
   .mountain li {
     --size: var(--tablet-size);
@@ -2428,7 +2519,7 @@ select {
   .scenery.on-tablet {
     display: block;
   }
-  .long-tablet + .show-more {
+  .long-tablet + .mountain-controls {
     display: flex;
   }
   .long-tablet:not(.open) {
@@ -2441,7 +2532,7 @@ select {
 }
 @container whos-in (min-width: 960px) {
   .mountain {
-    height: var(--desktop-height);
+    --land-height: var(--desktop-height);
   }
   .mountain li {
     --size: var(--desktop-size);
@@ -2454,7 +2545,7 @@ select {
   .scenery.on-desktop {
     display: block;
   }
-  .long-desktop + .show-more {
+  .long-desktop + .mountain-controls {
     display: flex;
   }
   .long-desktop:not(.open) {
@@ -3493,6 +3584,8 @@ select {
 
 /* ---------- Site footer ---------- */
 .site-footer {
+  position: relative;
+  z-index: 3;
   display: flex;
   justify-content: center;
   align-items: center;

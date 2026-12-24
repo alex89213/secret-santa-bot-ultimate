@@ -653,6 +653,18 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   // everyone in the exchange should be standing on the mountain
   const mountain = page.locator('.mountain');
   await expect(mountain.getByRole('listitem')).toHaveCount(4);
+  // the snowfall is shared with the page, and the mountain reaches the footer
+  await expect(page.locator('canvas.snowfall')).toHaveCount(1);
+  await expect(page.locator('canvas.snowfall')).toHaveCSS('position', 'fixed');
+  expect(
+    await page.locator('.page').evaluate((el) => {
+      const footer = document.querySelector('.site-footer');
+      return (
+        footer &&
+        Math.abs(el.getBoundingClientRect().bottom - footer.getBoundingClientRect().top) < 1
+      );
+    }),
+  ).toBe(true);
   await mountain.scrollIntoViewIfNeeded();
   await expect(mountain).toHaveClass(/arrived/);
   await expect(page.getByRole('button', { name: /^Show all/ })).toBeHidden();
