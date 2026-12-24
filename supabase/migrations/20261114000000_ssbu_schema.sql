@@ -374,10 +374,39 @@ language sql stable set search_path = '' as $$
   select coalesce(m.avatar, (select p.avatar from public.ssbu_profiles p where p.discord_id = m.discord_id))
 $$;
 
+-- returns just enough of a person to show their picture and name, or null when `mid` is null
+create function ssbu_private.face(mid uuid) returns jsonb
+language sql stable set search_path = '' as $$
+  select jsonb_build_object('display_name', m.display_name, 'avatar', ssbu_private.member_avatar(m))
+  from public.ssbu_group_members m where m.id = mid
+$$;
+
 create function ssbu_private.wishlist_items(mid uuid) returns jsonb
 language sql stable set search_path = '' as $$
   select coalesce(jsonb_agg(to_jsonb(w) - 'member_id' order by w.position, w.created_at, w.id), '[]'::jsonb)
   from public.ssbu_wishlist_items w where w.member_id = mid
+$$;
+
+-- returns every match of a done exchange. `years` has only the matches `mid` was part of, from
+-- exchanges before this one in the same server
+create function ssbu_private.recap(e public.ssbu_exchanges, mid uuid) returns jsonb
+language sql stable set search_path = '' as $$
+  with matches as (
+    select exchange_id, giver, recipient from public.ssbu_assignments where group_id = e.group_id
+    union all
+    select exchange_id, giver, recipient from public.ssbu_historical_assignments where group_id = e.group_id)
+  select jsonb_build_object(
+    'matches', coalesce((select jsonb_agg(jsonb_build_object('giver', m.giver, 'recipient', m.recipient))
+                         from matches m where m.exchange_id = e.id), '[]'::jsonb),
+    'years', coalesce((
+      select jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'opens_on', x.opens_on,
+          'gave_to', ssbu_private.face(gave.recipient), 'santa', ssbu_private.face(got.giver))
+          order by x.sequence desc)
+      from public.ssbu_exchanges x
+      left join matches gave on gave.exchange_id = x.id and gave.giver = mid
+      left join matches got on got.exchange_id = x.id and got.recipient = mid
+      where x.group_id = e.group_id and x.status = 'completed' and x.sequence < e.sequence
+        and (gave.giver is not null or got.giver is not null)), '[]'::jsonb))
 $$;
 
 -- ordering key for a past year placed right after `after_id`, or first when it is null
@@ -843,7 +872,7 @@ begin
 end $$;
 
 -- returns one exchange with only the actor's own match and questions, and draw details for admins.
--- the match's wishlist is private again once the exchange is done
+-- once it's done, everyone gets who gave to whom, and the match's wishlist is private again
 create function public.ssbu_exchange(actor uuid, payload jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare eid uuid := (payload->>'exchange_id')::uuid; gid uuid; did text; e public.ssbu_exchanges;
@@ -868,6 +897,7 @@ begin
     'admin', isadmin,
     'own_member_id', ownmid,
     'recipient', recipient,
+    'recap', case when e.status = 'completed' and not e.historical then ssbu_private.recap(e, ownmid) end,
     'questions', coalesce((select jsonb_agg(jsonb_build_object('id', q.id, 'question', q.question, 'answer', q.answer)
         order by q.created_at, q.id)
       from public.ssbu_questions q where q.exchange_id = eid and q.giver = ownmid), '[]'::jsonb),
