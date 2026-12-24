@@ -2374,8 +2374,9 @@ select {
 .mountain li {
   --size: var(--phone-size);
   --x: var(--phone-x);
-  /* centers the name, except near the sides where it moves inward to stay on the page */
-  --shift: calc(-1 * (min(2 * var(--x), 50%) + max(0%, 2 * var(--x) - 150%)));
+  --name-room: var(--phone-name-room);
+  --name-top: calc(100% + 2px);
+  --name-lift: 0%;
   position: absolute;
   left: var(--x);
   top: var(--phone-y);
@@ -2405,10 +2406,11 @@ select {
 }
 .mountain .name {
   position: absolute;
-  top: calc(100% + 2px);
+  top: var(--name-top);
   left: 50%;
   width: max-content;
-  max-width: 180px;
+  /* keep both sides of the name the same distance from the snowman, even on a narrow screen */
+  max-width: calc(var(--name-room) + 100vw - 100cqw - 24px);
   padding: 4px 12px;
   border-radius: 14px;
   background: color-mix(in srgb, var(--bg) 68%, transparent);
@@ -2418,13 +2420,9 @@ select {
   line-height: 1.3;
   overflow-wrap: anywhere;
   opacity: 0;
-  transform: translate(var(--shift), -6px);
-  transition:
-    opacity 0.15s,
-    transform 0.25s var(--spring);
+  transform: translate(-50%, calc(var(--name-lift) - 6px));
   pointer-events: none;
 }
-.mountain li:hover,
 .mountain li:focus {
   z-index: 1;
 }
@@ -2435,17 +2433,39 @@ select {
   outline: 2px solid var(--red);
   border-radius: 8px;
 }
-.mountain li:hover .name,
 .mountain li:focus-visible .name {
   opacity: 1;
-  transform: translate(var(--shift), 0);
+  transform: translate(-50%, var(--name-lift));
+  transition:
+    opacity 0.15s,
+    transform 0.25s var(--spring);
 }
-/* a tap leaves the snowman focused. a mouse click does too, but there the name follows the
-   pointer */
+@media (hover: hover) {
+  .mountain li:hover {
+    z-index: 2;
+  }
+  .mountain li:hover .name {
+    opacity: 1;
+    transform: translate(-50%, var(--name-lift));
+    transition:
+      opacity 0.15s,
+      transform 0.25s var(--spring);
+  }
+  /* hovering another snowman takes precedence over the one with keyboard focus */
+  .mountain:has(li:hover) li:not(:hover) .name {
+    opacity: 0;
+    transform: translate(-50%, calc(var(--name-lift) - 6px));
+    transition: none;
+  }
+}
+/* a tap leaves the snowman focused, without keeping a second name from sticky hover */
 @media (hover: none) {
   .mountain li:focus .name {
     opacity: 1;
-    transform: translate(var(--shift), 0);
+    transform: translate(-50%, var(--name-lift));
+    transition:
+      opacity 0.15s,
+      transform 0.25s var(--spring);
   }
 }
 /* the collapse control belongs on the snowy foreground, not below it in empty sky */
@@ -2486,6 +2506,11 @@ select {
   .long-phone:not(.open)::after {
     display: block;
   }
+  /* keep a name near the fold above the snowman's feet so it won't be cut off */
+  .long-phone:not(.open) li[data-low~='phone'] {
+    --name-top: min(0px, calc(var(--phone-cut) - var(--phone-y) - 10px));
+    --name-lift: -100%;
+  }
 }
 /* a big circle takes a lot of rows on a phone */
 @media (max-width: 820px) {
@@ -2511,6 +2536,7 @@ select {
   .mountain li {
     --size: var(--tablet-size);
     --x: var(--tablet-x);
+    --name-room: var(--tablet-name-room);
     top: var(--tablet-y);
   }
   .scenery.on-phone {
@@ -2529,6 +2555,11 @@ select {
   .long-tablet:not(.open)::after {
     display: block;
   }
+  /* keep a name near the fold above the snowman's feet so it won't be cut off */
+  .long-tablet:not(.open) li[data-low~='tablet'] {
+    --name-top: min(0px, calc(var(--tablet-cut) - var(--tablet-y) - 10px));
+    --name-lift: -100%;
+  }
 }
 @container whos-in (min-width: 960px) {
   .mountain {
@@ -2537,6 +2568,7 @@ select {
   .mountain li {
     --size: var(--desktop-size);
     --x: var(--desktop-x);
+    --name-room: var(--desktop-name-room);
     top: var(--desktop-y);
   }
   .scenery.on-phone {
@@ -2554,6 +2586,11 @@ select {
   }
   .long-desktop:not(.open)::after {
     display: block;
+  }
+  /* keep a name near the fold above the snowman's feet so it won't be cut off */
+  .long-desktop:not(.open) li[data-low~='desktop'] {
+    --name-top: min(0px, calc(var(--desktop-cut) - var(--desktop-y) - 10px));
+    --name-lift: -100%;
   }
 }
 

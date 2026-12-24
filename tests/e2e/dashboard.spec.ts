@@ -673,6 +673,22 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await expect(person.locator('.name')).toHaveCSS('opacity', '0');
   await person.locator('.snowman').hover();
   await expect(person.locator('.name')).toHaveCSS('opacity', '1');
+  const centered = () =>
+    person.evaluate((el) => {
+      const snowman = el.querySelector('.snowman')!.getBoundingClientRect(),
+        name = el.querySelector('.name')!.getBoundingClientRect();
+      return (
+        Math.abs(snowman.left + snowman.width / 2 - name.left - name.width / 2) < 1 &&
+        name.left >= 0 &&
+        name.right <= document.documentElement.clientWidth
+      );
+    });
+  expect(await centered()).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await person.locator('.snowman').hover();
+  await expect(person.locator('.name')).toHaveCSS('opacity', '1');
+  expect(await centered()).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole('heading', { name: 'Winter Exchange 2026' }).hover();
   await expect(person.locator('.name')).toHaveCSS('opacity', '0');
   await expect(page.getByText(/days until gifts$/)).toBeVisible();

@@ -105,10 +105,16 @@ export function SnowyMountain({
           {mixed.map(({ person }, i) => {
             const index = i % SCARVES.length;
             const scarf = SCARVES[index < 3 ? (firstScarf + index) % 3 : index];
+            const low = layouts
+              .filter(({ mountain, cut, long }) => long && mountain.spots[i].y > cut - 150)
+              .map(({ name }) => name)
+              .join(' ');
             const spots = layouts.map(({ name, width, mountain }) => {
-              const spot = mountain.spots[i];
+              const spot = mountain.spots[i],
+                x = round((spot.x / width) * 100);
               return {
-                [`--${name}-x`]: `${round((spot.x / width) * 100)}%`,
+                [`--${name}-x`]: `${x}%`,
+                [`--${name}-name-room`]: `${round(2 * Math.min(x, 100 - x))}cqw`,
                 [`--${name}-y`]: `${round(spot.y)}px`,
                 [`--${name}-size`]: spot.size.toFixed(3),
               };
@@ -118,6 +124,7 @@ export function SnowyMountain({
                 key={person.id}
                 // lets the name show for a tap or the tab key too
                 tabIndex={0}
+                data-low={low || undefined}
                 style={
                   Object.assign(
                     { '--scarf': scarf, '--arrival-delay': `${100 + Math.min(i, 7) * 45}ms` },
