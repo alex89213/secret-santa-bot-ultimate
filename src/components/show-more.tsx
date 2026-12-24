@@ -22,7 +22,7 @@ export function ShowMore({
   className: string;
   /** Text on the button while the rest is hidden. */
   more: string;
-  /** Plays the entrance once, just before the scene scrolls into view. */
+  /** Raises the scene once as it scrolls into view, and assembles each `.snowman` in it. */
   riseOnView?: boolean;
   /** Wraps the button when the scene needs a background beneath it. */
   footerClassName?: string;
@@ -33,8 +33,8 @@ export function ShowMore({
   const scene = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!riseOnView || !scene.current || typeof IntersectionObserver === 'undefined') return;
-    // the scene is already visible without this, so a missed entrance never hides it
     const mountain = scene.current;
+    // the scene itself is always visible, so a missed entrance never hides it
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) return;
@@ -44,7 +44,8 @@ export function ShowMore({
       { rootMargin: '0px 0px 24px 0px' },
     );
     observer.observe(mountain);
-    // each snowman assembles once when enough of it is in view, even after opening a long scene
+    // each snowman is hidden until enough of it is in view, then assembles once. this also covers
+    // the ones that only show up after opening a long scene
     const snowmen = [...mountain.querySelectorAll<HTMLElement>('.snowman')];
     const assembly = new IntersectionObserver(
       (entries) => {

@@ -2174,7 +2174,7 @@ select {
     opacity: 0.55;
   }
 }
-/* the pieces bounce mostly upwards, with the hat lifting off and the arms swinging into place */
+/* the pieces pop up and apart, then settle, with the hat going highest and the arms swinging in */
 .snowman-piece {
   position: absolute;
   inset: 0;
