@@ -2,14 +2,15 @@
  * Description:  "Check matches" card. Shows only the requested part of the match circle, one step
  *               at a time, and hides it again on request.
  * Author:       Alex
- * Dependencies: react, domain/types.ts, domain/draw.ts, components/api.ts, components/feedback.tsx,
- *               components/garland.tsx
+ * Dependencies: react, domain/types.ts, domain/draw.ts, domain/privacy.ts, components/api.ts,
+ *               components/feedback.tsx, components/garland.tsx
  * @packageDocumentation
  */
 'use client';
 import { useRef, useState, useEffect } from 'react';
 import type { ExchangeDetail } from '@/domain/types';
 import type { Pair } from '@/domain/draw';
+import { revealsCircle } from '@/domain/privacy';
 import { api } from './api';
 import { Feedback } from './feedback';
 import { Garland } from './garland';
@@ -43,7 +44,7 @@ export function ChainInspector({
     return { id, display_name, avatar: found?.avatar ?? null };
   };
   async function reveal(n: number) {
-    if (n >= size - 1 && !fullAck) return;
+    if (revealsCircle(n, size) && !fullAck) return;
     pending.current?.abort();
     const controller = new AbortController();
     pending.current = controller;
@@ -92,17 +93,19 @@ export function ChainInspector({
           : 'Look at part of the locked-in matches.'}{' '}
         {participating ? 'You start with your own match.' : ''}
       </p>
-      {size === 2 && <p className="meta">With two people, one match shows the whole circle.</p>}
+      {revealsCircle(1, size) && (
+        <p className="meta">With this few people, one match gives away the whole circle.</p>
+      )}
       {!open ? (
         <button
           className="btn secondary"
           style={{ justifySelf: 'start' }}
           onClick={() => {
             setOpen(true);
-            if (participating && size > 2) void reveal(1);
+            if (participating && !revealsCircle(1, size)) void reveal(1);
           }}
         >
-          {participating && size > 2 ? 'Show my match' : 'Check matches'}
+          {participating && !revealsCircle(1, size) ? 'Show my match' : 'Check matches'}
         </button>
       ) : (
         <>
@@ -165,7 +168,7 @@ export function ChainInspector({
               }}
             />
           </label>
-          {count >= size - 1 && (
+          {revealsCircle(count, size) && (
             <label className="choice">
               <input
                 type="checkbox"
@@ -181,7 +184,7 @@ export function ChainInspector({
               disabled={
                 busy ||
                 blocked ||
-                (count >= size - 1 && !fullAck) ||
+                (revealsCircle(count, size) && !fullAck) ||
                 !Number.isInteger(count) ||
                 count < 1 ||
                 count > size
@@ -190,7 +193,7 @@ export function ChainInspector({
             >
               Show {count}
             </button>
-            {count < size - 2 && (
+            {!revealsCircle(count + 1, size) && (
               <button
                 className="btn secondary"
                 disabled={busy || blocked}

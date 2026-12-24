@@ -89,7 +89,8 @@ it('returns only the requested chain edge from the server mapping', async () => 
     pairs: [
       { giver: 'a', recipient: 'b' },
       { giver: 'b', recipient: 'c' },
-      { giver: 'c', recipient: 'a' },
+      { giver: 'c', recipient: 'd' },
+      { giver: 'd', recipient: 'a' },
     ],
   });
   expect(

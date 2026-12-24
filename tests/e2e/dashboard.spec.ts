@@ -102,7 +102,7 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await expect(page.getByRole('heading', { name: 'Secret Santa' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Sign in with Discord' })).toBeVisible();
   await page.screenshot({ path: 'output/playwright/login-desktop.png', fullPage: true });
-  // the device preference is the default, but the site can override it in either direction
+  // the site should follow the device by default, and its own setting should win either way
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const motion = page.getByLabel('Animations', { exact: true });
   const duration = () =>
@@ -329,7 +329,12 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await expect(page.getByRole('button', { name: 'Hide matches' })).toBeVisible();
   await expect.poll(() => chainResponses.length).toBe(1);
   expect(shown(0)).toHaveLength(1);
-  await page.getByRole('button', { name: 'One more' }).click();
+  // two of four matches give away the rest, so they should need a second confirmation
+  await expect(page.getByRole('button', { name: 'One more' })).toHaveCount(0);
+  await page.getByLabel('How many matches to show').fill('2');
+  await expect(page.getByRole('button', { name: 'Show 2' })).toBeDisabled();
+  await page.getByLabel(/work out the entire circle/).check();
+  await page.getByRole('button', { name: 'Show 2' }).click();
   await expect.poll(() => chainResponses.length).toBe(2);
   expect(shown(1)).toHaveLength(2);
   await page.getByLabel('How many matches to show').fill('4');
@@ -434,7 +439,7 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
       )
     ).rows[0].giver,
   ).toBe(reveals[0].giver);
-  // finish the current party without repeating the person whose box was opened
+  // the person whose box was opened should not come up again
   await page.getByRole('button', { name: 'Next person' }).click();
   const remaining = page.getByRole('list', { name: 'Still to open a gift' }).locator('li');
   for (const count of [3, 2, 1]) {
@@ -447,7 +452,7 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await page.getByRole('button', { name: 'Show the whole circle' }).click();
   await expect(page.locator('.garland .tied')).toHaveCount(4);
   expect(reveals).toHaveLength(1);
-  // a reload starts a new party, not a saved replay of completed turns
+  // a reload should start a new party with nothing saved
   await page.reload();
   await page.getByRole('button', { name: 'Start the party' }).click();
   await expect(page.getByText('0 of 4 finished')).toBeVisible();
@@ -653,7 +658,7 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   // everyone in the exchange should be standing on the mountain
   const mountain = page.locator('.mountain');
   await expect(mountain.getByRole('listitem')).toHaveCount(4);
-  // the snowfall is shared with the page, and the mountain reaches the footer
+  // the page should have one snowfall, and the mountain should reach the footer
   await expect(page.locator('canvas.snowfall')).toHaveCount(1);
   await expect(page.locator('canvas.snowfall')).toHaveCSS('position', 'fixed');
   expect(
