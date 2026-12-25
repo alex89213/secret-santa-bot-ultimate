@@ -2215,16 +2215,22 @@ select {
 .mountain li:focus-within .snowman.waiting {
   opacity: 1;
 }
-.snowman.assembling .snowman-piece {
+/* a snowman that's already standing pops from where it is, without fading in again */
+.snowman.popping {
+  --start-y: 0px;
+  --start-scale: 1;
+  --start-opacity: 1;
+}
+.snowman:is(.assembling, .popping) .snowman-piece {
   animation: snowman-pop 0.68s both;
 }
-.snowman.assembling .snowman-ground {
+.snowman:is(.assembling, .popping) .snowman-ground {
   animation: snowman-shadow-pop 0.68s both;
 }
 @keyframes snowman-pop {
   0% {
-    opacity: 0;
-    transform: translate(0, calc(8px * var(--size))) scale(0.76);
+    opacity: var(--start-opacity, 0);
+    transform: translate(0, calc(var(--start-y, 8px) * var(--size))) scale(var(--start-scale, 0.76));
     animation-timing-function: cubic-bezier(0.15, 0.8, 0.3, 1);
   }
   25%,
@@ -2258,7 +2264,7 @@ select {
 }
 @keyframes snowman-shadow-pop {
   0% {
-    opacity: 0;
+    opacity: var(--start-opacity, 0);
   }
   36% {
     opacity: 0.55;

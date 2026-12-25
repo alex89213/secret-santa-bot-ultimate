@@ -7,6 +7,16 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MOTION_CHANGE, reducedMotion } from './motion';
+/** Pops a snowman's pieces apart and back together, unless it's hidden or already moving. */
+function popSnowman(snowman: Element | null | undefined) {
+  if (!snowman || reducedMotion() || snowman.classList.contains('waiting')) return;
+  const animations = snowman.getAnimations({ subtree: true });
+  if (animations.some((animation) => animation.playState === 'running')) return;
+  snowman.classList.remove('assembling', 'popping');
+  // reading the size applies the removal, otherwise the animation wouldn't start over
+  snowman.getBoundingClientRect();
+  snowman.classList.add('popping');
+}
 /**
  * Shows its content up to a set height until it's opened. The styles for `className` decide that
  * height and when the button is needed, using the `open` class. Tabbing to something that's cut off
@@ -22,7 +32,10 @@ export function ShowMore({
   className: string;
   /** Text on the button while the rest is hidden. */
   more: string;
-  /** Raises the scene once as it scrolls into view, and assembles each `.snowman` in it. */
+  /**
+   * Raises the scene once as it scrolls into view, and assembles each `.snowman` in it. Pointing at
+   * or tapping a snowman pops it again.
+   */
   riseOnView?: boolean;
   /** Wraps the button when the scene needs a background beneath it. */
   footerClassName?: string;
@@ -69,7 +82,7 @@ export function ShowMore({
     const motionChanged = () => {
       if (!reducedMotion()) return;
       assembly.disconnect();
-      for (const snowman of snowmen) snowman.classList.remove('waiting', 'assembling');
+      for (const snowman of snowmen) snowman.classList.remove('waiting', 'assembling', 'popping');
     };
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     preference.addEventListener('change', motionChanged);
@@ -79,7 +92,7 @@ export function ShowMore({
       assembly.disconnect();
       preference.removeEventListener('change', motionChanged);
       window.removeEventListener(MOTION_CHANGE, motionChanged);
-      for (const snowman of snowmen) snowman.classList.remove('waiting', 'assembling');
+      for (const snowman of snowmen) snowman.classList.remove('waiting', 'assembling', 'popping');
     };
   }, [riseOnView]);
   const toggle = (
@@ -100,6 +113,17 @@ export function ShowMore({
         onFocus={(e) => {
           const cut = e.currentTarget.getBoundingClientRect().bottom;
           if (e.target.getBoundingClientRect().bottom > cut) setOpen(true);
+        }}
+        onPointerOver={(e) => {
+          // a finger lands here at the start of a scroll too, so touch waits for the click
+          if (!riseOnView || e.pointerType === 'touch') return;
+          const person = (e.target as Element).closest('li');
+          if (!person?.contains(e.relatedTarget as Node | null))
+            popSnowman(person?.querySelector('.snowman'));
+        }}
+        onClick={(e) => {
+          if (riseOnView)
+            popSnowman((e.target as Element).closest('li')?.querySelector('.snowman'));
         }}
       >
         {children}

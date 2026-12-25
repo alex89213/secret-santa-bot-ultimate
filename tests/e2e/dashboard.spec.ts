@@ -679,11 +679,29 @@ test('desktop and mobile private exchange workflow', async ({ page, context }) =
   await expect(summit).toHaveClass(/assembling/);
   await expect(summit.locator('.snowman-piece')).toHaveCount(6);
   await expect(summit.locator('.snowman-hat')).toHaveCSS('animation-name', 'snowman-pop');
+  const settled = (snowman: typeof summit) =>
+    expect
+      .poll(() =>
+        snowman.evaluate((el) =>
+          el.getAnimations({ subtree: true }).every((a) => a.playState === 'finished'),
+        ),
+      )
+      .toBe(true);
+  // a tap ends in a click, which should pop the snowman again
+  await settled(summit);
+  await expect(summit).not.toHaveClass(/popping/);
+  await summit.dispatchEvent('click');
+  await expect(summit).toHaveClass(/popping/);
   // a name should only show while its snowman is pointed at
   const person = mountain.getByRole('listitem').last();
   await expect(person.locator('.name')).toHaveCSS('opacity', '0');
+  await person.scrollIntoViewIfNeeded();
+  await expect(person.locator('.snowman')).toHaveClass(/assembling/);
+  await settled(person.locator('.snowman'));
   await person.locator('.snowman').hover();
   await expect(person.locator('.name')).toHaveCSS('opacity', '1');
+  // pointing at a snowman should pop it too
+  await expect(person.locator('.snowman')).toHaveClass(/popping/);
   const centered = () =>
     person.evaluate((el) => {
       const snowman = el.querySelector('.snowman')!.getBoundingClientRect(),
